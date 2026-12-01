@@ -16,6 +16,10 @@ for _machine in ('electric_bicycle', 'electric_scooter'):
 VIEWS = ('overview', 'approach', 'reference_corner', 'driver_reference')
 VIEW_SIZES = {'overview': (1920, 1080), 'approach': (1280, 720),
               'reference_corner': (1280, 720), 'driver_reference': (1280, 720)}
+ELECTRIC_CLASS_SOURCES = {
+    'electric_bicycle': ['NRS-484B-017', 'NRS-484A-081'],
+    'electric_scooter': ['NRS-484B-018', 'NRS-484A-082', 'NRS-482-0295'],
+}
 
 
 def require(ok, message):
@@ -92,6 +96,48 @@ def check_original_capture_binding(attempt, review, videos):
     return sha(source(attempt, 'capture-seal.json'))
 
 
+def check_electric_class_review(attempt, expected_machine):
+    """Independently bind the selected electric class to its sealed source review."""
+    require(expected_machine in ELECTRIC_CLASS_SOURCES, 'Unknown electric delivery class')
+    binding_path = source(attempt, 'electric-asset-binding.json')
+    asset_path = source(attempt, 'electric-asset-review.json')
+    seal = json.loads(source(attempt, 'capture-seal.json').read_text())
+    binding = json.loads(binding_path.read_text())
+    asset = json.loads(asset_path.read_text())
+    class_review = asset.get('class_review', {})
+    require(asset.get('machine_class') == expected_machine and
+            asset.get('source_kind') == 'reviewed_native_asset' and
+            bool(asset.get('reviewer')) and
+            class_review.get('legal_sources') == ELECTRIC_CLASS_SOURCES[expected_machine] and
+            bool(class_review.get('reviewer')) and
+            class_review.get('conclusion') == expected_machine and
+            binding.get('machine_class') == expected_machine and
+            binding.get('blueprint_id') == asset.get('blueprint_id') and
+            binding.get('classification_review_record_bound') is True and
+            binding.get('legal_verdict_claimed') is False and
+            seal.get('sources', {}).get('electric-asset-binding.json') == sha(binding_path) and
+            seal.get('sources', {}).get('electric-asset-review.json') == sha(asset_path),
+            'Reviewed electric Native class record differs')
+    refs = asset.get('source_refs')
+    bound = binding.get('review_source_sha256')
+    require(isinstance(refs, list) and bool(refs) and isinstance(bound, dict) and
+            len(refs) == len(bound), 'Reviewed electric class sources missing')
+    seen = set()
+    for ref in refs:
+        relative = ref.get('path') if isinstance(ref, dict) else None
+        require(isinstance(relative, str) and relative not in seen and
+                relative in bound and ref.get('sha256') == bound[relative],
+                'Reviewed electric class source reference differs')
+        seen.add(relative)
+        name = 'electric-asset-sources/' + relative
+        target = source(attempt, name)
+        require(sha(target) == bound[relative] and
+                seal.get('sources', {}).get(name) == bound[relative],
+                'Reviewed electric asset source differs')
+    return {'machine_class': expected_machine, 'source_count': len(seen),
+            'class_record_sha256': sha(asset_path), 'binding_sha256': sha(binding_path)}
+
+
 def check_sources(attempt, case, diagnostic=False):
     suffix = case.rsplit('__', 1)[-1]
     require(case == ASSIGNMENT + '__' + suffix and suffix in KINDS, 'Wrong delivery case')
@@ -138,24 +184,7 @@ def check_sources(attempt, case, diagnostic=False):
     require(all(label.get('frame') == i and label.get('actor_id') == rider[i].get('actor_id')
                 for i, label in enumerate(labels)), 'Original rider review actor/frame join differs')
     if expected_machine != 'bicycle':
-        binding_path = source(attempt, 'electric-asset-binding.json')
-        asset_path = source(attempt, 'electric-asset-review.json')
-        seal = json.loads(source(attempt, 'capture-seal.json').read_text())
-        binding = json.loads(binding_path.read_text())
-        asset = json.loads(asset_path.read_text())
-        require(binding.get('machine_class') == expected_machine and
-                binding.get('blueprint_id') == asset.get('blueprint_id') and
-                binding.get('classification_review_record_bound') is True and
-                binding.get('legal_verdict_claimed') is False and
-                seal.get('sources', {}).get('electric-asset-binding.json') == sha(binding_path) and
-                seal.get('sources', {}).get('electric-asset-review.json') == sha(asset_path),
-                'Reviewed electric Native asset source binding differs')
-        require(bool(binding.get('review_source_sha256')), 'Reviewed electric class sources missing')
-        for relative, digest in binding['review_source_sha256'].items():
-            target = source(attempt, 'electric-asset-sources/' + relative)
-            require(sha(target) == digest and seal.get('sources', {}).get(
-                    'electric-asset-sources/' + relative) == digest,
-                    'Reviewed electric asset source differs')
+        check_electric_class_review(attempt, expected_machine)
     require(review.get('source_kind') == 'original_camera_sign_and_rider_review' and
             review.get('reviewed_from_original_pixels') is True and
             review.get('official_device_verified') is True and

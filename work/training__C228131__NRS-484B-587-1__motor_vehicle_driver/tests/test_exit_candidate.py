@@ -11,7 +11,8 @@ from exit_candidate import CAMERAS, FRAMES, measure, target
 from exit_geometry import check as geometry_check
 from exit_finalize import AUTHORITY, CAPTURED, _verify_original_capture, _verify_motion_trace, observation
 from exit_comparison import compare_facts
-from exit_runner import check as runner_check, control as exit_control, survey_exit_path
+from exit_runner import (check as runner_check, control as exit_control,
+                         survey_exit_path, survey_native_connectivity)
 
 
 def make_sources(mode):
@@ -186,6 +187,41 @@ class ExitCandidate(unittest.TestCase):
                     survey_exit_path(Map(5 if road_id == 4 else 4), carla, mode)
                 with self.assertRaisesRegex(RuntimeError, 'projected too far'):
                     survey_exit_path(Map(road_id, offset=4), carla, mode)
+
+    def test_native_connectivity_requires_ordered_drivable_lane_graph(self):
+        class Waypoint:
+            def __init__(self, road_id, s):
+                self.road_id, self.lane_id, self.section_id, self.s = road_id, -1, 0, s
+                self.following = []
+
+            def next(self, distance):
+                self.assert_distance = distance
+                return self.following
+
+        class Map:
+            def __init__(self, chain):
+                self.waypoints = [Waypoint(road, i * 2) for i, road in enumerate(chain)]
+                for current, following in zip(self.waypoints, self.waypoints[1:]):
+                    current.following = [following]
+
+            def get_waypoint_xodr(self, road_id, lane_id, s):
+                return self.waypoints[0] if (road_id, lane_id) == (1, -1) else None
+
+        for mode, branch in (('indicated_exit', 4), ('outside_exit', 5)):
+            with self.subTest(mode=mode):
+                receipt = survey_native_connectivity(Map([1, 1, branch, branch, 2]), mode)
+                self.assertTrue(receipt['verified'])
+                self.assertEqual(receipt['road_sequence'], [1, branch, 2])
+                for chain in ([1, 1], [1, branch], [1, 2],
+                              [1, 5 if branch == 4 else 4, 2], [1, branch, 1, 2]):
+                    with self.assertRaisesRegex(RuntimeError, 'connectivity missing'):
+                        survey_native_connectivity(Map(chain), mode)
+                broken = Map([1, branch, 2])
+                broken.waypoints[1].following = []
+                with self.assertRaisesRegex(RuntimeError, 'connectivity missing'):
+                    survey_native_connectivity(broken, mode)
+        with self.assertRaisesRegex(RuntimeError, 'anchor missing'):
+            survey_native_connectivity(Map([2, 4, 2]), 'indicated_exit')
 
     def test_unselected_exit_comparison_checks_fixed_sources_and_contrast(self):
         indicated = measure(*make_sources('indicated_exit'))

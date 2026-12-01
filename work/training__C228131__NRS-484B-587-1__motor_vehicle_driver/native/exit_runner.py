@@ -79,6 +79,54 @@ def survey_exit_path(mapping, carla_module, mode):
     return survey
 
 
+def survey_native_connectivity(mapping, mode):
+    """Require a drivable Native lane chain from highway through this exit to frontage.
+
+    This surveys CARLA's waypoint graph after OpenDRIVE import. Proximity of
+    independently paved roads, or a projected point on each, is not a link.
+    """
+    if mode not in EXIT_X_M:
+        raise ValueError('Unknown exit mode for Native connectivity survey')
+    branch = 4 if mode == 'indicated_exit' else 5
+    ramp_start_x = EXIT_X_M[mode] - 40 * (2.5 / 9)
+    anchor_s = ramp_start_x + 100 - 15
+    anchor = mapping.get_waypoint_xodr(1, -1, anchor_s)
+    if anchor is None or anchor.road_id != 1 or anchor.lane_id != -1:
+        raise RuntimeError('Native highway lane anchor missing')
+    # Explore the actual forward lane graph. The cap makes a malformed or
+    # circular map fail closed without a long CARLA query loop.
+    pending = [(anchor, (1,))]
+    visited = set()
+    for _ in range(1024):
+        if not pending:
+            break
+        waypoint, road_sequence = pending.pop(0)
+        key = (waypoint.road_id, waypoint.lane_id,
+               getattr(waypoint, 'section_id', 0), round(waypoint.s, 2))
+        if key in visited:
+            continue
+        visited.add(key)
+        if waypoint.road_id == 2 and road_sequence == (1, branch, 2):
+            return {'verified': True, 'source': 'Native get_waypoint_xodr/next',
+                    'road_sequence': list(road_sequence),
+                    'highway_anchor_s_m': anchor_s,
+                    'visited_waypoints': len(visited)}
+        for following in waypoint.next(2.0):
+            if following is None or following.lane_id >= 0:
+                continue
+            road_id = following.road_id
+            if road_id == waypoint.road_id:
+                sequence = road_sequence
+            elif road_sequence == (1,) and road_id == branch:
+                sequence = (1, branch)
+            elif road_sequence == (1, branch) and road_id == 2:
+                sequence = (1, branch, 2)
+            else:
+                continue
+            pending.append((following, sequence))
+    raise RuntimeError('Native highway-to-exit-to-frontage lane connectivity missing')
+
+
 def execute(config, output_dir, host, port):
     import carla
     from pipeline_capture import PipelineCapture
@@ -114,6 +162,7 @@ def execute(config, output_dir, host, port):
         world.apply_settings(settings)
         mapping = world.get_map()
         survey = survey_exit_path(mapping, carla, config['exit_mode'])
+        route_connectivity = survey_native_connectivity(mapping, config['exit_mode'])
         (output / 'road.xodr').write_text(mapping.to_opendrive())
         (output / 'acquisition-provenance.json').write_text(json.dumps({
             'provenance_kind': 'native', 'diagnostic_fixture': False,
@@ -143,9 +192,12 @@ def execute(config, output_dir, host, port):
             'subject_id': subject.id, 'subject_blueprint_id': subject.type_id,
             'device_actor_id': sign.id, 'device_blueprint_id': sign.type_id,
             'road_survey': survey, 'highway_road_id_candidate': 1,
+            'route_connectivity': route_connectivity,
             'frontage_road_id_candidate': 2, 'paved_exit_road_id_candidate': 4,
             'outside_exit_road_id_candidate': 5,
-            'official_status_reviewed': False, 'lane_connectivity_reviewed': False}, indent=2) + '\n')
+            'official_status_reviewed': False,
+            'lane_connectivity_native_survey_passed': route_connectivity['verified'],
+            'lane_connectivity_reviewed': False}, indent=2) + '\n')
         mounts = {'overview': (30, -20, 38, -45), 'approach': (-15, -13, 10, -18),
                   'reference_corner': (0, -12, 12, -30), 'driver_reference': (35, 10, 22, -35)}
         for name in CAMERAS:
