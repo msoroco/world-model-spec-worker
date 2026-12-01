@@ -3,7 +3,6 @@
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -53,6 +52,48 @@ def expand_trace(staged, output):
     return count
 
 
+def project_native_graphs(staged, capture, expected_index_sha):
+    """Project source-bound observations to the runtime's JSON graph format."""
+    original = staged / 'capture/native/frames.jsonl'
+    if sha(original) != expected_index_sha:
+        raise ValueError('Native frame index differs from retained source')
+    target = capture / 'native'
+    graph_root = target / 'graphs/base'
+    graph_root.mkdir(parents=True)
+    graph_hash = hashlib.sha256()
+    count = 0
+    with original.open() as source_index, \
+         (staged / 'capture/evidence.jsonl').open() as evidence, \
+         (target / 'frames.jsonl').open('w') as projected_index:
+        for source_line, evidence_line in zip(source_index, evidence, strict=True):
+            source, row = json.loads(source_line), json.loads(evidence_line)
+            if (source['frame'] != count or row['original_frame'] != count or
+                    row['replay_frame'] != count or
+                    source['time_s'] != row['recording_time_s'] or
+                    source['simulation_time'] != row['replay_simulation_time_s'] or
+                    source['base'] != f'graphs/base/{count:08d}.pkl'):
+                raise ValueError('Native index and source observation differ')
+            relative = f'graphs/base/{count:08d}.adapter.json'
+            graph = {'format': 'native-adapter-graph-v1', 'multigraph': False,
+                     'metadata': {'frame': count,
+                                  'observed_evidence': row['original_observations']},
+                     'nodes': [], 'edges': []}
+            payload = (json.dumps(graph, separators=(',', ':'),
+                                  allow_nan=False) + '\n').encode()
+            (target / relative).write_bytes(payload)
+            graph_hash.update(payload)
+            projected_index.write(json.dumps({
+                'frame': count, 'time_s': row['recording_time_s'],
+                'simulation_time': row['replay_simulation_time_s'],
+                'base': relative, 'adapter_graph': relative}) + '\n')
+            count += 1
+    if count != 36122:
+        raise ValueError('Native graph projection length differs')
+    return {'frames': count, 'source_frame_index_sha256': expected_index_sha,
+            'projected_frame_index_sha256': sha(target / 'frames.jsonl'),
+            'projected_graph_sequence_sha256': graph_hash.hexdigest()}
+
+
 def stage(staged, full_map, attempt):
     staged, full_map, attempt = map(lambda p: Path(p).resolve(),
                                     (staged, full_map, attempt))
@@ -81,12 +122,8 @@ def stage(staged, full_map, attempt):
         target = attempt / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
-    native = staged / 'capture/native'
-    if sha(native / 'frames.jsonl') != expected['capture/native/frames.jsonl']:
-        raise ValueError('Native frame index differs from retained source')
-    if sum(1 for _ in (native / 'frames.jsonl').open()) != 36122:
-        raise ValueError('Native frame index length differs')
-    shutil.copytree(native, attempt / 'capture/native', copy_function=os.link)
+    projection = project_native_graphs(staged, attempt / 'capture',
+                                       expected['capture/native/frames.jsonl'])
     compact_trace_sha = sha(attempt / 'trace.jsonl')
     expand_trace(staged, attempt / 'full-trace.jsonl')
     (attempt / 'full-trace.jsonl').replace(attempt / 'trace.jsonl')
@@ -133,6 +170,7 @@ def stage(staged, full_map, attempt):
             'compact_trace_sha256': compact_trace_sha,
             'full_trace_sha256': sha(attempt / 'trace.jsonl'),
             'native_frame_index_sha256': sha(capture / 'native/frames.jsonl'),
+            'native_graph_projection': projection,
             'capture_manifest_sha256': sha(capture / 'manifest.json'),
             'staged_source_sha256': {name: sha(staged / name) for name in SOURCES},
             'camera_playlist_sha256': {view: sha(staged / (view + '.mkv'))
