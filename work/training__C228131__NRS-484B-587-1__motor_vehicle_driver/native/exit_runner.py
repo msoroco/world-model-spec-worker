@@ -237,6 +237,8 @@ def execute(config, output_dir, host, port):
                                   sign_transform.location.y,
                                   sign_transform.location.z],
             'device_yaw_deg': sign_transform.rotation.yaw,
+            'device_pitch_deg': sign_transform.rotation.pitch,
+            'device_roll_deg': sign_transform.rotation.roll,
             'road_survey': survey, 'highway_road_id_candidate': ROUTE_ROADS[config['exit_mode']][0],
             'route_connectivity': route_connectivity,
             'frontage_road_id_candidate': ROUTE_ROADS[config['exit_mode']][2],
@@ -295,7 +297,9 @@ def execute(config, output_dir, host, port):
                     'location_m': [current_sign.location.x,
                                    current_sign.location.y,
                                    current_sign.location.z],
-                    'yaw_deg': current_sign.rotation.yaw}) + '\n')
+                    'yaw_deg': current_sign.rotation.yaw,
+                    'pitch_deg': current_sign.rotation.pitch,
+                    'roll_deg': current_sign.rotation.roll}) + '\n')
                 camera_frames = {}
                 for name, q in camera_queues.items():
                     image = q.get(timeout=30)

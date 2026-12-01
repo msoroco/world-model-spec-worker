@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 MANIFEST = HERE / 'execution-manifest.json'
 CASE = HERE.name + '__tour_bus_above'
+SIDECAR = HERE / 'current-preseal-transport-bindings.json'
 TRANSPORT_SOURCES = (
     'actor-rle-transport.py',
     'capture-rle-transport.py',
@@ -30,7 +31,7 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def verify(manifest):
+def verify(manifest, sidecar=None):
     entries = [entry for entry in manifest['cases'] if entry['case_id'] == CASE]
     require(len(entries) == 1, 'Selected case missing')
     entry = entries[0]
@@ -41,6 +42,22 @@ def verify(manifest):
     require({item['candidate_id'] for item in bindings} ==
             {'primary', 'fallback1', 'fallback2', 'fallback3'},
             'Selected candidates changed')
+    sidecar = sidecar or json.loads(SIDECAR.read_text())
+    require(sidecar.get('format') == 'c150142-preseal-transport-bindings-v1' and
+            sidecar.get('case_id') == CASE and
+            sidecar.get('official_public_compatibility_passed') is False and
+            sidecar.get('selected_manifest_sha256') == sha(MANIFEST) and
+            sidecar.get('candidate_receipts') ==
+            {item['candidate_id']: item['receipt_sha256'] for item in bindings},
+            'Preseal sidecar differs from selected diagnostics')
+    transports = sidecar.get('transport_sources')
+    require(isinstance(transports, dict) and
+            set(transports) == set(TRANSPORT_SOURCES),
+            'Preseal transport inventory changed')
+    for source in TRANSPORT_SOURCES:
+        require((HERE / source).is_file() and
+                sha(HERE / source) == transports[source],
+                'Preseal transport source changed: ' + source)
     for item in bindings:
         require(item['candidate_id'] in selected, 'Diagnostic candidate unselected')
         require(item['status'] == 'passed_diagnostic_only' and
@@ -48,14 +65,6 @@ def verify(manifest):
                 'Diagnostic cannot claim public compatibility')
         require(item['source_kind'] == 'synthetic_native_sample',
                 'Diagnostic source kind changed')
-        transports = item.get('transport_sources')
-        require(isinstance(transports, dict) and
-                set(transports) == set(TRANSPORT_SOURCES),
-                'Preseal transport inventory changed')
-        for source in TRANSPORT_SOURCES:
-            require((HERE / source).is_file() and
-                    sha(HERE / source) == transports[source],
-                    'Preseal transport source changed: ' + source)
         for name, digest in [('adapter', 'adapter_sha256'),
                              ('wrapper', 'wrapper_sha256'),
                              ('proof', 'proof_sha256')]:
@@ -98,10 +107,22 @@ def rejects(manifest):
     changed('false_public_claim', lambda items: items[0].__setitem__('official_public_compatibility_passed', True))
     changed('wrong_source_kind', lambda items: items[0].__setitem__('source_kind', 'original_native'))
     changed('missing_source', lambda items: items[0].__setitem__('proof', 'absent.json'))
-    changed('changed_transport_hash', lambda items: items[0]['transport_sources'].__setitem__(
-        'actor-rle-transport.py', '0' * 64))
-    changed('missing_transport', lambda items: items[0]['transport_sources'].pop(
-        'capture-rle-transport.py'))
+    sidecar = json.loads(SIDECAR.read_text())
+    for label, mutate in (
+            ('changed_transport_hash', lambda s: s['transport_sources'].__setitem__(
+                'actor-rle-transport.py', '0' * 64)),
+            ('missing_transport', lambda s: s['transport_sources'].pop(
+                'capture-rle-transport.py')),
+            ('changed_candidate_receipt', lambda s: s['candidate_receipts'].__setitem__(
+                'primary', '0' * 64))):
+        candidate = copy.deepcopy(sidecar)
+        mutate(candidate)
+        try:
+            verify(manifest, candidate)
+        except ValueError:
+            cases.append(label)
+        else:
+            raise AssertionError('Mutation accepted: ' + label)
     return cases
 
 

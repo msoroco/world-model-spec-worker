@@ -82,6 +82,7 @@ def audit(manifest_path, trace_path):
     first_contact = None
     traffic_ids = None
     previous_traffic = None
+    previous_traffic_body_centers = None
     previous_ego_center = None
     previous_time = None
     measured_gaps = []
@@ -121,6 +122,7 @@ def audit(manifest_path, trace_path):
             raise ValueError('Original approaching traffic bodies missing')
         identities = []
         gaps = []
+        traffic_body_centers = []
         for traffic_index, actor in enumerate(traffic):
             if (not isinstance(actor, dict) or actor.get('native_frame') != row['native_frame'] or
                     type(actor.get('actor_id')) is not int or
@@ -144,6 +146,9 @@ def audit(manifest_path, trace_path):
             xs = [vertex[0] for vertex in other]
             ys = [vertex[1] for vertex in other]
             center = actor['center_xy_m']
+            body_center = [sum(vertex[axis] for vertex in other) / len(other)
+                           for axis in (0, 1)]
+            traffic_body_centers.append(body_center)
             if (min(xs) >= max(xs) or min(ys) >= max(ys) or
                     not min(xs) <= center[0] <= max(xs) or
                     not min(ys) <= center[1] <= max(ys)):
@@ -170,19 +175,24 @@ def audit(manifest_path, trace_path):
                 raise ValueError('Entry time is not increasing')
             for traffic_index, (actor, earlier) in enumerate(zip(traffic, previous_traffic)):
                 moved = math.dist(actor['center_xy_m'], earlier['center_xy_m'])
+                body_moved = math.dist(traffic_body_centers[traffic_index],
+                                       previous_traffic_body_centers[traffic_index])
                 limit = max(actor['speed_mps'], earlier['speed_mps']) * elapsed
-                if moved > limit + 1e-5:
+                if moved > limit + 1e-5 or body_moved > limit + 1e-5:
                     raise ValueError('Approaching traffic displacement exceeds saved speed')
                 if not movement_seen and earlier_ego_center is not None:
-                    toward_ego = [earlier_ego_center[axis] - earlier['center_xy_m'][axis]
+                    toward_ego = [earlier_ego_center[axis] -
+                                  previous_traffic_body_centers[traffic_index][axis]
                                   for axis in (0, 1)]
-                    displacement = [actor['center_xy_m'][axis] - earlier['center_xy_m'][axis]
+                    displacement = [traffic_body_centers[traffic_index][axis] -
+                                    previous_traffic_body_centers[traffic_index][axis]
                                     for axis in (0, 1)]
                     if sum(displacement[axis] * toward_ego[axis]
                            for axis in (0, 1)) > 1e-6:
                         pre_movement_observed_closing[traffic_index] = True
         traffic_ids = identities
         previous_traffic = traffic
+        previous_traffic_body_centers = traffic_body_centers
         previous_time = row['time_s']
         measured_gaps.append(min(gaps))
         movement_seen = movement_seen or row['ego_moving']

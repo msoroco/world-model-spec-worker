@@ -42,6 +42,15 @@ def stall_traffic_before_movement(rows):
         actor['body_xy_m'] = copy.deepcopy(first['body_xy_m'])
 
 
+def move_center_without_body(rows):
+    first = rows[0]['approaching_traffic'][0]
+    for row in rows[1:]:
+        actor = row['approaching_traffic'][0]
+        actor['center_xy_m'] = copy.deepcopy(first['center_xy_m'])
+        actor['body_xy_m'] = copy.deepcopy(first['body_xy_m'])
+    rows[1]['approaching_traffic'][0]['center_xy_m'][0] -= .1
+
+
 def main():
     scratch = Path(os.environ['TMPDIR']).resolve()
     with tempfile.TemporaryDirectory(prefix='c227853-entry-', dir=scratch) as name:
@@ -124,6 +133,7 @@ def main():
             'traffic_moving_away_before_entry': ('trace', lambda x: x[0]['approaching_traffic'][0].update(
                 velocity_xy_mps=[2, 0])),
             'stalled_traffic_with_approach_velocity': ('trace', stall_traffic_before_movement),
+            'center_moves_but_body_does_not': ('trace', move_center_without_body),
             'traffic_center_outside_body': ('trace', lambda x: x[2]['approaching_traffic'][0].update(center_xy_m=[999, 1])),
             'traffic_body_collapsed': ('trace', lambda x: x[2]['approaching_traffic'][0].update(body_xy_m=[[3, 1]] * 4)),
             'traffic_teleport': ('trace', lambda x: shift_traffic(x, 2, 20)),

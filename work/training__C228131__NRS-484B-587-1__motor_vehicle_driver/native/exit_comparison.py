@@ -67,8 +67,9 @@ def compare_facts(indicated, outside):
                     or len(profile['location_m']) != 3
                     or any(type(value) not in (int, float) or not math.isfinite(value)
                            for value in profile['location_m'])
-                    or type(profile.get('yaw_deg')) not in (int, float)
-                    or not math.isfinite(profile['yaw_deg'])
+                    or any(type(profile.get(angle)) not in (int, float)
+                           or not math.isfinite(profile[angle])
+                           for angle in ('yaw_deg', 'pitch_deg', 'roll_deg'))
                     or not geometry['indicated_exit_x_interval_m'][0] <=
                         profile['location_m'][0] <= geometry['indicated_exit_x_interval_m'][1]):
                 raise ValueError(label + ' original exit device profile missing')

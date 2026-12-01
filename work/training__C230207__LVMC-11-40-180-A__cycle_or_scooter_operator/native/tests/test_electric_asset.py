@@ -260,6 +260,37 @@ class ElectricAssetTests(unittest.TestCase):
                                        role_name='c230207_reviewed_electric_subject')
         self.assertIsNone(world.spawned)
 
+    def test_reviewed_source_changed_during_blueprint_lookup_blocks_spawn(self):
+        world = World(self.review['blueprint_id'])
+        original_find = world.library.find
+
+        def mutate_during_lookup(blueprint_id):
+            (self.root / 'bicycle.uasset').write_bytes(b'Changed after review.')
+            return original_find(blueprint_id)
+
+        world.library.find = mutate_during_lookup
+        with self.assertRaisesRegex(ValueError, 'source changed before spawn'):
+            electric_asset.spawn_asset(world, 'electric_bicycle', self.review,
+                                       self.root, object(),
+                                       role_name='c230207_reviewed_electric_subject')
+        self.assertIsNone(world.spawned)
+
+    def test_reviewed_source_changed_during_spawn_destroys_actor(self):
+        world = World(self.review['blueprint_id'])
+        original_spawn = world.spawn_actor
+
+        def mutate_during_spawn(blueprint, transform):
+            actor = original_spawn(blueprint, transform)
+            (self.root / 'bicycle-registration.json').write_text('changed\n')
+            return actor
+
+        world.spawn_actor = mutate_during_spawn
+        with self.assertRaisesRegex(ValueError, 'source changed before spawn'):
+            electric_asset.spawn_asset(world, 'electric_bicycle', self.review,
+                                       self.root, object(),
+                                       role_name='c230207_reviewed_electric_subject')
+        self.assertTrue(world.spawned.destroyed)
+
     def test_both_class_source_preflight_is_read_only_and_not_live_proof(self):
         scooter_source = self.root / 'scooter-review.txt'
         scooter_source.write_text('motor review: synthetic scooter motor\ndeck review: standing deck evidence\nsynthetic standing placement diagram\n')

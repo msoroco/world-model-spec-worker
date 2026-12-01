@@ -70,6 +70,15 @@ def stall_bridged_traffic(rows):
         item['body_xy_m'] = copy.deepcopy(first['body_xy_m'])
 
 
+def move_bridged_center_without_body(rows):
+    first = rows[0]['approaching_traffic'][0]
+    for row in rows[1:]:
+        item = row['approaching_traffic'][0]
+        item['center_xy_m'] = copy.deepcopy(first['center_xy_m'])
+        item['body_xy_m'] = copy.deepcopy(first['body_xy_m'])
+    rows[1]['approaching_traffic'][0]['center_xy_m'][0] += .1
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='c227853-bridge-',
                                      dir=Path(os.environ['TMPDIR']).resolve()) as name:
@@ -227,6 +236,7 @@ def main():
                         -2 if row['approaching_traffic'][0]['center_xy_m'][0] < 0 else 2, 0])
                     for row in rows[:150]]),
                 ('bridged_stalled_approaching_traffic', stall_bridged_traffic),
+                ('bridged_center_moves_but_body_does_not', move_bridged_center_without_body),
                 ('private_side_bridged_traffic', move_bridged_traffic_private),
                 ('bridged_delayed_movement_flag', lambda rows: rows[150].update(ego_moving=False))):
             altered = copy.deepcopy(positive['rows'])

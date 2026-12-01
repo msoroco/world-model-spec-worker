@@ -9,9 +9,9 @@
     "delivery_audit_proof": "delivery-audit-proof.json",
     "draft_manifest": "draft-departure-manifest.json",
     "entry_boundary_audit": "native/entry_boundary.py",
-    "entry_boundary_audit_sha256": "8c4e6759698ef1df244e3fa9a9fbce1799a142a005b2ef7d90b5e42e40840666",
-    "entry_boundary_proof": "entry-boundary-trajectory-proof.log",
-    "entry_boundary_proof_sha256": "bc724d31aaaff6809e2aee63abc1a9fc7f7001a09764a378e1256c58447639ed",
+    "entry_boundary_audit_sha256": "11b8900b2c5ba68b042405fe8315d8b33f1de679530f917d3a0ccb9ecbec5891",
+    "entry_boundary_proof": "entry-boundary-body-motion-proof.log",
+    "entry_boundary_proof_sha256": "f94aa5ddc4c4facf0f4581dedb10b3379858af36db7aa7dd7686fb0e53a1c6ea",
     "entry_media_auditor": "native/entry_media_audit.py",
     "entry_media_auditor_sha256": "daff7a960eda2b4129baf0d362b0296f4a97c250417fb3545358d1597495b39d",
     "entry_media_exact_frame_timing": true,
@@ -22,8 +22,8 @@
     "entry_saved_measure": "native/entry_saved_measure.py",
     "entry_saved_measure_sha256": "f9525fb0b0cdb160bc086b9b36b6df58d81dbcf032b2288763a2299a31621dc4",
     "entry_source_bridge": "native/bridge_entry_source.py",
-    "entry_source_bridge_proof": "entry-bridge-trajectory-proof.log",
-    "entry_source_bridge_proof_sha256": "54a3504b57852bf29f60c369a3023fa8414bc35585ee061cc14ee2b80b3b36aa",
+    "entry_source_bridge_proof": "entry-bridge-body-motion-proof.log",
+    "entry_source_bridge_proof_sha256": "9b2e6028f48272be4818d0c55a10f1df0077ea9b70eb1239b2467aa5ed8a2b16",
     "entry_source_bridge_sha256": "50d091bbe90d5e2b696bab89632b2d6497b76fed54a63c1e3d6a31c5d5ac31bd",
     "entry_trace_sha256_manifest_binding": true,
     "execution_manifest": "execution-manifest.json",
@@ -239,7 +239,7 @@
   "input_sha256": "acca6021e437486078618522fe9c529401e0b7fd555c6bd41631057c86489ed9",
   "planned_case_count": 12,
   "readiness_kind": "implementation_checkpoint",
-  "reason": "Twelve selected highway-start cases retain current-runtime CPU proofs. The conditional off-highway entry auditor now requires four distinct cited source files and nonblank citations; a 600-frame positive and 36 boundary negatives pass. The frozen supplemental registry has no actor-eligible motor_vehicle_driver entry cell and omits C177626, so entry selection and delivery proofs remain unproved. Original Native boundary, physical motion and legal safety remain unverified.",
+  "reason": "Twelve selected highway-start cases retain current-runtime CPU proofs. The conditional off-highway entry auditor now measures traffic-body approach before movement and rejects a shifted center within a stationary body; 600-frame positives and 37 boundary/31 bridge negative mutations pass. The frozen supplemental registry has no actor-eligible motor_vehicle_driver entry cell and omits C177626, so entry selection and delivery proofs remain unproved. Original Native boundary, physical motion and legal safety remain unverified.",
   "reuse_count": 0,
   "source_law_review": "Exact law text and witness inspected; summary is recovered_requires_source_review",
   "status": "partial",
@@ -321,7 +321,45 @@
       "exit_code": 0,
       "log": "entry-bridge-distinct-source-proof.log",
       "sha256": "54a3504b57852bf29f60c369a3023fa8414bc35585ee061cc14ee2b80b3b36aa"
+    },
+    {
+      "command": "SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/c227853-dec03-body/output TMPDIR=$PWD/.runtime-work/c227853-dec03-body/tmp MPLCONFIGDIR=$PWD/.runtime-work/c227853-dec03-body/mpl PYTHONDONTWRITEBYTECODE=1 .venv-cpu/bin/python -B work/training__C227853__NRS-484B-410__motor_vehicle_driver/prove_entry_boundary.py",
+      "exit_code": 0,
+      "log": "entry-boundary-body-motion-proof.log",
+      "sha256": "f94aa5ddc4c4facf0f4581dedb10b3379858af36db7aa7dd7686fb0e53a1c6ea"
+    },
+    {
+      "command": "SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/c227853-dec03-body/output TMPDIR=$PWD/.runtime-work/c227853-dec03-body/tmp MPLCONFIGDIR=$PWD/.runtime-work/c227853-dec03-body/mpl PYTHONDONTWRITEBYTECODE=1 .venv-cpu/bin/python -B work/training__C227853__NRS-484B-410__motor_vehicle_driver/prove_entry_bridge.py",
+      "exit_code": 0,
+      "log": "entry-bridge-body-motion-proof.log",
+      "sha256": "9b2e6028f48272be4818d0c55a10f1df0077ea9b70eb1239b2467aa5ed8a2b16"
     }
   ],
-  "unresolved_branch_count": 1
+  "unresolved_branch_count": 1,
+  "entry_body_motion_checkpoint": {
+    "auditor_sha256": "11b8900b2c5ba68b042405fe8315d8b33f1de679530f917d3a0ccb9ecbec5891",
+    "boundary_proof_script_sha256": "eef007067808ee20be12d4ef3cae2dbdef4033bd2147eaf65cfc490e246be775",
+    "boundary_proof_log": "entry-boundary-body-motion-proof.log",
+    "boundary_proof_sha256": "f94aa5ddc4c4facf0f4581dedb10b3379858af36db7aa7dd7686fb0e53a1c6ea",
+    "boundary_negative_count": 37,
+    "bridge_proof_script_sha256": "c7d349db3377bd8883e78282fde517b98bded4796dca3db2ff8473a33e7595f8",
+    "bridge_proof_log": "entry-bridge-body-motion-proof.log",
+    "bridge_proof_sha256": "9b2e6028f48272be4818d0c55a10f1df0077ea9b70eb1239b2467aa5ed8a2b16",
+    "bridge_negative_count": 31,
+    "proposed_binding_sha256": "a35da7b350db7f3600576afff92763f3130cb8dfebccf80b9ae69ff40f92b4d7",
+    "source_authorized_binding": false,
+    "selected": false,
+    "original_native_observed": false,
+    "scoped_complete": {
+      "exit_code": 0,
+      "log": "entry-body-scoped.log",
+      "sha256": "0e950eb060fd050374cc7070bee603a62f2485b59b3ef35a3dafb7773c3e1163"
+    },
+    "scoped_strict": {
+      "exit_code": 1,
+      "log": "entry-body-scoped-strict.log",
+      "sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba",
+      "reason": "Preparation acceptance failed: partial/missing packages remain"
+    }
+  }
 }

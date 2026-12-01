@@ -62,13 +62,16 @@ class ExitCandidate(unittest.TestCase):
         inventory = {'device_actor_id': 99,
                      'device_blueprint_id': 'static.prop.traffic_sign',
                      'device_location_m': [0.0, -5.0, 1.0],
-                     'device_yaw_deg': 30.0}
+                     'device_yaw_deg': 30.0,
+                     'device_pitch_deg': 2.0, 'device_roll_deg': -3.0}
         records = [{'native_frame': frame['native_frame'],
                     'video_frame': frame['video_frame'],
                     'time_s': frame['time_s'], 'device_actor_id': 99,
                     'device_blueprint_id': inventory['device_blueprint_id'],
                     'location_m': inventory['device_location_m'],
-                    'yaw_deg': inventory['device_yaw_deg']}
+                    'yaw_deg': inventory['device_yaw_deg'],
+                    'pitch_deg': inventory['device_pitch_deg'],
+                    'roll_deg': inventory['device_roll_deg']}
                    for frame in frames]
         encode = lambda rows: ''.join(json.dumps(row) + '\n' for row in rows).encode()
         joined = _verify_original_device_trace(encode(records), frames_raw, inventory)
@@ -76,6 +79,7 @@ class ExitCandidate(unittest.TestCase):
         for change in ({'native_frame': 777}, {'device_actor_id': 100},
                        {'device_blueprint_id': 'static.prop.other'},
                        {'location_m': [1, -5, 1]}, {'yaw_deg': 120},
+                       {'pitch_deg': 12}, {'roll_deg': 10},
                        {'time_s': 99}):
             damaged = json.loads(json.dumps(records))
             damaged[300].update(change)
@@ -105,16 +109,21 @@ class ExitCandidate(unittest.TestCase):
     def test_original_device_profile_binds_prop_to_reviewed_exit(self):
         inventory = {'device_blueprint_id': 'static.prop.trafficwarning',
                      'device_location_m': [0.0, -5.0, 1.0],
-                     'device_yaw_deg': 30.0}
+                     'device_yaw_deg': 30.0,
+                     'device_pitch_deg': 2.0, 'device_roll_deg': -3.0}
         self.assertEqual(_original_device_profile(inventory, [-1, 1]), {
             'blueprint_id': inventory['device_blueprint_id'],
             'location_m': inventory['device_location_m'],
-            'yaw_deg': inventory['device_yaw_deg']})
+            'yaw_deg': inventory['device_yaw_deg'],
+            'pitch_deg': inventory['device_pitch_deg'],
+            'roll_deg': inventory['device_roll_deg']})
         for damaged in ({'device_blueprint_id': 'vehicle.tesla.model3'},
                         {'device_location_m': [4.0, -5.0, 1.0]},
                         {'device_location_m': [float('nan'), -5.0, 1.0]},
                         {'device_location_m': [0.0, -5.0]},
-                        {'device_yaw_deg': float('nan')}):
+                        {'device_yaw_deg': float('nan')},
+                        {'device_pitch_deg': float('nan')},
+                        {'device_roll_deg': None}):
             with self.subTest(damaged=damaged), self.assertRaisesRegex(
                     ValueError, 'device prop/placement differs'):
                 _original_device_profile({**inventory, **damaged}, [-1, 1])
@@ -428,7 +437,8 @@ class ExitCandidate(unittest.TestCase):
             facts['original_device_pixels_verified'] = True
             facts['original_device_profile'] = {
                 'blueprint_id': 'static.prop.trafficwarning',
-                'location_m': [0.0, -5.0, 1.0], 'yaw_deg': 30.0}
+                'location_m': [0.0, -5.0, 1.0], 'yaw_deg': 30.0,
+                'pitch_deg': 2.0, 'roll_deg': -3.0}
             facts['video_decode_verified'] = True
             facts['source_decode_receipts'] = {name: {
                 'frames': 600, 'video_sha256': facts['source_sha256'][name + '.mkv'],
@@ -471,6 +481,14 @@ class ExitCandidate(unittest.TestCase):
             compare_facts(indicated, altered)
         altered = json.loads(json.dumps(outside))
         altered['original_device_profile']['yaw_deg'] = 120.0
+        with self.assertRaisesRegex(ValueError, 'fixed device prop/placement differs'):
+            compare_facts(indicated, altered)
+        altered = json.loads(json.dumps(outside))
+        altered['original_device_profile']['pitch_deg'] = 12.0
+        with self.assertRaisesRegex(ValueError, 'fixed device prop/placement differs'):
+            compare_facts(indicated, altered)
+        altered = json.loads(json.dumps(outside))
+        altered['original_device_profile']['roll_deg'] = -10.0
         with self.assertRaisesRegex(ValueError, 'fixed device prop/placement differs'):
             compare_facts(indicated, altered)
         altered = json.loads(json.dumps(outside))
@@ -547,7 +565,8 @@ class ExitCandidate(unittest.TestCase):
         original_shaped['source_kind'] = 'original_native'
         original_shaped['original_device_profile'] = {
             'blueprint_id': 'static.prop.trafficwarning',
-            'location_m': [0.0, -5.0, 1.0], 'yaw_deg': 30.0}
+            'location_m': [0.0, -5.0, 1.0], 'yaw_deg': 30.0,
+            'pitch_deg': 2.0, 'roll_deg': -3.0}
         original_shaped['source_sha256']['device-poses.jsonl'] = 'f' * 64
         original_shaped['device_actor_id'] = 99
         original_shaped['original_device_pose_join'] = {

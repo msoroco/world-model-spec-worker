@@ -140,6 +140,17 @@ def bind_asset(library, machine_class: str, review: dict, source_root: Path) -> 
     return {**bound, 'live_blueprint_verified': True}
 
 
+def _require_current_sources(bound: dict, source_root: Path) -> None:
+    """Keep the live spawn bound to the exact bytes that passed source review."""
+    root = Path(source_root).resolve()
+    for relative, expected in bound['review_source_sha256'].items():
+        source = (root / relative).resolve()
+        if root not in source.parents or not source.is_file():
+            raise ValueError('Reviewed electric source disappeared before spawn')
+        if hashlib.sha256(source.read_bytes()).hexdigest() != expected:
+            raise ValueError('Reviewed electric source changed before spawn')
+
+
 def spawn_asset(world, machine_class: str, review: dict, source_root: Path, transform,
                 role_name: str | None = None):
     bound = bind_asset(world.get_blueprint_library(), machine_class, review, source_root)
@@ -152,6 +163,7 @@ def spawn_asset(world, machine_class: str, review: dict, source_root: Path, tran
         blueprint.set_attribute('role_name', role_name)
         if str(blueprint.get_attribute('role_name')) != role_name:
             raise ValueError('Electric Native blueprint role readback changed')
+    _require_current_sources(bound, source_root)
     actor = world.spawn_actor(blueprint, transform)
     if actor is None or actor.type_id != bound['blueprint_id']:
         if actor is not None:
@@ -160,4 +172,9 @@ def spawn_asset(world, machine_class: str, review: dict, source_root: Path, tran
     if role_name is not None and actor.attributes.get('role_name') != role_name:
         actor.destroy()
         raise ValueError('Spawned electric role differs from reviewed assignment')
+    try:
+        _require_current_sources(bound, source_root)
+    except ValueError:
+        actor.destroy()
+        raise
     return actor, {**bound, 'native_actor_id': actor.id}

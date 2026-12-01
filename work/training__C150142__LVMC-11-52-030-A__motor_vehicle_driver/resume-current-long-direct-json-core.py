@@ -53,7 +53,8 @@ def run(root, attempt, validator):
     selection = read(positive / "candidate-selection.json")
     case_id, candidate_id = selection["case_id"], selection["candidate_id"]
     entry = next(e for e in manifest["cases"] if e["case_id"] == case_id)
-    selected = next(c for c in entry["candidates"] if c["id"] == candidate_id)
+    selected = (entry if candidate_id == "primary" else
+                next(c for c in entry["candidates"] if c["id"] == candidate_id))
     if (selection["construction_sha256"] != selected["construction_sha256"]
             or read(attempt / "candidate-selection.json")["case_id"] != case_id):
         raise ValueError("Selected construction or retained source identity differs")
@@ -64,7 +65,7 @@ def run(root, attempt, validator):
     if any(sha(positive / name) != value for name, value in source_hashes.items()):
         raise ValueError("Positive source differs from retained fixture")
     expected_frames = read(positive / "config.json")["capture_frames"]
-    if not (positive / "four-view-receipt.json").is_file():
+    if candidate_id != "primary" and not (positive / "four-view-receipt.json").is_file():
         raise ValueError("Pinned four-view composition receipt missing")
     for index in range(4):
         decoded = read(positive / f"source-{index}.json")
