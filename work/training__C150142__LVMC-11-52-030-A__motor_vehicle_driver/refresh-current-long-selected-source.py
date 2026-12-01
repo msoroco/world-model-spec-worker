@@ -76,7 +76,7 @@ def stage(prior, output):
     output.mkdir(parents=True)
     shutil.copytree(old_fixture, output / "fixture", symlinks=True)
     shutil.copytree(old_positive, output / "positive", symlinks=True,
-                    ignore=shutil.ignore_patterns("converted"))
+                    ignore=shutil.ignore_patterns("converted", "traffic_spec"))
     positive = output / "positive"
     shutil.copyfile(new_construction_path, positive / "construction.json")
     (positive / "runner.py").write_text(new_files["runner.py"])
