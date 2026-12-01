@@ -44,8 +44,8 @@ def _evidence_source(name: str, evidence, bound: dict, source_root: Path) -> str
         content = source.read_text(encoding='utf-8')
     except UnicodeError as error:
         raise ValueError('Unreadable textual ' + name + ' review source') from error
-    if evidence['locator'] not in content:
-        raise ValueError('Unlocated ' + name + ' review evidence')
+    if evidence['locator'] not in content or evidence['finding'] not in content:
+        raise ValueError('Unlocated ' + name + ' review evidence or finding')
     return path
 
 
@@ -77,6 +77,7 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
         raise ValueError('Loadable asset or Native implementation source required')
     source_root = Path(source_root).resolve()
     bound = {}
+    resolved_sources = set()
     for ref in refs:
         relative = ref.get('path') if isinstance(ref, dict) else None
         if not isinstance(relative, str) or not relative:
@@ -85,9 +86,10 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
         if source_root not in source.parents or not source.is_file():
             raise ValueError('Asset source outside source root or missing')
         digest = hashlib.sha256(source.read_bytes()).hexdigest()
-        if digest != ref.get('sha256') or relative in bound:
+        if digest != ref.get('sha256') or relative in bound or source in resolved_sources:
             raise ValueError('Asset source hash changed or duplicated')
         bound[relative] = digest
+        resolved_sources.add(source)
     if bound.get(asset_path) != asset_ref.get('sha256'):
         raise ValueError('Loadable asset source is not bound to reviewed sources')
     power_path = _evidence_source('power', review['power_source_evidence'], bound, source_root)

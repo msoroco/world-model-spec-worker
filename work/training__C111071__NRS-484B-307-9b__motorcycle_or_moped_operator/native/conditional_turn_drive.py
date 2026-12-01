@@ -39,6 +39,7 @@ class TurnDrive:
         self.entered = False
         self.prior_road_id = None
         self.prior_station = None
+        self.prior_speed = None
 
     def step(self, row: dict) -> dict:
         frame = row.get("video_frame")
@@ -112,6 +113,10 @@ class TurnDrive:
             elif self.prior_road_id == 15:
                 if station < self.prior_station or station - self.prior_station > 2.0:
                     raise ValueError("Conditional turn connector progress differs")
+                interval_speed = (station - self.prior_station) * 20
+                if (abs(speed - interval_speed) > .25 or
+                        abs(self.prior_speed - interval_speed) > .25):
+                    raise ValueError("Conditional turn measured speed and connector progress differ")
             else:
                 raise ValueError("Conditional turn connector has no approach")
             expected = lane_center(self.source, station)
@@ -135,6 +140,7 @@ class TurnDrive:
         self.prior_frame = frame
         self.prior_road_id = road_id
         self.prior_station = station if road_id == 15 else None
+        self.prior_speed = speed
         return {"throttle": throttle, "brake": brake, "steer": steer,
                 "observed_cycles": self.cycles, "measured_halt_verified": self.halt_verified,
                 "yield_hold": bool(row["conflict_body_occupied"]),
@@ -217,6 +223,7 @@ def prove() -> dict:
     reject("off_path", 270, {"center_m": [50.0, 50.0, .5]})
     reject("missing_station", 270, {"connector_s_m": None})
     reject("jumped_station", 270, {"connector_s_m": source["length_m"]})
+    reject("speed_progress_mismatch", 270, {"speed_mps": 0.0})
     reject("premature_exit", 270, {"road_id": 2})
     return {"format": "c111071-conditional-turn-drive-proof-v1",
             "selected": False, "map_sha256": source["map_sha256"],

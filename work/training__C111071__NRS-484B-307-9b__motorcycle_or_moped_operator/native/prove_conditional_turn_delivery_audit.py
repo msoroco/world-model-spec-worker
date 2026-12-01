@@ -74,6 +74,15 @@ def prove() -> dict:
             refresh_review(path)
             write(receipt, measure_attempt(path, diagnostic=True))
         reject("short_camera", short_video)
+        def stretched_timestamps(path: Path, receipt: Path) -> None:
+            command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                       "-f", "lavfi", "-i", "color=c=yellow:s=160x90:r=20:d=30",
+                       "-vf", "setpts=PTS+0.02/TB*sin(2*PI*N/100)", "-fps_mode", "passthrough",
+                       "-frames:v", "600", "-c:v", "ffv1", str(path / "approach.mkv")]
+            subprocess.run(command, text=True, capture_output=True, check=True)
+            refresh_review(path)
+            write(receipt, measure_attempt(path, diagnostic=True))
+        reject("stretched_camera_timestamps", stretched_timestamps)
         def stale_source(path: Path, receipt: Path) -> None:
             review_path = path / "source-review.json"
             review = json.loads(review_path.read_text())

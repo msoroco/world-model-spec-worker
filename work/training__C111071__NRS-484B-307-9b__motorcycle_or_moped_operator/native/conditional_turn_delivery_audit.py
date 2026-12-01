@@ -26,8 +26,8 @@ def require(value, message: str) -> None:
 
 def video_info(path: Path) -> dict:
     command = ["ffprobe", "-v", "error", "-select_streams", "v:0",
-               "-count_frames", "-show_entries",
-               "stream=width,height,r_frame_rate,nb_read_frames:format=duration",
+               "-count_frames", "-show_frames", "-show_entries",
+               "stream=width,height,r_frame_rate,nb_read_frames:format=duration:frame=best_effort_timestamp_time",
                "-of", "json", str(path)]
     run = subprocess.run(command, text=True, capture_output=True, check=False)
     require(run.returncode == 0, "Conditional turn camera full decode probe failed: " + path.name)
@@ -49,8 +49,18 @@ def video_info(path: Path) -> dict:
     duration = float(metadata.get("format", {}).get("duration", math.nan))
     require(math.isfinite(duration) and abs(duration - 30) < .06,
             "Conditional turn camera duration differs: " + path.name)
+    decoded = metadata.get("frames", [])
+    require(len(decoded) == frames, "Conditional turn camera timestamps absent: " + path.name)
+    for index, frame in enumerate(decoded):
+        try:
+            timestamp = float(frame["best_effort_timestamp_time"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError("Conditional turn camera timestamp absent: " + path.name) from error
+        require(math.isfinite(timestamp) and abs(timestamp - index / 20) <= .001,
+                "Conditional turn camera 20 Hz frame timestamps differ: " + path.name)
     return {"sha256": sha(path), "frames": frames, "fps": fps,
-            "width": width, "height": height, "duration_s": duration}
+            "width": width, "height": height, "duration_s": duration,
+            "frame_timestamps_verified": True}
 
 
 def audit(attempt: Path, saved_receipt: Path, diagnostic: bool = False) -> dict:

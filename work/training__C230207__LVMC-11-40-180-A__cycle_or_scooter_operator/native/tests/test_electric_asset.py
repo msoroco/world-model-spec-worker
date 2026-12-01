@@ -118,6 +118,21 @@ class ElectricAssetTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'Unlocated'):
                 electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
 
+    def test_power_and_geometry_findings_must_occur_in_hashed_review_source(self):
+        for field in ('power_source_evidence', 'device_geometry_evidence'):
+            changed = dict(self.review)
+            changed[field] = {**changed[field], 'finding': 'unsupported device claim'}
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'Unlocated'):
+                electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
+
+    def test_same_source_cannot_be_bound_under_two_relative_names(self):
+        changed = dict(self.review)
+        changed['source_refs'] = [*self.review['source_refs'],
+                                  {'path': 'subdir/../review.txt',
+                                   'sha256': self.review['source_refs'][0]['sha256']}]
+        with self.assertRaisesRegex(ValueError, 'duplicated'):
+            electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
+
     def test_role_name_must_be_assignment_bound(self):
         with self.assertRaisesRegex(ValueError, 'role attribute'):
             electric_asset.spawn_asset(World(self.review['blueprint_id']),

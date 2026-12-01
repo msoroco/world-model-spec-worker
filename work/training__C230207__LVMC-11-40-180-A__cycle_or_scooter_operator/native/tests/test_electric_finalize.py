@@ -158,7 +158,8 @@ class ElectricFinalizeTests(unittest.TestCase):
         asset_ref = {'path': asset.name,
                      'sha256': hashlib.sha256(asset.read_bytes()).hexdigest()}
         finding = {'source_path': source.name, 'source_sha256': source_digest,
-                   'locator': 'synthetic review fixture', 'finding': 'synthetic only'}
+                   'locator': 'synthetic review fixture',
+                   'finding': 'Synthetic class and power review fixture only.'}
         mount = {'source_path': source.name, 'source_sha256': source_digest,
                  'locator': 'synthetic rider position',
                  'offset_xyz_m': [0, 0, 1], 'yaw_deg': 0}

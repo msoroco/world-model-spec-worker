@@ -378,3 +378,29 @@ All 18 assignment CPU tests pass, including wrong-mode, changed config, changed 
 The selected entry pair is unchanged. Frozen C228131 remains enter-road and exported exit-road cells C62472/C62507 lack an eligible motor-vehicle actor. The exit candidate remains unselected without original Native motion, official device authority or physical/legal acceptance. Keep `result.json` partial until an authorized exit binding permits selected public and saved delivery chains and the exact scoped strict gate passes.
 
 Scoped `worker_check.py --assignment training__C228131__NRS-484B-587-1__motor_vehicle_driver --complete` exits 0 with static checks passed. The exact `--complete --require-delivery-ready` variant exits 1 at `Preparation acceptance failed: partial/missing packages remain`, consistent with the truthful partial status. No ready claim is made.
+
+## 2026-12-01 original exit camera packet integrity
+
+The unselected C62507 Native exit runner now checks each source-camera packet's
+Native frame, declared width and height, exact BGRA byte count and timestamp
+against the same Native snapshot before writing it to an encoder. The timing
+allowance is 10 ms at the 20 Hz capture rate; it is a source-integrity guard,
+not a statutory timing rule. This prevents a same-frame packet with truncated
+pixels, a wrong capture profile or stale/nonfinite timing from being sealed as
+an original four-camera source. The packet check does not establish original
+pixel content, physical exit or official sign authority.
+
+All 19 assignment CPU tests pass, including wrong-frame, wrong-width,
+wrong-height, short-payload, stale-timestamp and nonfinite-timestamp negatives.
+Reproduce from this assignment directory with
+`TMPDIR=../../.runtime-work/c228131-dec01-finish/tmp MPLCONFIGDIR=../../.runtime-work/c228131-dec01-finish/mpl SCENARIO_PIPELINE_OUTPUT_ROOT=../../.runtime-work/c228131-dec01-finish/output PYTHONDONTWRITEBYTECODE=1 ../../.venv-cpu/bin/python -B -m unittest discover -s tests -p 'test*.py' -v`.
+Runner SHA-256 `09e830be59d6e25f6f15586684bb0ef519f6e81220282f0a916ce4fd365f0a9b`;
+test module SHA-256 `bf1c2948ecfe484ec5d60518f0ad9bfb2d0a327b5e4f9f72ecea8e627255c36e`;
+`exit-candidate-tests.log` SHA-256 `eb9ba6eaf4431c74a92a18a2a1cf8802e57005de0ebd4dd142d02ba1dc81a08f`;
+unselected proposal SHA-256 `65a57f3c28e6fae8d9757e71dc20fdf6e428d5b33508783ba1b8dc08b8caaecc`.
+
+The selected entry pair and its bound receipts remain unchanged. Frozen C228131
+is an enter-road cell; exported exit-road cells C62472/C62507 still lack an
+eligible motor-vehicle actor. The exit proposal remains unselected pending a
+source-validated actor binding and exact public/saved/semantic/audit proof
+chains. Keep `result.json` partial until the scoped strict gate passes.

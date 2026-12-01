@@ -45,6 +45,21 @@ def footprint(actor):
             'min_y': min(p.y for p in vertices), 'max_y': max(p.y for p in vertices)}
 
 
+def validate_camera_image(image, name, spec, native_frame, snapshot_time_s):
+    """Reject a same-frame camera packet with stale timing or wrong pixel bytes."""
+    if name not in CAMERAS or image.frame != native_frame:
+        raise RuntimeError('Source camera/frame mismatch: ' + name)
+    if image.width != spec['width'] or image.height != spec['height']:
+        raise RuntimeError('Source camera dimensions mismatch: ' + name)
+    if len(image.raw_data) != 4 * spec['width'] * spec['height']:
+        raise RuntimeError('Source camera BGRA payload mismatch: ' + name)
+    timestamp = getattr(image, 'timestamp', None)
+    if (type(timestamp) not in (int, float) or not math.isfinite(timestamp) or
+            abs(timestamp - snapshot_time_s) > .01):
+        raise RuntimeError('Source camera timestamp mismatch: ' + name)
+    return True
+
+
 def control(config, frame, subject):
     request = target(config['exit_mode'], frame)
     transform, velocity = subject.get_transform(), subject.get_velocity()
@@ -255,8 +270,9 @@ def execute(config, output_dir, host, port):
                     image = q.get(timeout=30)
                     while image.frame < native_frame:
                         image = q.get(timeout=30)
-                    if image.frame != native_frame:
-                        raise RuntimeError('Source camera/frame mismatch: ' + name)
+                    spec = next(c for c in config['cameras'] if c['name'] == name)
+                    validate_camera_image(image, name, spec, native_frame,
+                                          snap.timestamp.elapsed_seconds)
                     encoders[name].stdin.write(image.raw_data)
                     camera_frames[name] = image.frame
                 frame_map.append(native_frame, time_s, camera_native_frames=camera_frames)

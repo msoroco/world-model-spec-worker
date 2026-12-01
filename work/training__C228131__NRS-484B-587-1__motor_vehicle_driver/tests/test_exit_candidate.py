@@ -15,7 +15,8 @@ from exit_geometry import check as geometry_check, open_drive
 from exit_finalize import AUTHORITY, CAPTURED, _verify_original_capture, _verify_motion_trace, observation
 from exit_comparison import compare_facts
 from exit_runner import (check as runner_check, config_sha256, control as exit_control,
-                         survey_exit_path, survey_native_connectivity)
+                         survey_exit_path, survey_native_connectivity,
+                         validate_camera_image)
 
 
 def make_sources(mode):
@@ -52,6 +53,22 @@ def make_sources(mode):
 
 
 class ExitCandidate(unittest.TestCase):
+    def test_original_camera_packet_matches_frame_time_and_bgra_contract(self):
+        spec = {'width': 2, 'height': 3}
+        image = SimpleNamespace(frame=101, width=2, height=3,
+                                timestamp=12.05, raw_data=b'\x00' * 24)
+        self.assertTrue(validate_camera_image(image, 'overview', spec, 101, 12.05))
+        for changed, error in (({'frame': 102}, 'frame mismatch'),
+                               ({'width': 3}, 'dimensions mismatch'),
+                               ({'height': 2}, 'dimensions mismatch'),
+                               ({'raw_data': b'\x00' * 23}, 'BGRA payload mismatch'),
+                               ({'timestamp': 12.10}, 'timestamp mismatch'),
+                               ({'timestamp': float('nan')}, 'timestamp mismatch')):
+            with self.subTest(changed=changed):
+                with self.assertRaisesRegex(RuntimeError, error):
+                    validate_camera_image(SimpleNamespace(**{**image.__dict__, **changed}),
+                                          'overview', spec, 101, 12.05)
+
     def test_original_vehicle_road_occupancy_uses_measured_poses(self):
         for mode, branch_road in (('indicated_exit', 4), ('outside_exit', 5)):
             with self.subTest(mode=mode):
