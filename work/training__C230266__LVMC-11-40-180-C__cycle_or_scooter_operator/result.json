@@ -3,7 +3,7 @@
   "input_sha256": "026784d352a035c2d43ac4d8566ef0b73decfd059dac8d6bb25d416292bc0229",
   "applied_update": 16,
   "status": "partial",
-  "reason": "Selected bicycle proofs remain intact. Six exact electric alternatives passed synthetic diagnostic compatibility and recorded-only saved processing. The conditional bundle builder now requires the source-review gate and binds review/inventory hashes before building reviewed electric configs; unrelated registry bytes and stale review are rejected. Original, separate Native electric bicycle/scooter assets and independently reviewed class/type/power sources are absent, so all electric cases remain unselected and strict delivery readiness is not met.",
+  "reason": "Selected bicycle proofs remain intact. Six exact electric alternatives have synthetic offline, compatibility and saved-only diagnostics but remain unselected because distinct original Native electric bicycle/scooter assets and independently reviewed class/type/power sources are absent. The original-electric delivery auditor now rejects requested pauses without observed Native stop, moving riders during a claimed stop, and saved pause measurements that disagree with source rows; strict delivery readiness is not met.",
   "readiness_kind": null,
   "planned_case_count": 3,
   "candidate_count": 3,
@@ -88,7 +88,15 @@
     "electric_reviewed_scoped_complete_log": "electric-reviewed-scoped-complete.log",
     "electric_reviewed_scoped_complete_log_sha256": "2ed513b0c2a73611a3e654d0dc03f2371338bef4bc3647b2eef3889ac6fd5c74",
     "electric_reviewed_scoped_strict_log": "electric-reviewed-scoped-strict.log",
-    "electric_reviewed_scoped_strict_log_sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba"
+    "electric_reviewed_scoped_strict_log_sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba",
+    "electric_realized_pause_auditor_sha256": "4ca8bb068c4589286a4cecd1834ce3aff2c99b837f121a1702fe353d4ad7be7f",
+    "electric_realized_pause_test_sha256": "6a008adf9e12acb715f2498deae5818968e0153b1b6e7381886ab52e7bfb5638",
+    "electric_realized_pause_tests_log": "electric-realized-pause-tests.log",
+    "electric_realized_pause_tests_log_sha256": "d3e9049c74c919abcba5b8ac38c6bf4b5adcdfb4cd5062096c5f6af57d62ae11",
+    "electric_realized_pause_complete_log": "electric-realized-pause-complete.log",
+    "electric_realized_pause_complete_log_sha256": "2ed513b0c2a73611a3e654d0dc03f2371338bef4bc3647b2eef3889ac6fd5c74",
+    "electric_realized_pause_strict_log": "electric-realized-pause-strict.log",
+    "electric_realized_pause_strict_log_sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba"
   },
   "tests": [
     {
@@ -180,6 +188,24 @@
       "exit_code": 0,
       "log": "electric-reviewed-bundles-tests.log",
       "sha256": "649bec4404b97a845a78f2dc4e0787f7bd33fed4996432e92eff12761ae9b0a3"
+    },
+    {
+      "command": "TMPDIR=$PWD/.runtime-work/c230266-dec04-tmp MPLCONFIGDIR=$PWD/.runtime-work/c230266-dec04-tmp SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/c230266-dec04-out PYTHONPATH=$PWD/work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator PYTHONDONTWRITEBYTECODE=1 .venv-cpu/bin/python -B -m unittest discover -s work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/tests",
+      "exit_code": 0,
+      "log": "electric-realized-pause-tests.log",
+      "sha256": "d3e9049c74c919abcba5b8ac38c6bf4b5adcdfb4cd5062096c5f6af57d62ae11"
+    },
+    {
+      "command": ".venv-cpu/bin/python -B worker_check.py --assignment training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator --complete",
+      "exit_code": 0,
+      "log": "electric-realized-pause-complete.log",
+      "sha256": "2ed513b0c2a73611a3e654d0dc03f2371338bef4bc3647b2eef3889ac6fd5c74"
+    },
+    {
+      "command": ".venv-cpu/bin/python -B worker_check.py --assignment training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator --complete --require-delivery-ready",
+      "exit_code": 1,
+      "log": "electric-realized-pause-strict.log",
+      "sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba"
     }
   ],
   "first_gpu_delivery_command": "PYTHONPATH=runtime/scenario_pipeline .venv-cpu/bin/python -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db $DB --assignment training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator --case training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator__probe_a --run $RUN --job $JOB_ID --python $CARLA_PYTHON --host $CARLA_HOST --port $CARLA_PORT",

@@ -18,11 +18,13 @@ def write_json(path, value):
 class ElectricDeliverySourceTest(unittest.TestCase):
     @staticmethod
     def actor_row(i, signal=True, pause=True):
+        stopped = pause and 83 <= i < 110
+        rider_progress = (82 if stopped else i - 27 if pause and i >= 110 else i)
         return {'video_frame': i, 'native_frame': i + 101, 'time_s': i / 20,
                 'rider_id': 71, 'rider_device_blueprint': 'vehicle.source.ebike',
-                'rider_xyz_m': [-10 + i * .07, -4.5, 1.0],
+                'rider_xyz_m': [-10 + rider_progress * .07, -4.5, 1.0],
                 'pedestrian_xyz_m': [i * .04, -5.7, 1.0],
-                'rider_velocity_xyz_mps': [1.4, 0, 0],
+                'rider_velocity_xyz_mps': [0 if stopped else 1.4, 0, 0],
                 'pedestrian_velocity_xyz_mps': [.8, 0, 0],
                 'signal_request': signal and i == 80,
                 'requested_speed_mps': 0.0 if pause and 80 <= i < 110 else 1.4}
@@ -49,7 +51,8 @@ class ElectricDeliverySourceTest(unittest.TestCase):
             self.config[name + '_source'] = str(path)
             self.config[name + '_sha256'] = digest
             self.evidence['source_hashes'][name] = digest
-        self.result = {'measured_values': {'rider_id': 71},
+        self.result = {'measured_values': {'rider_id': 71,
+                                           'first_rider_pause_frame': 83},
                        'electric_device_evidence': {
                            'blueprint_id': 'vehicle.source.ebike',
                            'source_hashes': dict(self.evidence['source_hashes'])}}
@@ -136,12 +139,37 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                 self.config['signal_frame'] = 80 if planned['requested_signal'] else None
                 self.config['pause_window_frames'] = (
                     [80, 110] if planned['requested_yield_pause'] else [0, 0])
+                self.result['measured_values']['first_rider_pause_frame'] = (
+                    83 if planned['requested_yield_pause'] else None)
                 self.save()
                 (self.root / 'sidewalk-actors.jsonl').write_text(''.join(json.dumps(
                     self.actor_row(i, planned['requested_signal'],
                                    planned['requested_yield_pause'])) + '\n'
                     for i in range(600)))
                 self.assertEqual(self.check()['case_id'], self.case)
+
+    def test_rejects_requested_pause_without_native_stop(self):
+        rows = [self.actor_row(i, pause=False) for i in range(600)]
+        (self.root / 'sidewalk-actors.jsonl').write_text(''.join(
+            json.dumps(row) + '\n' for row in rows))
+        self.result['measured_values']['first_rider_pause_frame'] = None
+        write_json(self.root / 'result.json', self.result)
+        with self.assertRaisesRegex(ValueError, 'not realized'):
+            self.check()
+
+    def test_rejects_claimed_pause_that_does_not_match_native_source(self):
+        self.result['measured_values']['first_rider_pause_frame'] = 80
+        write_json(self.root / 'result.json', self.result)
+        with self.assertRaisesRegex(ValueError, 'differs from original Native motion'):
+            self.check()
+
+    def test_rejects_motion_during_zero_velocity_pause(self):
+        rows = [self.actor_row(i) for i in range(600)]
+        rows[90]['rider_xyz_m'][0] += 0.07
+        (self.root / 'sidewalk-actors.jsonl').write_text(''.join(
+            json.dumps(row) + '\n' for row in rows))
+        with self.assertRaisesRegex(ValueError, 'moves during observed pause'):
+            self.check()
 
     def test_rejects_native_time_gap_and_actor_teleports(self):
         original = [json.loads(row) for row in

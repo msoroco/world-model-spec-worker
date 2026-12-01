@@ -47,6 +47,21 @@ def shift_traffic(rows, index, distance):
         point[0] += distance
 
 
+def move_original_traffic_private(rows):
+    item = rows[1]['actors']['approach_1']
+    item['center_xy_m'][1] = -1
+    for point in item['body_xy_m']:
+        point[1] -= 3
+    rows[1]['all_vehicle_bodies'][str(item['actor_id'])] = copy.deepcopy(item)
+
+
+def move_bridged_traffic_private(rows):
+    item = rows[201]['approaching_traffic'][0]
+    item['center_xy_m'][1] = -1
+    for point in item['body_xy_m']:
+        point[1] -= 3
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='c227853-bridge-',
                                      dir=Path(os.environ['TMPDIR']).resolve()) as name:
@@ -168,6 +183,7 @@ def main():
             'traffic_center_outside_body': lambda a, f: a[1]['actors']['approach_1'].update(center_xy_m=[999, 2]),
             'traffic_body_collapsed': lambda a, f: a[1]['actors']['approach_2'].update(body_xy_m=[[0, 0]] * 4),
             'traffic_teleport': lambda a, f: shift_actor(a[201], 'approach_1', 20),
+            'private_side_original_traffic': lambda a, f: move_original_traffic_private(a),
         }
         rejected = {}
         for label, mutate in mutations.items():
@@ -198,6 +214,7 @@ def main():
                 ('bridged_traffic_speed_changed', lambda rows: rows[201]['approaching_traffic'][0].update(speed_mps=99)),
                 ('bridged_traffic_center_outside_body', lambda rows: rows[201]['approaching_traffic'][0].update(center_xy_m=[999, 2])),
                 ('bridged_traffic_teleport', lambda rows: shift_traffic(rows, 201, 20)),
+                ('private_side_bridged_traffic', move_bridged_traffic_private),
                 ('bridged_delayed_movement_flag', lambda rows: rows[150].update(ego_moving=False))):
             altered = copy.deepcopy(positive['rows'])
             change(altered)

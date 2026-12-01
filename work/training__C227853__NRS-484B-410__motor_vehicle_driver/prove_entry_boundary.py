@@ -27,6 +27,13 @@ def shift_traffic(rows, index, distance):
         point[0] += distance
 
 
+def move_traffic_private(rows):
+    actor = rows[1]['approaching_traffic'][0]
+    actor['center_xy_m'][0] = -1
+    for point in actor['body_xy_m']:
+        point[0] -= 4
+
+
 def main():
     scratch = Path(os.environ['TMPDIR']).resolve()
     with tempfile.TemporaryDirectory(prefix='c227853-entry-', dir=scratch) as name:
@@ -102,6 +109,7 @@ def main():
             'traffic_center_outside_body': ('trace', lambda x: x[2]['approaching_traffic'][0].update(center_xy_m=[999, 1])),
             'traffic_body_collapsed': ('trace', lambda x: x[2]['approaching_traffic'][0].update(body_xy_m=[[3, 1]] * 4)),
             'traffic_teleport': ('trace', lambda x: shift_traffic(x, 2, 20)),
+            'private_side_traffic': ('trace', move_traffic_private),
             'bad_time': ('trace', lambda x: x[2].update(time_s=0.04)),
             'nonfinite_time': ('trace', lambda x: x[2].update(time_s=float('nan'))),
             'missing_movement_observation': ('trace', lambda x: x[1].pop('ego_moving')),

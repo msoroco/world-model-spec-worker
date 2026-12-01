@@ -9,9 +9,9 @@
     "delivery_audit_proof": "delivery-audit-proof.json",
     "draft_manifest": "draft-departure-manifest.json",
     "entry_boundary_audit": "native/entry_boundary.py",
-    "entry_boundary_audit_sha256": "03f4d64c2bd40e862ae49019337d9f3e59b874618820edf53e734e522498b2b2",
-    "entry_boundary_proof": "entry-boundary-proof.log",
-    "entry_boundary_proof_sha256": "36557e8b816d818256f6917d6a408babf7209d5eb3a722b933bdc5e358f3c51a",
+    "entry_boundary_audit_sha256": "a490b67cf6aae14d88630c31ff22c76ed28f9fb1619ca1aa4d62f0ef2f1b78d7",
+    "entry_boundary_proof": "entry-boundary-traffic-proof.log",
+    "entry_boundary_proof_sha256": "b894914f7528d873bf125d152b3d2ac42f401c922c0e22e1de739efc4d2192f0",
     "entry_media_auditor": "native/entry_media_audit.py",
     "entry_media_auditor_sha256": "3a8e8ef42422b26c3ef46be872f01590ed6e010806b7f1863f97aaa9126782bb",
     "entry_media_exact_frame_timing": true,
@@ -22,9 +22,9 @@
     "entry_saved_measure": "native/entry_saved_measure.py",
     "entry_saved_measure_sha256": "86dceddcf2b2b38619461e11abaaf85d1cbb98f568d831b882555be44cbdea98",
     "entry_source_bridge": "native/bridge_entry_source.py",
-    "entry_source_bridge_proof": "entry-bridge-proof.log",
-    "entry_source_bridge_proof_sha256": "63cc26e8c18081f685481ab67ef3396b5133c138c90f0e031b9bf976c76f7425",
-    "entry_source_bridge_sha256": "b1649bd018c255fefd4d63bdbecc97dbf16f85a478b4a1ae93f1501b240f72c7",
+    "entry_source_bridge_proof": "entry-bridge-traffic-proof.log",
+    "entry_source_bridge_proof_sha256": "528cdbde2f360344ea7347635f783bf39997715be69e05d4071808e990e81e31",
+    "entry_source_bridge_sha256": "50d091bbe90d5e2b696bab89632b2d6497b76fed54a63c1e3d6a31c5d5ac31bd",
     "entry_trace_sha256_manifest_binding": true,
     "execution_manifest": "execution-manifest.json",
     "execution_manifest_sha256": "7c6df73882ffbf891858f695da0627f5a521f5adc49452be836e7ba91d92ac16",
@@ -72,25 +72,38 @@
     "source_authorized_binding": false,
     "training_eligible_motor_vehicle_driver_cells": 0
   },
+  "entry_traffic_side_checkpoint": {
+    "boundary_auditor_sha256": "a490b67cf6aae14d88630c31ff22c76ed28f9fb1619ca1aa4d62f0ef2f1b78d7",
+    "boundary_negative_count": 30,
+    "boundary_proof_log": "entry-boundary-traffic-proof.log",
+    "boundary_proof_sha256": "b894914f7528d873bf125d152b3d2ac42f401c922c0e22e1de739efc4d2192f0",
+    "bridge_negative_count": 28,
+    "bridge_proof_log": "entry-bridge-traffic-proof.log",
+    "bridge_proof_sha256": "528cdbde2f360344ea7347635f783bf39997715be69e05d4071808e990e81e31",
+    "bridge_sha256": "50d091bbe90d5e2b696bab89632b2d6497b76fed54a63c1e3d6a31c5d5ac31bd",
+    "proposed_binding_sha256": "cfb8b652e9aeedef5d85e476013bde67ee58f083063e39c1ff48c71705cc59e0",
+    "selected": false,
+    "source_authorized_binding": false
+  },
   "input_sha256": "acca6021e437486078618522fe9c529401e0b7fd555c6bd41631057c86489ed9",
   "planned_case_count": 12,
   "readiness_kind": "implementation_checkpoint",
-  "reason": "Twelve selected highway-start cases retain current-runtime CPU proofs. The conditional off-highway saved-only entry command now binds four reviewed camera hashes, exact profile, 600 frames, full decode and every 20 Hz presentation timestamp before source-bound measurement; synthetic positive and negative proofs pass. The frozen supplemental registry has no actor-eligible motor_vehicle_driver cell and omits C177626, so entry selection and delivery proofs remain unproved. Original Native boundary, physical motion and legal safety remain unverified.",
+  "reason": "Twelve selected highway-start cases retain current-runtime CPU proofs. The conditional off-highway entry bridge and independent auditor now require original approaching-traffic bodies wholly on the cited public-highway side; 600-frame synthetic source joins and negative mutations pass. The frozen supplemental registry has no actor-eligible motor_vehicle_driver cell and omits C177626, so entry selection and delivery proofs remain unproved. Original Native boundary, physical motion and legal safety remain unverified.",
   "reuse_count": 0,
   "source_law_review": "Exact law text and witness inspected; summary is recovered_requires_source_review",
   "status": "partial",
   "tests": [
     {
-      "command": ".venv-cpu/bin/python -B work/training__C227853__NRS-484B-410__motor_vehicle_driver/prove_entry_boundary.py",
+      "command": "TMPDIR=$PWD/.runtime-work/c227853-dec02-traffic SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/c227853-dec02-traffic MPLCONFIGDIR=$PWD/.runtime-work/c227853-dec02-traffic/mpl PYTHONDONTWRITEBYTECODE=1 .venv-cpu/bin/python -B work/training__C227853__NRS-484B-410__motor_vehicle_driver/prove_entry_boundary.py",
       "exit_code": 0,
-      "log": "entry-boundary-proof.log",
-      "sha256": "36557e8b816d818256f6917d6a408babf7209d5eb3a722b933bdc5e358f3c51a"
+      "log": "entry-boundary-traffic-proof.log",
+      "sha256": "b894914f7528d873bf125d152b3d2ac42f401c922c0e22e1de739efc4d2192f0"
     },
     {
-      "command": ".venv-cpu/bin/python -B work/training__C227853__NRS-484B-410__motor_vehicle_driver/prove_entry_bridge.py",
+      "command": "TMPDIR=$PWD/.runtime-work/c227853-dec02-traffic SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/c227853-dec02-traffic MPLCONFIGDIR=$PWD/.runtime-work/c227853-dec02-traffic/mpl PYTHONDONTWRITEBYTECODE=1 .venv-cpu/bin/python -B work/training__C227853__NRS-484B-410__motor_vehicle_driver/prove_entry_bridge.py",
       "exit_code": 0,
-      "log": "entry-bridge-proof.log",
-      "sha256": "63cc26e8c18081f685481ab67ef3396b5133c138c90f0e031b9bf976c76f7425"
+      "log": "entry-bridge-traffic-proof.log",
+      "sha256": "528cdbde2f360344ea7347635f783bf39997715be69e05d4071808e990e81e31"
     },
     {
       "command": "TMPDIR=$PWD/.runtime-work/c227853-dec01-timing SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/c227853-dec01-timing PYTHONDONTWRITEBYTECODE=1 .venv-cpu/bin/python -B work/training__C227853__NRS-484B-410__motor_vehicle_driver/prove_entry_media.py",

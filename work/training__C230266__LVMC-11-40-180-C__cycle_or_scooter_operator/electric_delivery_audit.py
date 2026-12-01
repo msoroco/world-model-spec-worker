@@ -23,6 +23,8 @@ def check_original_motion(rows):
     right-of-way, or physical-completion threshold.
     """
     previous = None
+    observed_pause = None
+    pause_run = 0
     for index, row in enumerate(rows):
         frame, time_s = row.get('native_frame'), row.get('time_s')
         if type(frame) is not int or type(time_s) not in (int, float) or not math.isfinite(time_s):
@@ -49,7 +51,17 @@ def check_original_motion(rows):
                                   math.dist(prior_vectors[velocity_key], [0, 0, 0]))
                 if displacement > speed_bound * elapsed + 0.5:
                     raise ValueError('Original electric actor displacement inconsistent: ' + actor)
+            rider_speed = math.dist(vectors['rider_velocity_xyz_mps'], [0, 0, 0])
+            if rider_speed <= 0.05:
+                if math.dist(vectors['rider_xyz_m'], prior_vectors['rider_xyz_m']) > 0.03:
+                    raise ValueError('Original electric rider moves during observed pause')
+                pause_run += 1
+                if pause_run >= 3 and observed_pause is None:
+                    observed_pause = index - 2
+            else:
+                pause_run = 0
         previous = row, vectors
+    return observed_pause
 
 
 def validate(attempt, case, review_name):
@@ -85,7 +97,15 @@ def validate(attempt, case, review_name):
     if len(actors) != 600 or any(row.get('rider_id') != evidence['actor_id'] or
             row.get('rider_device_blueprint') != evidence['blueprint_id'] for row in actors):
         raise ValueError('Original electric actor readback incomplete or changed')
-    check_original_motion(actors)
+    observed_pause = check_original_motion(actors)
+    saved_pause = measured.get('first_rider_pause_frame')
+    if saved_pause != observed_pause:
+        raise ValueError('Saved electric pause differs from original Native motion')
+    if planned['requested_yield_pause']:
+        if observed_pause is None or not 80 <= observed_pause < 110:
+            raise ValueError('Original electric requested yield pause was not realized')
+    elif observed_pause is not None:
+        raise ValueError('Original electric no-yield contrast includes rider pause')
     for index, row in enumerate(actors):
         speed = row.get('requested_speed_mps')
         expected_speed = 0.0 if planned['requested_yield_pause'] and 80 <= index < 110 else 1.4

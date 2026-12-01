@@ -94,6 +94,12 @@ def derive(raw_actors, raw_frames, boundary_point, boundary_normal):
             participant(item, label)
             require(inventory.get(str(item['actor_id'])) == item,
                     'Original all-vehicle body differs from selected actor')
+            if label != 'ego':
+                signed = [(point[0] - boundary_point[0]) * boundary_normal[0] +
+                          (point[1] - boundary_point[1]) * boundary_normal[1]
+                          for point in item['body_xy_m']]
+                require(min(signed) >= 0,
+                        label + ' original traffic body is outside public-highway side')
         ids = tuple(current[label]['actor_id'] for label in ('ego', 'approach_1', 'approach_2'))
         require(len(set(ids)) == 3 and (identities is None or ids == identities),
                 'Original participant identity changed')

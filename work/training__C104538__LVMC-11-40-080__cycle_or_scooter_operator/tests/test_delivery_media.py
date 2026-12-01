@@ -103,10 +103,15 @@ class DeliveryMediaTest(unittest.TestCase):
             camera.write_bytes(b'unit-test-media')
             stream = {'nb_read_frames': '600', 'width': 1280,
                       'height': 720, 'r_frame_rate': '20/1'}
+            stamps = [{'best_effort_timestamp_time': str(i / 20)}
+                      for i in range(600)]
 
             def probe(args, **_kwargs):
                 if args[0] == 'ffmpeg':
                     return SimpleNamespace(returncode=0, stdout='', stderr='')
+                if '-show_frames' in args:
+                    return SimpleNamespace(returncode=0,
+                                           stdout=json.dumps({'frames': stamps}))
                 return SimpleNamespace(returncode=0,
                                        stdout=json.dumps({'streams': [stream]}))
 
@@ -123,10 +128,21 @@ class DeliveryMediaTest(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'frame, size or rate'):
                         audit.decode(camera, expected_size=(1280, 720))
                     stream[field] = original
+                stamps[300]['best_effort_timestamp_time'] = str(300 / 20 + .1)
+                with self.assertRaisesRegex(ValueError, 'presentation timebase differs'):
+                    audit.decode(camera, expected_size=(1280, 720))
+                stamps[300]['best_effort_timestamp_time'] = str(300 / 20)
+                stamps[300]['best_effort_timestamp_time'] = 'nan'
+                with self.assertRaisesRegex(ValueError, 'presentation timebase differs'):
+                    audit.decode(camera, expected_size=(1280, 720))
+                stamps[300]['best_effort_timestamp_time'] = str(300 / 20)
 
             def failed_pixels(args, **_kwargs):
                 if args[0] == 'ffmpeg':
                     return SimpleNamespace(returncode=1, stdout='', stderr='corrupt frame')
+                if '-show_frames' in args:
+                    return SimpleNamespace(returncode=0,
+                                           stdout=json.dumps({'frames': stamps}))
                 return SimpleNamespace(returncode=0,
                                        stdout=json.dumps({'streams': [stream]}))
 

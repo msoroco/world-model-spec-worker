@@ -61,12 +61,27 @@ def decode(path, expected=600, expected_size=None):
     require(frames == expected and rate == 20 and
             (expected_size is None or (width, height) == expected_size),
             'Full video frame, size or rate differs')
+    stamps_run = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                                 '-show_frames',
+                                 '-show_entries', 'frame=best_effort_timestamp_time',
+                                 '-of', 'json', str(path)],
+                                capture_output=True, text=True, timeout=180)
+    try:
+        stamps = [float(frame['best_effort_timestamp_time']) for frame in
+                  json.loads(stamps_run.stdout)['frames']]
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise ValueError('Full video presentation timestamps missing') from exc
+    require(stamps_run.returncode == 0 and len(stamps) == expected and
+            all(math.isfinite(stamp) and abs(stamp - i / 20) <= 0.001
+                for i, stamp in enumerate(stamps)),
+            'Full video presentation timebase differs')
     decoded = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error',
                               '-i', str(path), '-map', '0:v:0', '-an', '-f', 'null', '-'],
                              capture_output=True, text=True, timeout=180)
     require(decoded.returncode == 0, 'Full video pixel decode failed')
     return {'frames': frames, 'width': width, 'height': height,
-            'fps': rate, 'sha256': sha(path)}
+            'fps': rate, 'presentation_timestamps_verified': True,
+            'sha256': sha(path)}
 
 
 def check_pixel_presence(marks):

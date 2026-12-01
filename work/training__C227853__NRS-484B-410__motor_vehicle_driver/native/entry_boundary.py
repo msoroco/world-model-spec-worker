@@ -135,6 +135,9 @@ def audit(manifest_path, trace_path):
                     not min(xs) <= center[0] <= max(xs) or
                     not min(ys) <= center[1] <= max(ys)):
                 raise ValueError('Original approaching traffic center differs from body envelope')
+            if any((vertex[0] - point[0]) * normal[0] +
+                   (vertex[1] - point[1]) * normal[1] < 0 for vertex in other):
+                raise ValueError('Original approaching traffic body is outside public-highway side')
             dx = max(0, min(p[0] for p in other) - max(p[0] for p in body),
                      min(p[0] for p in body) - max(p[0] for p in other))
             dy = max(0, min(p[1] for p in other) - max(p[1] for p in body),
