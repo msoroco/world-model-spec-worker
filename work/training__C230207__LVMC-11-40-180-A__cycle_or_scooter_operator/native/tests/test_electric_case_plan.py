@@ -62,6 +62,8 @@ class ElectricCasePlanTests(unittest.TestCase):
         self.assertTrue(all(case['recorded_frames'] == 600 and
                             case['rate_hz'] == 20 and len(case['cameras']) == 4
                             for case in plan['cases']))
+        self.assertTrue(all(case['asset_source_root_env_var'] ==
+                            'CARLA_ELECTRIC_ASSET_SOURCE_ROOT' for case in plan['cases']))
         self.assertEqual({c['machine_class'] for c in plan['cases']},
                          {'electric_bicycle', 'electric_scooter'})
         self.assertTrue(all(len(row['case_ids']) == 2 for row in plan['comparisons']))

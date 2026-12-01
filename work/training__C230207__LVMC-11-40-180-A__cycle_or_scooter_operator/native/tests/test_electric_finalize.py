@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from electric_finalize import validate_electric_recording
 from electric_asset import review_digest
@@ -63,6 +64,18 @@ class ElectricFinalizeTests(unittest.TestCase):
         self.assertEqual(binding['native_actor_id'], 42)
         self.assertFalse(binding['original_class_pixels_verified'])
         self.assertFalse(binding['physical_acceptance_claimed'])
+
+    def test_saved_portable_root_rechecks_original_source_bytes(self):
+        self.config['electric_asset_source_root'] = None
+        self.write_sources()
+        with patch.dict('os.environ', {'CARLA_ELECTRIC_ASSET_SOURCE_ROOT': str(self.root)}):
+            self.assertEqual(validate_electric_recording(self.root)['native_actor_id'], 42)
+            (self.root / 'asset-source.txt').write_text('Changed fixture.\n')
+            with self.assertRaisesRegex(ValueError, 'source changed'):
+                validate_electric_recording(self.root)
+        with patch.dict('os.environ', {'CARLA_ELECTRIC_ASSET_SOURCE_ROOT': 'relative-assets'}):
+            with self.assertRaisesRegex(ValueError, 'source root'):
+                validate_electric_recording(self.root)
 
     def test_stale_review_and_missing_asset_source_rejected(self):
         source = self.root / 'asset-source.txt'

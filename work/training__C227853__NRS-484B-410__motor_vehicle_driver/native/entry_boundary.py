@@ -58,7 +58,11 @@ def audit(manifest_path, trace_path):
             not isinstance(review.get('reviewer'), str) or not review['reviewer'].strip()):
         raise ValueError('Cited pre-movement review record invalid')
     trace_path = Path(trace_path).resolve()
-    rows = [json.loads(line) for line in trace_path.read_text().splitlines() if line]
+    trace_bytes = trace_path.read_bytes()
+    if (not isinstance(manifest.get('trace_sha256'), str) or
+            hashlib.sha256(trace_bytes).hexdigest() != manifest['trace_sha256']):
+        raise ValueError('Entry trace differs from source-bound manifest')
+    rows = [json.loads(line) for line in trace_bytes.decode('utf-8').splitlines() if line]
     if len(rows) < 3 or [r.get('frame') for r in rows] != list(range(len(rows))):
         raise ValueError('Entry trace frame sequence missing')
     if any(type(r.get('native_frame')) is not int or type(r.get('time_s')) not in (int, float)

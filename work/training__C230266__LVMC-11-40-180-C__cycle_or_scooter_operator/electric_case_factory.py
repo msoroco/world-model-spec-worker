@@ -80,14 +80,76 @@ def build(inventory_path):
             'delivery_ready': False}
 
 
+def inline_bundle(entry):
+    """Stage one exact, unselected electric construction for CPU offline checks."""
+    case_id = entry['case_id']
+    device_class = entry['device_class']
+    config = entry['config']
+    contract = copy.deepcopy(json.loads((HERE / 'measurement-contract.json').read_text()))
+    contract['case_id'] = case_id
+    contract['requirements'][0]['requirement'] = 'Covered ' + device_class + ' on sidewalk'
+    files = []
+    sources = {
+        'runner.py': HERE / 'native/electric_runner.py',
+        'audio_source.py': HERE / 'native/audio_source.py',
+        'measure_sidewalk.py': HERE / 'native/measure_sidewalk.py',
+        'finalize.py': HERE / 'native/finalize.py',
+        'authored-road.xodr': HERE / 'native/authored-road.xodr',
+        'electric-alternative-plan.json': HERE / 'electric-alternative-plan.json',
+        'tests/test_offline.py': HERE / 'tests/test_offline.py',
+        'tests/test_saved.py': HERE / 'tests/test_saved.py',
+    }
+    for target, source in sources.items():
+        content = source.read_text()
+        files.append({'path': target, 'content': content})
+    files.extend(({'path': 'config.json', 'content': json.dumps(config, indent=2) + '\n'},
+                  {'path': 'measurement-contract.json',
+                   'content': json.dumps(contract, indent=2) + '\n'}))
+    return {'case_id': case_id, 'cell_id': 'C230266', 'law_id': 'LVMC-11-40-180-C',
+            'actor': 'cycle_or_scooter_operator', 'entrypoint': 'runner.py',
+            'files': files, 'recording_description': config['recording_description'],
+            'measurement_plan': {'method': 'saved_source_join', 'entrypoint': 'finalize.py'},
+            'static_checks': ['test_offline', 'test_saved'],
+            'termination_rules': ['600 Native frames or fail closed on missing source'],
+            'mechanisms': ['Source-bound Native electric device and pedestrian capture',
+                           'live pedestrian-location microphone acquisition'],
+            'status': 'conditional_unselected'}
+
+
+def write_inline_bundles(result, directory):
+    """Keep generated bundles and the diagnostic manifest outside work/."""
+    directory = Path(directory).resolve()
+    scratch = (HERE.parents[1] / '.runtime-work').resolve()
+    if scratch not in directory.parents or directory.exists():
+        raise ValueError('Fresh bundle directory under .runtime-work required')
+    directory.mkdir(parents=True)
+    cases = []
+    for entry in result['cases']:
+        construction = inline_bundle(entry)
+        path = directory / (entry['case_id'].rsplit('__', 1)[-1] + '-construction.json')
+        path.write_text(json.dumps(construction, indent=2) + '\n')
+        cases.append({'case_id': entry['case_id'], 'kind': 'conditional_unselected',
+                      'construction': path.name, 'construction_sha256': sha(path),
+                      'candidates': []})
+    manifest = directory / 'conditional-manifest.json'
+    manifest.write_text(json.dumps({'format': 'worker-conditional-electric-manifest-v1',
+        'assignment_id': HERE.name, 'status': 'conditional_unselected',
+        'cases': cases, 'delivery_ready': False}, indent=2) + '\n')
+    return manifest
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--inventory', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--bundle-dir', type=Path)
     args = parser.parse_args()
     result = build(args.inventory)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + '\n')
+    if args.bundle_dir:
+        manifest = write_inline_bundles(result, args.bundle_dir)
+        print(json.dumps({'conditional_manifest': str(manifest)}))
     print(json.dumps({'cases': len(result['cases']), 'status': result['status']}))
 
 

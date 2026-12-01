@@ -71,14 +71,16 @@ def main():
                  'velocity_xy_mps': [0, 2], 'speed_mps': 2}
                 for identifier, distance in ((2, 3), (3, 6))]
         mp, tp = root / 'manifest.json', root / 'trace.jsonl'
-        write(mp, manifest)
         tp.write_text(''.join(json.dumps(row, sort_keys=True) + '\n' for row in trace))
+        manifest['trace_sha256'] = hashlib.sha256(tp.read_bytes()).hexdigest()
+        write(mp, manifest)
         positive = audit(mp, tp)
         assert set(positive['bound_sources']) == set(sources)
         positive['bound_sources'] = {label: item['sha256'] for label, item in sources.items()}
         failures = {}
         variants = {
             'missing_origin': ('manifest', lambda x: x['sources'].pop('private_origin')),
+            'stale_trace_binding': ('manifest', lambda x: x.update(trace_sha256='0' * 64)),
             'stale_boundary': ('manifest', lambda x: x['sources']['boundary'].update(sha256='0' * 64)),
             'late_review': ('manifest', lambda x: x.update(review_completed_before_movement=False)),
             'review_at_movement': ('review', lambda x: x.update(completed_native_frame=102)),
@@ -124,8 +126,10 @@ def main():
             review_path = root / 'pre_movement_review.txt'
             write(review_path, rv)
             m['sources']['pre_movement_review']['sha256'] = hashlib.sha256(review_path.read_bytes()).hexdigest()
-            write(mp, m)
             tp.write_text(''.join(json.dumps(row, sort_keys=True) + '\n' for row in t))
+            if label != 'stale_trace_binding':
+                m['trace_sha256'] = hashlib.sha256(tp.read_bytes()).hexdigest()
+            write(mp, m)
             try:
                 audit(mp, tp)
             except ValueError as error:

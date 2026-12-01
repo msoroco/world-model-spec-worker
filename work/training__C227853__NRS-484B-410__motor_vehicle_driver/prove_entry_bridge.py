@@ -63,7 +63,6 @@ def main():
                     'boundary_coordinate_system': 'local_xy_m', 'sources': sources,
                     'review_conclusion': 'undetermined',
                     'review_completed_before_movement': True}
-        (root / 'manifest.json').write_text(json.dumps(manifest) + '\n')
         actors, frames = [], []
         for index in range(600):
             y = -4 if index < 150 else min(1, -4 + (index - 149) * .1)
@@ -103,6 +102,8 @@ def main():
             slow_actors[index]['all_vehicle_bodies']['1'] = copy.deepcopy(slow_actors[index]['actors']['ego'])
         assert bridge(slow_actors, frames)['rows'][1]['ego_moving']
         (root / 'trace.jsonl').write_bytes(lines(positive['rows']))
+        manifest['trace_sha256'] = hashlib.sha256((root / 'trace.jsonl').read_bytes()).hexdigest()
+        (root / 'manifest.json').write_text(json.dumps(manifest) + '\n')
         audited = audit(root / 'manifest.json', root / 'trace.jsonl')
         assert audited['passed'] and 150 < audited['first_highway_frame'] < 250
         assert audited['traffic_actor_ids'] == [2, 3]
@@ -158,6 +159,8 @@ def main():
             altered = copy.deepcopy(positive['rows'])
             change(altered)
             (root / 'trace.jsonl').write_bytes(lines(altered))
+            manifest['trace_sha256'] = hashlib.sha256((root / 'trace.jsonl').read_bytes()).hexdigest()
+            (root / 'manifest.json').write_text(json.dumps(manifest) + '\n')
             try:
                 audit(root / 'manifest.json', root / 'trace.jsonl')
             except ValueError as error:

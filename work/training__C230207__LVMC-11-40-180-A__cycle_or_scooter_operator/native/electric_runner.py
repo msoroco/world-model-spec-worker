@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import os
 from pathlib import Path
 import queue
 import subprocess
@@ -46,8 +47,10 @@ def electric_config(config):
         raise ValueError('Exact electric machine class required')
     if not isinstance(review, dict) or review.get('machine_class') != machine_class:
         raise ValueError('Exact electric asset review required')
+    if source_root is None:
+        source_root = os.environ.get('CARLA_ELECTRIC_ASSET_SOURCE_ROOT')
     if not isinstance(source_root, str) or not Path(source_root).is_absolute():
-        raise ValueError('Absolute original electric asset source root required')
+        raise ValueError('Absolute original electric asset source root or CARLA_ELECTRIC_ASSET_SOURCE_ROOT required')
     return machine_class, review, Path(source_root)
 
 

@@ -122,6 +122,7 @@ def build():
             }
             proposal['mechanisms'] = [
                 'source-reviewed live electric device blueprint required before spawn',
+                'original reviewed asset root resolved through CARLA_ELECTRIC_ASSET_SOURCE_ROOT at local Native execution',
                 'source-bound rider placement and distinct operator actor required for mounted cases',
                 'per-frame mounted operator position joined to rotated reviewed rider placement',
                 'adjacent original device and operator positions checked against saved velocity',

@@ -9,7 +9,7 @@ import unittest
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE))
-from electric_case_factory import build
+from electric_case_factory import build, write_inline_bundles
 from electric_original_comparison_audit import PAIRS, compare
 
 
@@ -39,6 +39,22 @@ class ConditionalFactoryChecks(unittest.TestCase):
             result = build(inventory)
             self.assertFalse(result['delivery_ready'])
             self.assertEqual(len(result['cases']), 6)
+            manifest = write_inline_bundles(result, folder / 'inline-bundles')
+            inline = json.loads(manifest.read_text())
+            self.assertFalse(inline['delivery_ready'])
+            self.assertEqual(len(inline['cases']), 6)
+            for row in inline['cases']:
+                construction_path = manifest.parent / row['construction']
+                self.assertEqual(hashlib.sha256(construction_path.read_bytes()).hexdigest(),
+                                 row['construction_sha256'])
+                construction = json.loads(construction_path.read_text())
+                files = {item['path']: item['content'] for item in construction['files']}
+                self.assertEqual(json.loads(files['config.json'])['case_id'], row['case_id'])
+                self.assertEqual(json.loads(files['measurement-contract.json'])['case_id'],
+                                 row['case_id'])
+                self.assertIn('electric-alternative-plan.json', files)
+                self.assertIn('runner.py', files)
+                self.assertIn('tests/test_saved.py', files)
             configs = {entry['case_id']: entry['config'] for entry in result['cases']}
             for pair, (first, second, changed) in PAIRS.items():
                 ca = configs[PACKAGE.name + '__' + first]

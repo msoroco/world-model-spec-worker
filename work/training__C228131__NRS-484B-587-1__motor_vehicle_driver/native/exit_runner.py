@@ -139,6 +139,7 @@ def execute(config, output_dir, host, port):
         owned.append(sign)
         (output / 'access-inventory.json').write_text(json.dumps({
             'source_kind': 'native_saved_sample', 'cell_id': 'C62507',
+            'exit_mode': config['exit_mode'],
             'subject_id': subject.id, 'subject_blueprint_id': subject.type_id,
             'device_actor_id': sign.id, 'device_blueprint_id': sign.type_id,
             'road_survey': survey, 'highway_road_id_candidate': 1,
@@ -195,6 +196,19 @@ def execute(config, output_dir, host, port):
                     camera_frames[name] = image.frame
                 frame_map.append(native_frame, time_s, camera_native_frames=camera_frames)
                 tr, velocity = subject.get_transform(), subject.get_velocity()
+                waypoint = mapping.get_waypoint(
+                    tr.location, project_to_road=True,
+                    lane_type=carla.LaneType.Driving)
+                if waypoint is None:
+                    raise RuntimeError('Original subject road projection missing')
+                waypoint_distance = math.hypot(
+                    tr.location.x - waypoint.transform.location.x,
+                    tr.location.y - waypoint.transform.location.y)
+                if waypoint_distance > 3.0:
+                    raise RuntimeError('Original subject road projection too far')
+                road_waypoint = {'road_id': waypoint.road_id,
+                                 'lane_id': waypoint.lane_id,
+                                 'distance_m': waypoint_distance}
                 trace.write(json.dumps({'frame': native_frame, 'time_s': time_s,
                     'position': {'x': tr.location.x, 'y': tr.location.y, 'z': tr.location.z},
                     'position_m': [tr.location.x, tr.location.y, tr.location.z],
@@ -204,7 +218,8 @@ def execute(config, output_dir, host, port):
                     'center_xy_m': [tr.location.x, tr.location.y],
                     'footprint_half_width_m': (footprint(subject)['max_y']-footprint(subject)['min_y'])/2,
                     'footprint_half_length_m': (footprint(subject)['max_x']-footprint(subject)['min_x'])/2,
-                    'footprint_m': footprint(subject), 'camera_native_frames': camera_frames,
+                    'footprint_m': footprint(subject), 'road_waypoint': road_waypoint,
+                    'camera_native_frames': camera_frames,
                     'requested_control': request}) + '\n')
         for name, process in encoders.items():
             process.stdin.close()
@@ -239,11 +254,13 @@ def execute(config, output_dir, host, port):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--config', required=True,
+                        help='Unselected C62507 exit candidate config JSON')
     parser.add_argument('--output-dir')
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=2000)
     args = parser.parse_args()
-    config = json.loads(Path('config.json').read_text())
+    config = json.loads(Path(args.config).read_text())
     if args.check:
         print(json.dumps(check(config)))
     else:

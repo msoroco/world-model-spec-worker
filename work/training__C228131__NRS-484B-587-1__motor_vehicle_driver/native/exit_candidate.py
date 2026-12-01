@@ -73,10 +73,15 @@ def measure(poses_raw, frames_raw, context_raw, road_raw):
     poses, frames = rows(poses_raw), rows(frames_raw)
     require(len(poses) == len(frames) == FRAMES,
             '30-second original exit coverage missing')
+    original = context['source_kind'] == 'original_native'
+    mode = context.get('exit_mode')
+    if original:
+        require(mode in EXIT_X_M, 'Original exit mode missing')
     previous_inside = None
     previous_native = None
     previous_center = None
     events = []
+    road_ids = []
     for index, (pose, frame) in enumerate(zip(poses, frames)):
         native = pose.get('native_frame')
         time_s = finite(pose.get('time_s'), 'Exit pose time missing')
@@ -118,6 +123,15 @@ def measure(poses_raw, frames_raw, context_raw, road_raw):
         require(abs(half_width - (max_y - min_y) / 2) < 1e-6 and
                 abs(half_length - (max_x - min_x) / 2) < 1e-6,
                 'Exit vehicle footprint dimensions differ')
+        if original:
+            waypoint = pose.get('road_waypoint')
+            require(isinstance(waypoint, dict) and
+                    type(waypoint.get('road_id')) is int and
+                    type(waypoint.get('lane_id')) is int and
+                    0 <= finite(waypoint.get('distance_m'),
+                                'Original exit road projection missing') <= 3,
+                    'Original exit road projection missing')
+            road_ids.append(waypoint['road_id'])
         inside = min_y >= edge
         if previous_inside is True and inside is False:
             events.append({'video_frame': index, 'native_frame': native,
@@ -125,6 +139,20 @@ def measure(poses_raw, frames_raw, context_raw, road_raw):
                            'within_indicated_exit': lo <= x <= hi})
         previous_inside = inside
     require(len(events) == 1, 'Exactly one measured exit event required')
+    road_occupancy = None
+    if original:
+        event_index = events[0]['video_frame']
+        branch_road = 4 if mode == 'indicated_exit' else 5
+        require(1 in road_ids[:min(100, event_index)] and
+                branch_road in road_ids[max(0, event_index - 10):
+                                        min(FRAMES, event_index + 200)] and
+                2 in road_ids[-100:],
+                'Original exit vehicle road sequence missing')
+        road_occupancy = {'source': 'actor-poses.jsonl',
+                          'frames': FRAMES, 'exit_mode': mode,
+                          'highway_road_id': 1, 'branch_road_id': branch_road,
+                          'frontage_road_id': 2,
+                          'road_ids_sha256': sha(json.dumps(road_ids).encode())}
     return {'format': 'nrs-484b-587-1-saved-exit-facts-v1',
             'source_kind': context['source_kind'],
             'pose_sha256': sha(poses_raw), 'frame_map_sha256': sha(frames_raw),
@@ -132,5 +160,6 @@ def measure(poses_raw, frames_raw, context_raw, road_raw):
             'frame_count': FRAMES, 'duration_s': FRAMES / RATE_HZ,
             'four_camera_joins': FRAMES * len(CAMERAS),
             'exit_events': events,
+            'road_occupancy': road_occupancy,
             'official_device_authority_independently_reviewed': False,
             'legal_result': None, 'physical_completion_verified': False}

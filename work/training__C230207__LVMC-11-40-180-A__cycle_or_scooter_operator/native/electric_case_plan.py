@@ -39,6 +39,7 @@ def build(library, reviews: dict, source_root: Path) -> dict:
                 'machine_class': kind,
                 'controlled_behavior': behavior,
                 'asset_binding': bindings[kind],
+                'asset_source_root_env_var': 'CARLA_ELECTRIC_ASSET_SOURCE_ROOT',
                 'recorded_frames': 600,
                 'rate_hz': 20,
                 'cameras': list(CAMERAS),

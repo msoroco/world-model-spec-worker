@@ -26,7 +26,10 @@ def check(config):
         raise ValueError('Four original source cameras required')
     if config.get('device_class') not in ('electric_bicycle', 'electric_scooter'):
         raise ValueError('Exact electric device class required')
-    plan = json.loads((HERE.parent / 'electric-alternative-plan.json').read_text())
+    plan_path = HERE / 'electric-alternative-plan.json'
+    if not plan_path.is_file():
+        plan_path = HERE.parent / 'electric-alternative-plan.json'
+    plan = json.loads(plan_path.read_text())
     planned = [item for item in plan['cases'] if item['case_id'] == config.get('case_id')]
     if len(planned) != 1 or planned[0]['device_class'] != config['device_class']:
         raise ValueError('Electric case/device differs from exact pending plan')
@@ -266,7 +269,7 @@ def execute(config, output_dir, host, port):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--check', action='store_true')
-    parser.add_argument('--config', type=Path, required=True)
+    parser.add_argument('--config', type=Path, default=HERE / 'config.json')
     parser.add_argument('--output-dir')
     parser.add_argument('--host',default='127.0.0.1')
     parser.add_argument('--port',type=int,default=2000)

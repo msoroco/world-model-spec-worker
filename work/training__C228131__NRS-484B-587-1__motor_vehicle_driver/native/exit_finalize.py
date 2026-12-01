@@ -194,6 +194,7 @@ def observation(root):
     if (access.get('inventory_sha256') != inventory_sha or
             device.get('inventory_sha256') != inventory_sha or
             inventory.get('cell_id') != 'C62507' or
+            inventory.get('exit_mode') not in ('indicated_exit', 'outside_exit') or
             type(inventory.get('subject_id')) is not int or inventory['subject_id'] <= 0 or
             type(inventory.get('device_actor_id')) is not int or
             inventory['device_actor_id'] <= 0 or
@@ -229,6 +230,7 @@ def observation(root):
         'device_indicates_exit': device.get('device_indicates_exit'),
         'highway_edge_y_m': access.get('highway_edge_y_m'),
         'indicated_exit_x_interval_m': device.get('indicated_exit_x_interval_m'),
+        'exit_mode': inventory['exit_mode'],
     }
     facts = measure(raw['actor-poses.jsonl'], raw['video_frames.jsonl'],
                     json.dumps(context, sort_keys=True).encode(), raw['road.xodr'])

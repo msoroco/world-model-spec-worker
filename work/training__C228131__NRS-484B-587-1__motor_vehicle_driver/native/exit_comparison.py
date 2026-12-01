@@ -54,6 +54,17 @@ def compare_facts(indicated, outside):
             if (not isinstance(motion, dict) or motion.get('joined_frames') != 600
                     or motion.get('trace_sha256') != facts.get('source_sha256', {}).get('trace.jsonl')):
                 raise ValueError(label + ' original exit motion trace join missing')
+            occupancy = facts.get('road_occupancy')
+            expected_mode = 'indicated_exit' if label == 'indicated' else 'outside_exit'
+            expected_road = 4 if label == 'indicated' else 5
+            if (not isinstance(occupancy, dict) or occupancy.get('frames') != 600
+                    or occupancy.get('exit_mode') != expected_mode
+                    or occupancy.get('highway_road_id') != 1
+                    or occupancy.get('branch_road_id') != expected_road
+                    or occupancy.get('frontage_road_id') != 2
+                    or not isinstance(occupancy.get('road_ids_sha256'), str)
+                    or len(occupancy['road_ids_sha256']) != 64):
+                raise ValueError(label + ' original exit road occupancy missing')
     fixed = ('road.xodr', *AUTHORITY)
     for source in fixed:
         if (not indicated.get('source_sha256', {}).get(source)

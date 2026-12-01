@@ -6,6 +6,7 @@ identity are checked again on the saved attempt before measurements are written.
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 from finalize import finalize as finalize_sidewalk
@@ -29,8 +30,10 @@ def validate_electric_recording(attempt):
     root_text = config.get('electric_asset_source_root')
     if not isinstance(review, dict) or review.get('machine_class') != kind:
         raise ValueError('Saved electric asset review missing or changed')
+    if root_text is None:
+        root_text = os.environ.get('CARLA_ELECTRIC_ASSET_SOURCE_ROOT')
     if not isinstance(root_text, str) or not Path(root_text).is_absolute():
-        raise ValueError('Saved electric asset source root missing')
+        raise ValueError('Saved electric asset source root or CARLA_ELECTRIC_ASSET_SOURCE_ROOT missing')
     root = Path(root_text).resolve()
     bound = context.get('electric_asset_binding')
     if not isinstance(bound, dict) or bound.get('machine_class') != kind or not bound.get('classification_review_bound'):

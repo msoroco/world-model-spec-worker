@@ -102,8 +102,26 @@ def validate_original_row_join(raw, row, lawful, road, survey):
             or any(row.get(key) != value for key, value in fields.items())
             or row.get('detector_request_present') is not True
             or row.get('detector_request_serviced') is not False
-            or row.get('other_device_prohibition_observed') is not False):
+            or row.get('other_device_prohibition_observed') is not False
+            or not isinstance(lawful.get('source_refs'), list)
+            or not lawful['source_refs']
+            or any(not isinstance(ref, str) or not ref.strip()
+                   for ref in lawful['source_refs'])):
         raise ValueError('Original comparison derived row differs from raw Native or review')
+
+
+def validate_original_review_observations(review):
+    """Recheck the review that supplies derived detector and device fields."""
+    refs = ('governing_face_source_refs', 'other_device_source_refs',
+            'detector_request_source_refs', 'participant_lawful_status_source_refs')
+    if (review.get('governing_face') != 'circular_red_green_left_arrow'
+            or review.get('other_device_prohibition_survey') is not False
+            or review.get('detector_request_observed') is not True
+            or review.get('detector_serviced_before_entry') is not False
+            or any(not isinstance(review.get(key), list) or not review[key]
+                   or any(not isinstance(ref, str) or not ref.strip()
+                          for ref in review[key]) for key in refs)):
+        raise ValueError('Original comparison detector, device or face review absent')
 
 
 def load_original(case_id, attempt, processing):
@@ -154,6 +172,7 @@ def load_original(case_id, attempt, processing):
             not review['reviewer'].strip() or
             review.get('source_sha256') != {name: hashes[name] for name in original_sources}):
         raise ValueError('Original comparison source review missing or stale')
+    validate_original_review_observations(review)
     rows = [json.loads(line) for line in (attempt / 'native_samples.jsonl').read_text().splitlines()]
     frames = [json.loads(line) for line in (attempt / 'video_frames.jsonl').read_text().splitlines()]
     cameras = ('overview', 'approach', 'reference_corner', 'driver_reference')
@@ -393,7 +412,8 @@ def prove():
            'road_relation_from_original_body': {
                'source_map_sha256': 'map', 'entered_intersection_by_body': False},
            'body_vertices_m': [[0, 0, 0]] * 8, 'speed_mps': 0.0}
-    reviewed = {'pedestrians_in_crosswalk': False, 'lawful_traffic_conflict': False}
+    reviewed = {'pedestrians_in_crosswalk': False, 'lawful_traffic_conflict': False,
+                'source_refs': ['participant review']}
     road = {'signal_actor_id': 1, 'cross_signal_actor_id': 3}
     survey = {'signal_actors': [{'role': key, 'id': value} for key, value in
                                 raw['signal_actor_ids'].items()], 'map_sha256': 'map'}
@@ -408,6 +428,35 @@ def prove():
            'detector_request_serviced': False,
            'other_device_prohibition_observed': False}
     validate_original_row_join(raw, row, reviewed, road, survey)
+    sample_review = {
+        'governing_face': 'circular_red_green_left_arrow',
+        'governing_face_source_refs': ['camera source'],
+        'other_device_prohibition_survey': False,
+        'other_device_source_refs': ['device survey'],
+        'detector_request_observed': True,
+        'detector_request_source_refs': ['detector readback'],
+        'detector_serviced_before_entry': False,
+        'participant_lawful_status_source_refs': ['participant review'],
+    }
+    validate_original_review_observations(sample_review)
+    for field, value in (
+            ('governing_face', 'green_only'),
+            ('other_device_prohibition_survey', True),
+            ('other_device_source_refs', []),
+            ('detector_request_observed', False),
+            ('detector_request_source_refs', ['']),
+            ('detector_serviced_before_entry', True),
+            ('participant_lawful_status_source_refs', None)):
+        changed_review = dict(sample_review)
+        changed_review[field] = value
+        try:
+            validate_original_review_observations(changed_review)
+        except ValueError as error:
+            if 'detector, device or face review absent' not in str(error):
+                raise
+            negatives += 1
+        else:
+            raise ValueError('Original review mutation was accepted: ' + field)
     for changed, field, value in ((raw, 'native_frame', 2),
                                   (raw, 'controller_cycle_count_from_readback', 1),
                                   (raw, 'speed_mps', 2.0),
@@ -427,6 +476,16 @@ def prove():
             negatives += 1
         else:
             raise ValueError('Original Native source-join mutation was accepted')
+    bad_reviewed = dict(reviewed)
+    bad_reviewed['source_refs'] = []
+    try:
+        validate_original_row_join(raw, row, bad_reviewed, road, survey)
+    except ValueError as error:
+        if 'derived row differs' not in str(error):
+            raise
+        negatives += 1
+    else:
+        raise ValueError('Unreferenced lawful-status review was accepted')
     value = {'format': 'c111071-selected-comparison-cpu-v3', 'passed': True,
              'manifest_sha256': sha(ROOT / 'execution-manifest.json'),
              'comparisons': pairs, 'negative_mutations_rejected': negatives,

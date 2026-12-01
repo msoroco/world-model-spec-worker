@@ -32,6 +32,15 @@ def assess_pair(obey_native, turn_native, obey_config, turn_config, obey_survey,
             raise ValueError('Signed-turn observed approach differs')
         if a['native_road_id'] != b['native_road_id']:
             raise ValueError('Signed-turn observed approach road differs')
+        if (type(a.get('native_lane_id')) is not int or
+                type(b.get('native_lane_id')) is not int or
+                a['native_lane_id'] != b['native_lane_id']):
+            raise ValueError('Signed-turn observed approach lane differs')
+        headings = (a.get('native_heading_deg'), b.get('native_heading_deg'))
+        if (any(not isinstance(value, (int, float)) or not math.isfinite(value)
+                for value in headings) or
+                abs((headings[0] - headings[1] + 180) % 360 - 180) > 5):
+            raise ValueError('Signed-turn observed approach heading differs')
     obey = assess_geometry(obey_native, obey_config)
     turn = assess_geometry(turn_native, turn_config)
     if obey['destination_road_id'] == turn['destination_road_id']:
@@ -40,6 +49,9 @@ def assess_pair(obey_native, turn_native, obey_config, turn_config, obey_survey,
             'cell_id': obey_config['cell_id'], 'law_id': obey_config['law_id'],
             'direction': obey_config['direction'], 'passed': True,
             'fixed_approach_frames': TURN_FIRST_FRAME+1,
+            'approach_position_tolerance_m': .5,
+            'approach_heading_tolerance_deg': 5,
+            'engineering_tolerances_not_legal': True,
             'observed_obey': obey, 'observed_turn': turn,
             'official_sign_authorization_verified': False,
             'rider_posture_verified': False, 'legal_verdict_claimed': False,

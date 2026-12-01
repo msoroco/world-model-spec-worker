@@ -390,6 +390,7 @@ class SourcePreflightTest(unittest.TestCase):
             exit_heading = 90 if behavior == 'obey' else (0 if direction == 'right' else 180)
             return [{'native_heading_deg': 90 if i < 300 else exit_heading,
                      'native_center_xy_m': row['body_center_xy_m'],
+                     'native_lane_id': -1,
                      'native_road_id': 1 if i <= 220 else
                                        (11 if behavior == 'obey' else 12) if i < 300 else
                                        exit_road}
@@ -402,4 +403,15 @@ class SourcePreflightTest(unittest.TestCase):
         self.assertEqual(result['fixed_approach_frames'], 221)
         turn[100]['native_center_xy_m'] = [2, -30]
         with self.assertRaisesRegex(ValueError, 'observed approach'):
+            assess_pair(obey, turn, obey_config, turn_config, survey, survey)
+        turn[100]['native_center_xy_m'] = obey[100]['native_center_xy_m']
+        turn[100]['native_lane_id'] = -2
+        with self.assertRaisesRegex(ValueError, 'observed approach lane'):
+            assess_pair(obey, turn, obey_config, turn_config, survey, survey)
+        turn[100]['native_lane_id'] = -1
+        turn[100]['native_heading_deg'] = 110
+        with self.assertRaisesRegex(ValueError, 'observed approach heading'):
+            assess_pair(obey, turn, obey_config, turn_config, survey, survey)
+        turn[100]['native_heading_deg'] = float('nan')
+        with self.assertRaisesRegex(ValueError, 'observed approach heading'):
             assess_pair(obey, turn, obey_config, turn_config, survey, survey)

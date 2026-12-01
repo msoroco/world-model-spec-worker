@@ -1,6 +1,7 @@
 """CPU acquisition gates for an electric asset, without CARLA connection."""
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from electric_runner import (behavior_plan, check, electric_config,
                              electric_context, mounted_operator_plan,
@@ -35,6 +36,19 @@ class ElectricRunnerTests(unittest.TestCase):
             electric_config({**base, 'electric_asset_review': {'machine_class': 'electric_bicycle'}})
         with self.assertRaisesRegex(ValueError, 'Exact electric machine'):
             electric_config({**base, 'machine_class': 'human_propelled_bicycle'})
+
+    def test_portable_original_asset_root_uses_explicit_local_environment(self):
+        config = {'machine_class': 'electric_scooter',
+                  'electric_asset_review': {'machine_class': 'electric_scooter'},
+                  'electric_asset_source_root': None}
+        with patch.dict('os.environ', {'CARLA_ELECTRIC_ASSET_SOURCE_ROOT': '/local/reviewed-assets'}):
+            self.assertEqual(electric_config(config)[2].as_posix(), '/local/reviewed-assets')
+        with patch.dict('os.environ', {'CARLA_ELECTRIC_ASSET_SOURCE_ROOT': 'relative-assets'}):
+            with self.assertRaisesRegex(ValueError, 'Absolute original'):
+                electric_config(config)
+        with patch.dict('os.environ', {'CARLA_ELECTRIC_ASSET_SOURCE_ROOT': '/local/reviewed-assets'}):
+            with self.assertRaisesRegex(ValueError, 'Exact electric asset review'):
+                electric_config({**config, 'electric_asset_review': None})
 
     def test_recorded_context_joins_original_actor_and_review_sources(self):
         actor = Actor(17, 'vehicle.reviewed.escooter')

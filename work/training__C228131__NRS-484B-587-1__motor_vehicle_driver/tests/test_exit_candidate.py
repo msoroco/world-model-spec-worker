@@ -48,6 +48,37 @@ def make_sources(mode):
 
 
 class ExitCandidate(unittest.TestCase):
+    def test_original_vehicle_road_occupancy_uses_measured_poses(self):
+        for mode, branch_road in (('indicated_exit', 4), ('outside_exit', 5)):
+            with self.subTest(mode=mode):
+                poses_raw, frames_raw, context_raw, road_raw = make_sources(mode)
+                poses = [json.loads(line) for line in poses_raw.splitlines()]
+                context = json.loads(context_raw)
+                context.update(source_kind='original_native', exit_mode=mode)
+                context_raw = json.dumps(context).encode()
+                for index, pose in enumerate(poses):
+                    road_id = 1 if index < 100 else (2 if index >= 500 else branch_road)
+                    pose['road_waypoint'] = {'road_id': road_id, 'lane_id': -1,
+                                             'distance_m': 0.2}
+                encode = lambda rows: ''.join(json.dumps(row) + '\n' for row in rows).encode()
+                facts = measure(encode(poses), frames_raw, context_raw, road_raw)
+                self.assertEqual(facts['road_occupancy']['branch_road_id'], branch_road)
+                self.assertEqual(facts['road_occupancy']['frames'], FRAMES)
+                damaged = json.loads(json.dumps(poses))
+                del damaged[300]['road_waypoint']
+                with self.assertRaisesRegex(ValueError, 'road projection missing'):
+                    measure(encode(damaged), frames_raw, context_raw, road_raw)
+                damaged = json.loads(json.dumps(poses))
+                for pose in damaged[100:500]:
+                    pose['road_waypoint']['road_id'] = 1
+                with self.assertRaisesRegex(ValueError, 'road sequence missing'):
+                    measure(encode(damaged), frames_raw, context_raw, road_raw)
+                damaged = json.loads(json.dumps(poses))
+                for pose in damaged[500:]:
+                    pose['road_waypoint']['road_id'] = branch_road
+                with self.assertRaisesRegex(ValueError, 'road sequence missing'):
+                    measure(encode(damaged), frames_raw, context_raw, road_raw)
+
     def test_original_capture_seal_binds_saved_sources(self):
         scratch = Path(__file__).resolve().parents[3] / '.runtime-work' / 'c228131-exit-tests'
         scratch.mkdir(parents=True, exist_ok=True)
@@ -216,6 +247,12 @@ class ExitCandidate(unittest.TestCase):
             compare_facts(original_shaped, original_shaped)
         original_shaped['motion_trace_join'] = {
             'trace_sha256': 'd' * 64, 'joined_frames': 600}
+        with self.assertRaisesRegex(ValueError, 'road occupancy missing'):
+            compare_facts(original_shaped, original_shaped)
+        original_shaped['road_occupancy'] = {
+            'frames': 600, 'exit_mode': 'indicated_exit',
+            'highway_road_id': 1, 'branch_road_id': 4,
+            'frontage_road_id': 2, 'road_ids_sha256': 'e' * 64}
         altered = json.loads(json.dumps(original_shaped))
         altered['motion_trace_join']['trace_sha256'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'motion trace join missing'):
@@ -226,6 +263,13 @@ class ExitCandidate(unittest.TestCase):
             compare_facts(original_shaped, altered)
 
     def test_unselected_native_runner_plan_and_controller(self):
+        package = Path(__file__).resolve().parents[1]
+        for mode in ('indicated_exit', 'outside_exit'):
+            materialized = json.loads((package / 'exit-candidate' /
+                                       (mode + '.json')).read_text())
+            self.assertEqual(materialized['status'],
+                             'unselected_candidate_not_dispatchable')
+            self.assertEqual(runner_check(materialized)['frames'], FRAMES)
         cameras = [{'name': name, 'width': 1920 if name == 'overview' else 1280,
                     'height': 1080 if name == 'overview' else 720}
                    for name in CAMERAS]
@@ -365,7 +409,8 @@ class ExitCandidate(unittest.TestCase):
                 data = {'actor-poses.jsonl': poses, 'video_frames.jsonl': frames,
                         'road.xodr': road,
                         'access-inventory.json': json.dumps({
-                            'cell_id': 'C62507', 'subject_id': 77,
+                            'cell_id': 'C62507', 'exit_mode': mode,
+                            'subject_id': 77,
                             'device_actor_id': 88}).encode()}
                 data.update({name: name.encode() for name in AUTHORITY})
                 for name, raw in data.items():
@@ -412,7 +457,8 @@ class ExitCandidate(unittest.TestCase):
                     observation(root)
                 (root / 'device-review.json').write_text(json.dumps(device) + '\n')
                 (root / 'access-inventory.json').write_text(json.dumps({
-                    'cell_id': 'C62507', 'subject_id': 78,
+                    'cell_id': 'C62507', 'exit_mode': mode,
+                    'subject_id': 78,
                     'device_actor_id': 88}) + '\n')
                 with self.assertRaisesRegex(ValueError, 'acquisition inventory differs'):
                     observation(root)
