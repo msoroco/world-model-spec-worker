@@ -144,6 +144,17 @@ def check_original_body_join(native, rider, trace, body, evidence):
             not isinstance(body_vertices, list) or not isinstance(evidence_vertices, list) or
             len(vertices) != len(body_vertices) or len(vertices) != len(evidence_vertices)):
         raise ValueError('Staged original body/trace source missing')
+    center = native.get('native_center_xy_m')
+    if (not isinstance(center, list) or len(center) != 2 or
+            any(not isinstance(value, (int, float)) or not math.isfinite(value)
+                for source in (center, position, evidence_position)
+                for value in source) or
+            any(not isinstance(vertex, list) or len(vertex) != 3 or
+                any(not isinstance(value, (int, float)) or not math.isfinite(value)
+                    for value in vertex)
+                for source in (vertices, body_vertices, evidence_vertices)
+                for vertex in source)):
+        raise ValueError('Staged original body/trace source is nonfinite or malformed')
     if any(abs(a - b) > 1e-3 for source in (position, evidence_position)
            for a, b in zip(source[:2], native['native_center_xy_m'])):
         raise ValueError('Staged original rider/trace position differs')

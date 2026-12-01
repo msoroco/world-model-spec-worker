@@ -63,7 +63,8 @@ def fixture(kind, behavior):
     rows = [json.loads(line) for line in (attempt / 'bicycle-poses.jsonl').read_text().splitlines()]
     for row in rows:
         row.update(machine_class=kind, rider_blueprint_id=blueprint,
-                   rider_actor_id=42, electric_asset_blueprint_id=blueprint)
+                   rider_actor_id=42, electric_asset_blueprint_id=blueprint,
+                   controlled_behavior=behavior)
     (attempt / 'bicycle-poses.jsonl').write_text(''.join(json.dumps(row) + '\n' for row in rows))
     return attempt, source
 
@@ -108,11 +109,35 @@ def main():
         assert 'acquisition provenance binding differs' in str(error), str(error)
     else:
         raise AssertionError('Changed original acquisition actor accepted')
+    attempt, _ = fixture('electric_scooter', 'walk_cycle')
+    poses_path = attempt / 'bicycle-poses.jsonl'
+    poses = [json.loads(line) for line in poses_path.read_text().splitlines()]
+    poses[300]['controlled_behavior'] = 'mounted_sidewalk'
+    poses_path.write_text(''.join(json.dumps(row) + '\n' for row in poses))
+    try:
+        finalize(attempt, attempt / 'electric-analysis-report.json')
+    except ValueError as error:
+        assert 'pose and reviewed asset binding differ' in str(error), str(error)
+    else:
+        raise AssertionError('Replayed electric actor behavior accepted')
+    attempt, _ = fixture('electric_bicycle', 'mounted_sidewalk')
+    provenance_path = attempt / 'acquisition-provenance.json'
+    provenance = json.loads(provenance_path.read_text())
+    provenance.update(diagnostic_fixture=False, provenance_kind='native')
+    provenance_path.write_text(json.dumps(provenance, indent=2) + '\n')
+    try:
+        finalize(attempt, attempt / 'electric-analysis-report.json')
+    except ValueError as error:
+        assert 'Native electric class review missing' in str(error), str(error)
+    else:
+        raise AssertionError('Synthetic electric asset review accepted as Native')
     return {'passed': True, 'fixture_kind': 'synthetic_native_sample',
             'exact_case_count': len(reports), 'cases': reports,
             'negative_stale_asset_source': True,
             'negative_missing_context': True,
             'negative_changed_acquisition_actor': True,
+            'negative_replayed_actor_behavior': True,
+            'negative_synthetic_review_native_claim': True,
             'physical_acceptance_claimed': False}
 
 

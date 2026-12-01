@@ -23,8 +23,8 @@ def review_digest(review: dict) -> str:
                           .encode('utf-8')).hexdigest()
 
 
-def bind_asset(library, machine_class: str, review: dict, source_root: Path) -> dict:
-    """Bind class review, source bytes and exact live Native blueprint identity."""
+def validate_review_sources(machine_class: str, review: dict, source_root: Path) -> dict:
+    """Check review and source bytes before a live Native blueprint is available."""
     if machine_class not in ELECTRIC_CLASSES:
         raise ValueError('Unknown electric device class')
     if not isinstance(review, dict) or review.get('machine_class') != machine_class:
@@ -55,16 +55,23 @@ def bind_asset(library, machine_class: str, review: dict, source_root: Path) -> 
         if digest != ref.get('sha256') or relative in bound:
             raise ValueError('Asset source hash changed or duplicated')
         bound[relative] = digest
-    matches = [item for item in library.filter(blueprint_id)
-               if item.id == blueprint_id]
-    if len(matches) != 1:
-        raise ValueError('Exact reviewed electric blueprint unavailable in Native library')
     return {'machine_class': machine_class, 'blueprint_id': blueprint_id,
             'review_source_sha256': bound, 'review_sha256': review_digest(review),
             'classification_review_bound': True,
+            'live_blueprint_verified': False,
             'original_class_pixels_verified': False,
             'original_rider_posture_verified': False,
             'legal_verdict_claimed': False}
+
+
+def bind_asset(library, machine_class: str, review: dict, source_root: Path) -> dict:
+    """Bind source-reviewed class to the exact live Native blueprint identity."""
+    bound = validate_review_sources(machine_class, review, source_root)
+    matches = [item for item in library.filter(bound['blueprint_id'])
+               if item.id == bound['blueprint_id']]
+    if len(matches) != 1:
+        raise ValueError('Exact reviewed electric blueprint unavailable in Native library')
+    return {**bound, 'live_blueprint_verified': True}
 
 
 def spawn_asset(world, machine_class: str, review: dict, source_root: Path, transform,

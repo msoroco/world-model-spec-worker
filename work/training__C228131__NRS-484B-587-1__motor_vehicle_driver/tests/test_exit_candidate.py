@@ -65,6 +65,21 @@ class ExitCandidate(unittest.TestCase):
         altered['source_kind'] = 'original_native'
         with self.assertRaisesRegex(ValueError, 'mixes original and diagnostic'):
             compare_facts(indicated, altered)
+        original_shaped = json.loads(json.dumps(indicated))
+        original_shaped['source_kind'] = 'original_native'
+        with self.assertRaisesRegex(ValueError, 'original exit source decodes missing'):
+            compare_facts(original_shaped, original_shaped)
+        original_shaped['video_decode_verified'] = True
+        original_shaped['source_decode_receipts'] = {
+            name: {'frames': 600, 'video_sha256': hashlib.sha256(name.encode()).hexdigest(),
+                   'rgb_sequence_sha256': 'a' * 64, 'auditor_sha256': 'b' * 64}
+            for name in CAMERAS}
+        original_shaped['source_sha256'].update({
+            name + '.mkv': hashlib.sha256(name.encode()).hexdigest() for name in CAMERAS})
+        altered = json.loads(json.dumps(original_shaped))
+        altered['source_decode_receipts']['overview']['video_sha256'] = '0' * 64
+        with self.assertRaisesRegex(ValueError, 'original exit source decode differs'):
+            compare_facts(original_shaped, altered)
 
     def test_unselected_native_runner_plan_and_controller(self):
         cameras = [{'name': name, 'width': 1920 if name == 'overview' else 1280,

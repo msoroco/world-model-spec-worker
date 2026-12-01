@@ -24,6 +24,8 @@ def main():
     scratch = Path(os.environ['TMPDIR']).resolve()
     with tempfile.TemporaryDirectory(prefix='c227853-entry-', dir=scratch) as name:
         root = Path(name)
+        review = {'conclusion': 'undetermined', 'completed_native_frame': 101,
+                  'completed_time_s': 0.0, 'reviewer': 'synthetic CPU fixture reviewer'}
         sources = {}
         for label in ('private_origin', 'public_highway', 'boundary', 'pre_movement_review'):
             path = root / (label + '.txt')
@@ -31,6 +33,8 @@ def main():
                 write(path, {'state': 'Nevada', 'boundary_kind': 'private_to_public_highway',
                              'point_xy_m': [0, 0], 'toward_public_highway_unit_xy': [1, 0],
                              'diagnostic_fixture': True})
+            elif label == 'pre_movement_review':
+                write(path, review)
             else:
                 path.write_text('Synthetic CPU-only ' + label + ' source; not physical authority.\n')
             sources[label] = {'path': path.name, 'citation': 'software fixture ' + label,
@@ -63,6 +67,10 @@ def main():
             'missing_origin': ('manifest', lambda x: x['sources'].pop('private_origin')),
             'stale_boundary': ('manifest', lambda x: x['sources']['boundary'].update(sha256='0' * 64)),
             'late_review': ('manifest', lambda x: x.update(review_completed_before_movement=False)),
+            'review_at_movement': ('review', lambda x: x.update(completed_native_frame=102)),
+            'review_after_movement_time': ('review', lambda x: x.update(completed_time_s=0.1)),
+            'review_conclusion_mismatch': ('review', lambda x: x.update(conclusion='reviewed_safe')),
+            'reviewer_missing': ('review', lambda x: x.update(reviewer='')),
             'starts_highway': ('trace', lambda x: x[0].update(
                 ego_origin_side=False, ego_highway_side=True,
                 ego_boundary_signed_distance_m=0.5, ego_body_vertices_m=body(0.5))),
@@ -72,6 +80,8 @@ def main():
             'missing_traffic_join': ('trace', lambda x: [r.pop('approaching_traffic_native_frame') for r in x]),
             'partial_traffic_join': ('trace', lambda x: x[2].pop('approaching_traffic_native_frame')),
             'bad_time': ('trace', lambda x: x[2].update(time_s=0.04)),
+            'nonfinite_time': ('trace', lambda x: x[2].update(time_s=float('nan'))),
+            'missing_movement_observation': ('trace', lambda x: x[1].pop('ego_moving')),
             'side_distance_mismatch': ('trace', lambda x: x[2].update(ego_boundary_signed_distance_m=-0.5)),
             'return_off_highway': ('trace', lambda x: x.append({
                 **x[2], 'frame': 3, 'native_frame': 104, 'time_s': 0.15,
@@ -84,8 +94,11 @@ def main():
             'changed_origin_side': ('trace', lambda x: x[0].update(ego_origin_side=False)),
         }
         for label, (target, mutate) in variants.items():
-            m, t = copy.deepcopy(manifest), copy.deepcopy(trace)
-            mutate(m if target == 'manifest' else t)
+            m, t, rv = copy.deepcopy(manifest), copy.deepcopy(trace), copy.deepcopy(review)
+            mutate(m if target == 'manifest' else t if target == 'trace' else rv)
+            review_path = root / 'pre_movement_review.txt'
+            write(review_path, rv)
+            m['sources']['pre_movement_review']['sha256'] = hashlib.sha256(review_path.read_bytes()).hexdigest()
             write(mp, m)
             tp.write_text(''.join(json.dumps(row, sort_keys=True) + '\n' for row in t))
             try:

@@ -3,10 +3,13 @@
 This unselected comparison is usable only after each candidate's saved source
 auditor has produced its own exit facts. It does not bind an actor to C62507.
 """
+from exit_candidate import CAMERAS
 from exit_finalize import AUTHORITY, observation
 
 
 def compare_facts(indicated, outside):
+    if indicated.get('source_kind') != outside.get('source_kind'):
+        raise ValueError('Exit comparison mixes original and diagnostic sources')
     for label, facts in (('indicated', indicated), ('outside', outside)):
         if (facts.get('frame_count') != 600 or facts.get('four_camera_joins') != 2400
                 or len(facts.get('exit_events', [])) != 1):
@@ -17,8 +20,18 @@ def compare_facts(indicated, outside):
             raise ValueError(label + ' access/device review mismatch')
         if facts.get('physical_completion_verified') is not False or facts.get('legal_result') is not None:
             raise ValueError(label + ' exit facts claim unverified acceptance')
-    if indicated.get('source_kind') != outside.get('source_kind'):
-        raise ValueError('Exit comparison mixes original and diagnostic sources')
+        if facts.get('source_kind') == 'original_native':
+            decoded = facts.get('source_decode_receipts')
+            if (facts.get('video_decode_verified') is not True
+                    or not isinstance(decoded, dict) or set(decoded) != set(CAMERAS)):
+                raise ValueError(label + ' original exit source decodes missing')
+            for name in CAMERAS:
+                receipt = decoded[name]
+                if (receipt.get('frames') != 600
+                        or receipt.get('video_sha256') != facts.get('source_sha256', {}).get(name + '.mkv')
+                        or not receipt.get('rgb_sequence_sha256')
+                        or not receipt.get('auditor_sha256')):
+                    raise ValueError(label + ' original exit source decode differs: ' + name)
     fixed = ('road.xodr', *AUTHORITY)
     for source in fixed:
         if (not indicated.get('source_sha256', {}).get(source)

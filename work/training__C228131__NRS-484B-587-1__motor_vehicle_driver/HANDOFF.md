@@ -134,3 +134,37 @@ Exact frozen binding audit: the only NRS-484B-587-1 input assignment is C228131 
 The unselected from-highway saved meter `native/exit_candidate.py` now requires consecutive Native ticks and at most 5 m center motion per 20 Hz frame before accepting a single footprint leave event. The displacement limit is an engineering capture-integrity check, not a legal cutoff. `tests/test_exit_candidate.py` rejects a skipped tick and a 60 m teleport, while its twice-crossing fixture now uses continuous motion so the independent single-exit rule is still exercised. All 10 package tests pass in `exit-candidate-tests.log`; the updated route/meter and test hashes are bound in `exit-candidate-proposal.json` and `result.json`.
 
 The assignment-scoped `worker_check.py --complete` still passes. Its exact strict variant still rejects the truthful partial status. The selected C228131 package remains the two-case entry comparison; this exit diagnostic is unselected because the exported exit-road catalog rows do not authorize the motor-vehicle actor. No original source review, Native exit, physical acceptance or legal result is claimed. Resume by obtaining an actor-eligible frozen exit binding, selecting its indicated/outside pair, and running their exact offline, compatibility, saved, semantic, physical and independent audit chains before the strict gate.
+
+## 2026-11-30 exit four-camera source decode proof
+
+`prove-exit-media.py` generated four bounded, source-hashed 600-frame, 20 Hz
+synthetic camera streams at the exact capture profile dimensions under
+`.runtime-work/c228131-exit-media/`. The pinned `check_four_view_sources` and
+`media.audit` fully decoded all 2,400 source frames and bound each receipt to
+the same original-shaped frame-map hash. A changed expected frame count and a
+swapped camera source each rejected the retained decode receipt. The returned
+`exit-media-cpu-proof.json` (SHA-256
+`772c94c5b4768ad1e7adb97549658c90d3a6925bdaf7c1cb405487ddaa3c82f2`)
+and `exit-media-cpu-tests.log` (SHA-256
+`1e47f475e5f503660cc92fccb274fe365847223a1727cc10f24014847e0527d3`)
+record the synthetic proof; video and decode receipts remain under scratch.
+The proof script SHA-256 is
+`dd19f9472b6bdaa4dd6d5de9a89ec80499b2ec673a0e4077cf580aed690b518d`.
+The same proof exercised the saved finalizer's `_decode_original_sources` path:
+it independently decoded all four exact-profile synthetic streams against the
+600-row map and returned matching video hashes. The finalizer now requires
+these full pinned decodes for an original attempt before setting
+`video_decode_verified: true`, while synthetic review fixtures retain `false`.
+It streams camera hashes rather than loading complete videos into memory.
+`native/exit_finalize.py` SHA-256 is
+`f0328871c92197fd37a78dd6723fce9dc582cc346be1b5d4a7ee4ad63eb0ad41`;
+the full package test log SHA-256 is
+`6b2b95fa10a0d66ebfec2660e44dcd0b285459b057eff0846a5367e887e62849`.
+The independent exit comparison now rejects original-shaped facts lacking a
+full source decode for each of the four cameras, and rejects a decode hash
+that differs from that attempt's source inventory. Its CPU tests exercise both
+rejections. `native/exit_comparison.py` SHA-256 is
+`91ecb20eb889443fb889d65fd5e7ead515ae4b202f5c012119bec16e39f2b93a`.
+This proves the unselected exit camera source audit path, not actual exit
+pixels or original Native coverage. The source-bound saved meter, candidate
+runner, selected entry receipts and truthful partial status remain as above.

@@ -29,6 +29,8 @@ class ElectricFinalizeTests(unittest.TestCase):
                            'blueprint_id': 'vehicle.reviewed.escooter',
                            'source_refs': [{'path': source.name, 'sha256': digest}]}}
         self.context = {'blueprint_id': 'vehicle.reviewed.escooter',
+                        'rider_class': 'electric_scooter',
+                        'controlled_behavior': 'walk_cycle',
                         'electric_asset_binding': {
                             'machine_class': 'electric_scooter',
                             'blueprint_id': 'vehicle.reviewed.escooter',
@@ -37,6 +39,7 @@ class ElectricFinalizeTests(unittest.TestCase):
                             'review_source_sha256': {source.name: digest},
                             'review_sha256': review_digest(self.config['electric_asset_review'])}}
         self.row = {'machine_class': 'electric_scooter',
+                    'controlled_behavior': 'walk_cycle',
                     'electric_asset_blueprint_id': 'vehicle.reviewed.escooter',
                     'rider_blueprint_id': 'vehicle.reviewed.escooter',
                     'rider_actor_id': 42}
@@ -86,6 +89,17 @@ class ElectricFinalizeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '600-frame'):
             validate_electric_recording(self.root)
 
+    def test_replayed_behavior_rejected_in_context_and_poses(self):
+        self.context['controlled_behavior'] = 'mounted_sidewalk'
+        self.write_sources()
+        with self.assertRaisesRegex(ValueError, 'context and selected behavior differ'):
+            validate_electric_recording(self.root)
+        self.context['controlled_behavior'] = 'walk_cycle'
+        self.row['controlled_behavior'] = 'mounted_sidewalk'
+        self.write_sources()
+        with self.assertRaisesRegex(ValueError, 'pose and reviewed asset binding differ'):
+            validate_electric_recording(self.root)
+
     def test_missing_or_changed_acquisition_provenance_rejected(self):
         path = self.root / 'acquisition-provenance.json'
         path.unlink()
@@ -100,4 +114,11 @@ class ElectricFinalizeTests(unittest.TestCase):
         self.provenance['diagnostic_fixture'] = False
         self.write_sources()
         with self.assertRaisesRegex(ValueError, 'Native acquisition provenance missing'):
+            validate_electric_recording(self.root)
+
+    def test_native_claim_with_synthetic_asset_review_rejected(self):
+        self.provenance['diagnostic_fixture'] = False
+        self.provenance['provenance_kind'] = 'native'
+        self.write_sources()
+        with self.assertRaisesRegex(ValueError, 'Native electric class review missing'):
             validate_electric_recording(self.root)

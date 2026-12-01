@@ -1,6 +1,7 @@
 """CPU tests for source-gated electric device construction."""
 import hashlib
 import importlib.util
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ MODULE = Path(__file__).resolve().parents[1] / 'electric_asset.py'
 SPEC = importlib.util.spec_from_file_location('c230207_electric_asset', MODULE)
 electric_asset = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(electric_asset)
+from electric_source_preflight import preflight
 
 
 class Blueprint:
@@ -138,6 +140,38 @@ class ElectricAssetTests(unittest.TestCase):
             electric_asset.spawn_asset(world, 'electric_bicycle', self.review,
                                        self.root, object())
         self.assertTrue(world.spawned.destroyed)
+
+    def test_both_class_source_preflight_is_read_only_and_not_live_proof(self):
+        scooter_source = self.root / 'scooter-review.txt'
+        scooter_source.write_text('Synthetic scooter motor and standing deck evidence.\n')
+        scooter = dict(self.review,
+                       machine_class='electric_scooter',
+                       blueprint_id='vehicle.reviewed.escooter',
+                       classification_conclusion='electric_scooter',
+                       power_source_evidence='scooter-review.txt: motor',
+                       device_geometry_evidence='scooter-review.txt: standing deck',
+                       source_refs=[{'path': scooter_source.name,
+                                     'sha256': hashlib.sha256(scooter_source.read_bytes()).hexdigest()}])
+        bicycle_path = self.root / 'bicycle.json'
+        scooter_path = self.root / 'scooter.json'
+        bicycle_path.write_text(json.dumps(self.review) + '\n')
+        scooter_path.write_text(json.dumps(scooter) + '\n')
+        paths = {'electric_bicycle': bicycle_path, 'electric_scooter': scooter_path}
+        report = preflight(paths, self.root)
+        self.assertTrue(report['source_material_validated'])
+        self.assertFalse(report['live_blueprints_verified'])
+        self.assertFalse(report['review_authenticity_verified'])
+        self.assertFalse(report['physical_acceptance_claimed'])
+        scooter_source.write_text('Changed synthetic fixture.\n')
+        with self.assertRaisesRegex(ValueError, 'hash changed'):
+            preflight(paths, self.root)
+        scooter_source.write_text('Synthetic scooter motor and standing deck evidence.\n')
+        scooter['blueprint_id'] = self.review['blueprint_id']
+        scooter_path.write_text(json.dumps(scooter) + '\n')
+        with self.assertRaisesRegex(ValueError, 'Distinct electric device'):
+            preflight(paths, self.root)
+        with self.assertRaisesRegex(ValueError, 'Both exact electric class'):
+            preflight({'electric_bicycle': bicycle_path}, self.root)
 
 
 if __name__ == '__main__':

@@ -50,11 +50,19 @@ def audit(manifest_path, trace_path):
         raise ValueError('Independent pre-movement review conclusion missing')
     if manifest.get('review_completed_before_movement') is not True:
         raise ValueError('Safety review must precede movement')
+    review = json.loads(Path(bound['pre_movement_review']).read_text())
+    if (review.get('conclusion') != manifest['review_conclusion'] or
+            type(review.get('completed_native_frame')) is not int or
+            type(review.get('completed_time_s')) not in (int, float) or
+            not math.isfinite(review['completed_time_s']) or
+            not isinstance(review.get('reviewer'), str) or not review['reviewer'].strip()):
+        raise ValueError('Cited pre-movement review record invalid')
     trace_path = Path(trace_path).resolve()
     rows = [json.loads(line) for line in trace_path.read_text().splitlines() if line]
     if len(rows) < 3 or [r.get('frame') for r in rows] != list(range(len(rows))):
         raise ValueError('Entry trace frame sequence missing')
     if any(type(r.get('native_frame')) is not int or type(r.get('time_s')) not in (int, float)
+           or not math.isfinite(r['time_s']) or type(r.get('ego_moving')) is not bool
            or type(r.get('ego_origin_side')) is not bool or type(r.get('ego_highway_side')) is not bool
            for r in rows):
         raise ValueError('Original entry side observations missing')
@@ -94,10 +102,16 @@ def audit(manifest_path, trace_path):
         raise ValueError('Full-body highway entry lacks first boundary contact')
     if not all(r.get('approaching_traffic_native_frame') == r['native_frame'] for r in rows):
         raise ValueError('Original approaching traffic join missing')
-    if not any(r.get('ego_moving') is False for r in rows[:first['frame']]):
+    moving = next((r for r in rows if r['ego_moving']), None)
+    if moving is None or moving['frame'] == 0 or moving['frame'] > first['frame']:
         raise ValueError('Pre-movement interval missing')
+    if (review['completed_native_frame'] >= moving['native_frame'] or
+            review['completed_time_s'] >= moving['time_s']):
+        raise ValueError('Cited safety review did not precede original movement')
     return {'passed': True, 'first_contact_frame': first_contact,
             'first_highway_frame': first['frame'],
+            'first_movement_frame': moving['frame'],
+            'review_completed_native_frame': review['completed_native_frame'],
             'original_native_frame': first['native_frame'], 'bound_sources': bound,
             'boundary_source_sha256': sources['boundary']['sha256'],
             'review_conclusion': manifest['review_conclusion'],

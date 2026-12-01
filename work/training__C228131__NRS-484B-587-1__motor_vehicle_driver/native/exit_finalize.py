@@ -27,11 +27,40 @@ def _sha(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
+def _file_sha(path):
+    digest = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _decode_original_sources(paths, frame_map_sha256):
+    """Require exact-profile full decodes before reporting original video facts."""
+    from worker_exchange.media import audit, check_four_view_sources
+
+    sources = {name: paths[name + '.mkv'] for name in CAMERAS}
+    check_four_view_sources(sources)
+    decoded = {}
+    for name, path in sources.items():
+        receipt = audit(path, 600, mapping_sha256=frame_map_sha256)
+        if receipt['video_sha256'] != _file_sha(path) or receipt['frames'] != 600:
+            raise ValueError('Original exit camera decode differs: ' + name)
+        decoded[name] = {'video_sha256': receipt['video_sha256'],
+                         'rgb_sequence_sha256': receipt['rgb_sequence_sha256'],
+                         'frames': receipt['frames'], 'dimensions': receipt['dimensions'],
+                         'auditor_sha256': receipt['auditor_sha256']}
+    return decoded
+
+
 def observation(root):
     """Measure an exit only after separate access/device source hash joins."""
     root = Path(root)
     paths = {name: _required(root, name) for name in SOURCES}
-    raw = {name: path.read_bytes() for name, path in paths.items()}
+    raw = {name: path.read_bytes() for name, path in paths.items()
+           if not name.endswith('.mkv')}
+    source_sha256 = {name: (_file_sha(path) if name.endswith('.mkv') else _sha(raw[name]))
+                     for name, path in paths.items()}
     access = json.loads(raw['access-review.json'])
     device = json.loads(raw['device-review.json'])
     diagnostic = (root / 'fixture-provenance.json').is_file()
@@ -47,7 +76,7 @@ def observation(root):
         raise ValueError('Exit pose/access review source differs')
     if device.get('frame_map_sha256') != _sha(raw['video_frames.jsonl']):
         raise ValueError('Exit frame/device review source differs')
-    if device.get('overview_sha256') != _sha(raw['overview.mkv']):
+    if device.get('overview_sha256') != source_sha256['overview.mkv']:
         raise ValueError('Exit device review pixel source differs')
     for name in AUTHORITY:
         owner = access if name == 'access-authority.txt' else device
@@ -70,9 +99,14 @@ def observation(root):
     }
     facts = measure(raw['actor-poses.jsonl'], raw['video_frames.jsonl'],
                     json.dumps(context, sort_keys=True).encode(), raw['road.xodr'])
-    facts['source_sha256'] = {name: _sha(data) for name, data in raw.items()}
+    facts['source_sha256'] = source_sha256
     facts['access_review_status'] = access['review_status']
     facts['device_review_status'] = device['review_status']
-    facts['video_decode_verified'] = False
+    if diagnostic:
+        facts['video_decode_verified'] = False
+    else:
+        facts['source_decode_receipts'] = _decode_original_sources(
+            paths, source_sha256['video_frames.jsonl'])
+        facts['video_decode_verified'] = True
     facts['original_device_pixels_verified'] = False
     return facts

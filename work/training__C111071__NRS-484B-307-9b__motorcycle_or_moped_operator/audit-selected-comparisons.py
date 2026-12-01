@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 
 
@@ -137,12 +138,57 @@ def load_original(case_id, attempt, processing):
             'rows': rows, 'saved_sha256': sha(processing)}
 
 
+def validate_cycle_source(rows):
+    """Recount complete phase cycles from each original-shaped sample sequence."""
+    if len(rows) != 600:
+        raise ValueError('Comparison exact frame count differs')
+    first_frame = rows[0].get('native_frame')
+    previous_time = -math.inf
+    phases = ('cross_green', 'cross_yellow', 'cross_red')
+    prior = None
+    started = False
+    count = 0
+    for index, row in enumerate(rows):
+        native_frame, time_s = row.get('native_frame'), row.get('time_s')
+        if (type(first_frame) is not int or type(native_frame) is not int
+                or native_frame != first_frame + index or type(time_s) not in (int, float)
+                or not math.isfinite(time_s) or time_s <= previous_time):
+            raise ValueError('Comparison Native frame or time sequence differs at frame ' + str(index))
+        previous_time = time_s
+        phase = row.get('cross_phase_observed')
+        if phase not in phases:
+            raise ValueError('Comparison observed phase source absent at frame ' + str(index))
+        if row.get('ego_face_observed') != 'circular_red_green_left_arrow':
+            raise ValueError('Comparison governing face source differs at frame ' + str(index))
+        if row.get('other_device_prohibition_observed') is not False:
+            raise ValueError('Comparison prohibiting-device source differs at frame ' + str(index))
+        if row.get('detector_request_present') is not True or row.get('detector_request_serviced') is not False:
+            raise ValueError('Comparison detector request source differs at frame ' + str(index))
+        if phase != prior:
+            if not started:
+                if phase == 'cross_green':
+                    started = True
+            else:
+                expected = {'cross_green': 'cross_yellow', 'cross_yellow': 'cross_red',
+                            'cross_red': 'cross_green'}[prior]
+                if phase != expected:
+                    raise ValueError('Comparison incomplete phase cycle at frame ' + str(index))
+                if prior == 'cross_red':
+                    count += 1
+            prior = phase
+        if row.get('controller_cycle_count') != count:
+            raise ValueError('Comparison cycle count differs from observed phases at frame ' + str(index))
+    return count
+
+
 def compare(first, second, kind):
     if first['road_contract'] != second['road_contract']:
         raise ValueError('Comparison changed fixed road source contract')
     if first['camera_contract'] != second['camera_contract']:
         raise ValueError('Comparison changed fixed camera source contract')
     left, right = first['rows'], second['rows']
+    validate_cycle_source(left)
+    validate_cycle_source(right)
     fixed = ('ego_face_observed', 'actor_class_observed', 'detector_request_present',
              'detector_request_serviced', 'other_device_prohibition_observed')
     for i, (a, b) in enumerate(zip(left, right)):
@@ -246,6 +292,22 @@ def prove():
             if row['entered_intersection']:
                 row['controller_cycle_count'] = 2
         return left, {**right, 'rows': rows}
+    def bad_native_frame(left, right):
+        rows = [dict(row) for row in right['rows']]
+        rows[40]['native_frame'] += 1
+        return left, {**right, 'rows': rows}
+    def bad_time(left, right):
+        rows = [dict(row) for row in right['rows']]
+        rows[40]['time_s'] = rows[39]['time_s']
+        return left, {**right, 'rows': rows}
+    def bad_phase(left, right):
+        rows = [dict(row) for row in right['rows']]
+        rows[40]['cross_phase_observed'] = 'cross_red'
+        return left, {**right, 'rows': rows}
+    def bad_prohibition(left, right):
+        rows = [dict(row) for row in right['rows']]
+        rows[0]['other_device_prohibition_observed'] = True
+        return left, {**right, 'rows': rows}
     def bad_yield(left, right):
         rows = [dict(row) for row in right['rows']]
         for row in rows:
@@ -255,12 +317,16 @@ def prove():
         return left, {**right, 'rows': rows}
     reject(bad_road, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'changed fixed road')
     reject(bad_camera, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'changed fixed camera')
-    reject(bad_face, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'changed fixed signal')
+    reject(bad_face, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'governing face source')
     reject(bad_actor_binding, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'differs from its own road')
-    reject(bad_cycle, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'lacks two-versus-one')
+    reject(bad_cycle, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'cycle count differs')
+    reject(bad_native_frame, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'Native frame or time sequence')
+    reject(bad_time, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'Native frame or time sequence')
+    reject(bad_phase, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'incomplete phase cycle')
+    reject(bad_prohibition, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'prohibiting-device source')
     reject(bad_yield, sources['yield_wait_for_clearance'], sources['yield_enter_during_occupancy'],
            'yield_clearance', 'changed participant schedule')
-    value = {'format': 'c111071-selected-comparison-cpu-v1', 'passed': True,
+    value = {'format': 'c111071-selected-comparison-cpu-v3', 'passed': True,
              'manifest_sha256': sha(ROOT / 'execution-manifest.json'),
              'comparisons': pairs, 'negative_mutations_rejected': negatives,
              'original_native_observed': False, 'legal_acceptance_claimed': False}

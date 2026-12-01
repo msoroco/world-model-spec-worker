@@ -19,6 +19,11 @@ def validate_electric_recording(attempt):
     kind = config.get('machine_class')
     if kind not in {'electric_bicycle', 'electric_scooter'} or config.get('rider_class') != kind:
         raise ValueError('Exact electric class in saved config required')
+    behavior = config.get('controlled_behavior')
+    if (behavior not in {'walk_cycle', 'mounted_sidewalk'} or
+            context.get('controlled_behavior') != behavior or
+            context.get('rider_class') != kind):
+        raise ValueError('Original electric context and selected behavior differ')
     review = config.get('electric_asset_review')
     root_text = config.get('electric_asset_source_root')
     if not isinstance(review, dict) or review.get('machine_class') != kind:
@@ -56,13 +61,19 @@ def validate_electric_recording(attempt):
         raise ValueError('Original electric acquisition provenance missing')
     provenance = json.loads(provenance_path.read_text())
     if (provenance.get('machine_class') != kind or
-            provenance.get('controlled_behavior') != config.get('controlled_behavior') or
+            provenance.get('controlled_behavior') != behavior or
             provenance.get('electric_asset_binding') != bound or
             provenance.get('case_id') != config.get('case_id')):
         raise ValueError('Original electric acquisition provenance binding differs')
     if provenance.get('diagnostic_fixture') is False:
         if provenance.get('provenance_kind') != 'native':
             raise ValueError('Original electric Native acquisition provenance missing')
+        if (review.get('source_kind') != 'reviewed_native_asset' or
+                review.get('classification_conclusion') != kind or
+                not review.get('reviewer') or not review.get('review_date') or
+                not review.get('power_source_evidence') or
+                not review.get('device_geometry_evidence')):
+            raise ValueError('Original Native electric class review missing')
     elif provenance.get('diagnostic_fixture') is not True or provenance.get('source') != 'synthetic_native_sample':
         raise ValueError('Electric acquisition source kind unknown')
     poses_path = attempt / 'bicycle-poses.jsonl'
@@ -72,6 +83,7 @@ def validate_electric_recording(attempt):
     for line in poses_path.read_text().splitlines():
         row = json.loads(line)
         if (row.get('machine_class') != kind or
+                row.get('controlled_behavior') != behavior or
                 row.get('electric_asset_blueprint_id') != bound['blueprint_id'] or
                 row.get('rider_blueprint_id') != bound['blueprint_id'] or
                 row.get('rider_actor_id') != bound.get('native_actor_id')):

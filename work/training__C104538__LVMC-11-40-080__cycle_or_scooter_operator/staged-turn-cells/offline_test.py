@@ -133,6 +133,18 @@ class SourcePreflightTest(unittest.TestCase):
         body['body_vertices_m'][2][0] = 2.5
         with self.assertRaisesRegex(ValueError, 'body source'):
             check_original_body_join(native, rider, trace, body, evidence)
+        body['body_vertices_m'][2][0] = vertices[2][0]
+        for source, key in ((trace, 'position_m'),
+                            (evidence['ego'], 'position_m'),
+                            (native, 'native_center_xy_m')):
+            retained = source[key][0]
+            source[key][0] = float('nan')
+            with self.assertRaisesRegex(ValueError, 'nonfinite or malformed'):
+                check_original_body_join(native, rider, trace, body, evidence)
+            source[key][0] = retained
+        evidence['ego']['body_vertices_m'][0][0] = float('inf')
+        with self.assertRaisesRegex(ValueError, 'nonfinite or malformed'):
+            check_original_body_join(native, rider, trace, body, evidence)
 
     def test_saved_finalizer_rebuilds_channels_from_sources(self):
         config, route = load_plan(ROOT)
