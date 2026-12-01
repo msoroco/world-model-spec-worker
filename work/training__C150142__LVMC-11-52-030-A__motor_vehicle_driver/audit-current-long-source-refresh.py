@@ -31,7 +31,8 @@ def audit(proof_path, prior, current):
     proof = read(proof_path)
     manifest = HERE / "execution-manifest.json"
     entry = next(x for x in read(manifest)["cases"] if x["case_id"] == proof["case_id"])
-    candidate = next(x for x in entry["candidates"] if x["id"] == proof["candidate_id"])
+    candidate = (entry if proof["candidate_id"] == "primary" else
+                 next(x for x in entry["candidates"] if x["id"] == proof["candidate_id"]))
     old_selection = read(prior / "positive/candidate-selection.json")
     new_selection = read(current / "positive/candidate-selection.json")
     if (proof["passed"] is not True or proof["changed_import_paths_only"] is not True
