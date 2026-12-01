@@ -98,6 +98,14 @@ class SourcePreflightTest(unittest.TestCase):
                 stream['r_frame_rate'] = '19/1'
                 with self.assertRaisesRegex(ValueError, 'full decode differs'):
                     _decode(camera, (1920, 1080))
+            stream['r_frame_rate'] = '20/1'
+            def broken_pixels(args, **kwargs):
+                if args[0] == 'ffmpeg':
+                    return SimpleNamespace(returncode=1, stdout='', stderr='bad pixels')
+                return probe(args, **kwargs)
+            with mock.patch('saved_native.subprocess.run', side_effect=broken_pixels):
+                with self.assertRaisesRegex(ValueError, 'pixel decode differs'):
+                    _decode(camera, (1920, 1080))
 
     def test_saved_native_binds_actor_trace_and_full_body(self):
         vertices = [[float(i), float(i + 1), 0.5] for i in range(8)]

@@ -119,6 +119,11 @@ def _decode(path, expected_size):
         raise ValueError('Staged source camera metadata missing: ' + path.name) from exc
     if not matched:
         raise ValueError('Staged source camera full decode differs: ' + path.name)
+    decoded = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-xerror',
+        '-i', str(path), '-map', '0:v:0', '-f', 'null', '-'],
+        capture_output=True, text=True, timeout=300)
+    if decoded.returncode:
+        raise ValueError('Staged source camera pixel decode differs: ' + path.name)
     return {'sha256': sha(path), 'frames': FRAMES, 'size': list(actual), 'fps': 20}
 
 

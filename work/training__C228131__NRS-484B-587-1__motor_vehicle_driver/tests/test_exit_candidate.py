@@ -139,10 +139,38 @@ class ExitCandidate(unittest.TestCase):
             measure(reversed_pose, frame, context, road)
         values = [json.loads(line) for line in pose.splitlines()]
         for value in values[400:]:
-            value['center_xy_m'][1] = 0 if value['video_frame'] < 500 else -9
+            frame_index = value['video_frame']
+            if frame_index < 450:
+                value['center_xy_m'][1] = -7.5 + 7.5 * (frame_index - 400) / 50
+            elif frame_index < 500:
+                value['center_xy_m'][1] = 0
+            elif frame_index < 550:
+                value['center_xy_m'][1] = -9 * (frame_index - 500) / 50
+            else:
+                value['center_xy_m'][1] = -9
         repeated = ''.join(json.dumps(row) + '\n' for row in values).encode()
         with self.assertRaisesRegex(ValueError, 'Exactly one measured exit event'):
             measure(repeated, frame, context, road)
+
+    def test_teleported_pose_and_skipped_native_tick_rejected(self):
+        pose, frame, context, road = make_sources('indicated_exit')
+        values = [json.loads(line) for line in pose.splitlines()]
+        values[300]['center_xy_m'][0] += 60
+        altered = ''.join(json.dumps(row) + '\n' for row in values).encode()
+        with self.assertRaisesRegex(ValueError, 'pose discontinuity'):
+            measure(altered, frame, context, road)
+        frames = [json.loads(line) for line in frame.splitlines()]
+        for row in values[300:]:
+            row['native_frame'] += 1
+            row['camera_native_frames'] = {name: row['native_frame'] for name in CAMERAS}
+        for row in frames[300:]:
+            row['native_frame'] += 1
+            row['camera_native_frames'] = {name: row['native_frame'] for name in CAMERAS}
+        values[300]['center_xy_m'][0] -= 60
+        altered_pose = ''.join(json.dumps(row) + '\n' for row in values).encode()
+        altered_frames = ''.join(json.dumps(row) + '\n' for row in frames).encode()
+        with self.assertRaisesRegex(ValueError, 'pose/frame join differs'):
+            measure(altered_pose, altered_frames, context, road)
 
     def test_separately_reviewed_exit_source_joins(self):
         scratch = Path(__file__).resolve().parents[3] / '.runtime-work' / 'c228131-exit-tests'

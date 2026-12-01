@@ -21,6 +21,8 @@ class ElectricFinalizeTests(unittest.TestCase):
         digest = hashlib.sha256(source.read_bytes()).hexdigest()
         self.config = {'machine_class': 'electric_scooter',
                        'rider_class': 'electric_scooter',
+                       'case_id': 'test-electric-scooter-walk',
+                       'controlled_behavior': 'walk_cycle',
                        'electric_asset_source_root': str(self.root),
                        'electric_asset_review': {
                            'machine_class': 'electric_scooter',
@@ -38,11 +40,18 @@ class ElectricFinalizeTests(unittest.TestCase):
                     'electric_asset_blueprint_id': 'vehicle.reviewed.escooter',
                     'rider_blueprint_id': 'vehicle.reviewed.escooter',
                     'rider_actor_id': 42}
+        self.provenance = {'source': 'synthetic_native_sample',
+                           'diagnostic_fixture': True,
+                           'case_id': self.config['case_id'],
+                           'machine_class': 'electric_scooter',
+                           'controlled_behavior': 'walk_cycle',
+                           'electric_asset_binding': self.context['electric_asset_binding']}
         self.write_sources()
 
     def write_sources(self, count=600):
         (self.root / 'config.json').write_text(json.dumps(self.config) + '\n')
         (self.root / 'restriction-context.json').write_text(json.dumps(self.context) + '\n')
+        (self.root / 'acquisition-provenance.json').write_text(json.dumps(self.provenance) + '\n')
         (self.root / 'bicycle-poses.jsonl').write_text(
             ''.join(json.dumps(self.row) + '\n' for _ in range(count)))
 
@@ -75,4 +84,20 @@ class ElectricFinalizeTests(unittest.TestCase):
     def test_short_source_rejected(self):
         self.write_sources(count=599)
         with self.assertRaisesRegex(ValueError, '600-frame'):
+            validate_electric_recording(self.root)
+
+    def test_missing_or_changed_acquisition_provenance_rejected(self):
+        path = self.root / 'acquisition-provenance.json'
+        path.unlink()
+        with self.assertRaisesRegex(ValueError, 'provenance missing'):
+            validate_electric_recording(self.root)
+        self.provenance['electric_asset_binding'] = dict(
+            self.context['electric_asset_binding'], native_actor_id=43)
+        self.write_sources()
+        with self.assertRaisesRegex(ValueError, 'provenance binding differs'):
+            validate_electric_recording(self.root)
+        self.provenance['electric_asset_binding'] = self.context['electric_asset_binding']
+        self.provenance['diagnostic_fixture'] = False
+        self.write_sources()
+        with self.assertRaisesRegex(ValueError, 'Native acquisition provenance missing'):
             validate_electric_recording(self.root)

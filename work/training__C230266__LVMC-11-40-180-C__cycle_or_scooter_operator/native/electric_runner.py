@@ -26,6 +26,17 @@ def check(config):
         raise ValueError('Four original source cameras required')
     if config.get('device_class') not in ('electric_bicycle', 'electric_scooter'):
         raise ValueError('Exact electric device class required')
+    plan = json.loads((HERE.parent / 'electric-alternative-plan.json').read_text())
+    planned = [item for item in plan['cases'] if item['case_id'] == config.get('case_id')]
+    if len(planned) != 1 or planned[0]['device_class'] != config['device_class']:
+        raise ValueError('Electric case/device differs from exact pending plan')
+    if (config.get('target_request') != {
+            'pause_requested': planned[0]['requested_yield_pause'],
+            'signal_requested': planned[0]['requested_signal']} or
+            config.get('signal_frame') != (80 if planned[0]['requested_signal'] else None) or
+            tuple(config.get('pause_window_frames', ())) !=
+            ((80, 110) if planned[0]['requested_yield_pause'] else (0, 0))):
+        raise ValueError('Electric signal/yield request differs from exact pending plan')
     if config.get('device_blueprint_filter') != config.get('source_bound_blueprint_id'):
         raise ValueError('Electric blueprint differs from source inventory')
     for prefix in ('native_asset', 'legal_class', 'device_type', 'motor_power'):

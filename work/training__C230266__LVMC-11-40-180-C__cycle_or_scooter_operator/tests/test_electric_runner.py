@@ -20,9 +20,17 @@ class ElectricRunnerChecks(unittest.TestCase):
             law = Path(folder) / 'source.txt'
             law.write_text('CPU fixture, not legal evidence')
             baseline = json.loads((PACKAGE / 'config.json').read_text())
+            plan = json.loads((PACKAGE / 'electric-alternative-plan.json').read_text())
             for device_class in ('electric_bicycle', 'electric_scooter'):
                 with self.subTest(device_class=device_class):
+                    exact_case = next(item for item in plan['cases']
+                                      if item['device_class'] == device_class)
                     config = {**baseline,
+                              'case_id': exact_case['case_id'],
+                              'target_request': {'pause_requested': True,
+                                                 'signal_requested': True},
+                              'signal_frame': 80,
+                              'pause_window_frames': [80, 110],
                               'device_class': device_class,
                               'device_blueprint_filter': 'vehicle.custom.' + device_class,
                               'source_bound_blueprint_id': 'vehicle.custom.' + device_class,
@@ -33,6 +41,12 @@ class ElectricRunnerChecks(unittest.TestCase):
                               **{prefix + '_sha256': hashlib.sha256(law.read_bytes()).hexdigest()
                                  for prefix in ('legal_class', 'device_type', 'motor_power')}}
                     self.assertEqual(check(config)['frames'], 600)
+                    with self.assertRaisesRegex(ValueError, 'exact pending plan'):
+                        check({**config, 'case_id': 'another_assignment__case'})
+                    with self.assertRaisesRegex(ValueError, 'signal/yield request'):
+                        check({**config, 'signal_frame': None})
+                    with self.assertRaisesRegex(ValueError, 'signal/yield request'):
+                        check({**config, 'pause_window_frames': [0, 0]})
                     with self.assertRaisesRegex(ValueError, 'source/hash'):
                         check({**config, 'native_asset_sha256': '0' * 64})
                     with self.assertRaisesRegex(ValueError, 'source inventory'):

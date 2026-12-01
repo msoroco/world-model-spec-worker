@@ -51,6 +51,20 @@ def validate_electric_recording(attempt):
         hashes[relative] = actual
     if hashes != bound.get('review_source_sha256'):
         raise ValueError('Original electric asset review source binding differs')
+    provenance_path = attempt / 'acquisition-provenance.json'
+    if not provenance_path.is_file():
+        raise ValueError('Original electric acquisition provenance missing')
+    provenance = json.loads(provenance_path.read_text())
+    if (provenance.get('machine_class') != kind or
+            provenance.get('controlled_behavior') != config.get('controlled_behavior') or
+            provenance.get('electric_asset_binding') != bound or
+            provenance.get('case_id') != config.get('case_id')):
+        raise ValueError('Original electric acquisition provenance binding differs')
+    if provenance.get('diagnostic_fixture') is False:
+        if provenance.get('provenance_kind') != 'native':
+            raise ValueError('Original electric Native acquisition provenance missing')
+    elif provenance.get('diagnostic_fixture') is not True or provenance.get('source') != 'synthetic_native_sample':
+        raise ValueError('Electric acquisition source kind unknown')
     poses_path = attempt / 'bicycle-poses.jsonl'
     if not poses_path.is_file():
         raise ValueError('Original electric actor poses missing')
@@ -69,6 +83,7 @@ def validate_electric_recording(attempt):
             'native_actor_id': bound['native_actor_id'],
             'review_sha256': bound['review_sha256'],
             'review_source_sha256': hashes,
+            'acquisition_provenance_sha256': hashlib.sha256(provenance_path.read_bytes()).hexdigest(),
             'original_class_pixels_verified': False,
             'physical_acceptance_claimed': False}
 

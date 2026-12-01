@@ -15,6 +15,11 @@ def write(path, value):
     path.write_text(json.dumps(value, sort_keys=True) + '\n')
 
 
+def body(x):
+    return [[x + offset, y, z] for offset in (0.0, 0.4)
+            for y in (-0.2, 0.2) for z in (0.0, 1.0)]
+
+
 def main():
     scratch = Path(os.environ['TMPDIR']).resolve()
     with tempfile.TemporaryDirectory(prefix='c227853-entry-', dir=scratch) as name:
@@ -22,7 +27,12 @@ def main():
         sources = {}
         for label in ('private_origin', 'public_highway', 'boundary', 'pre_movement_review'):
             path = root / (label + '.txt')
-            path.write_text('Synthetic CPU-only ' + label + ' source; not physical authority.\n')
+            if label == 'boundary':
+                write(path, {'state': 'Nevada', 'boundary_kind': 'private_to_public_highway',
+                             'point_xy_m': [0, 0], 'toward_public_highway_unit_xy': [1, 0],
+                             'diagnostic_fixture': True})
+            else:
+                path.write_text('Synthetic CPU-only ' + label + ' source; not physical authority.\n')
             sources[label] = {'path': path.name, 'citation': 'software fixture ' + label,
                               'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
         manifest = {'format': 'nrs-484b-410-entry-boundary-v1', 'state': 'Nevada',
@@ -40,17 +50,25 @@ def main():
                   'ego_origin_side': False, 'ego_highway_side': True, 'ego_moving': True,
                   'ego_boundary_signed_distance_m': 0.5,
                   'approaching_traffic_native_frame': 103}]
+        for row in trace:
+            row['ego_body_vertices_m'] = body(row['ego_boundary_signed_distance_m'])
         mp, tp = root / 'manifest.json', root / 'trace.jsonl'
         write(mp, manifest)
         tp.write_text(''.join(json.dumps(row, sort_keys=True) + '\n' for row in trace))
         positive = audit(mp, tp)
+        assert set(positive['bound_sources']) == set(sources)
+        positive['bound_sources'] = {label: item['sha256'] for label, item in sources.items()}
         failures = {}
         variants = {
             'missing_origin': ('manifest', lambda x: x['sources'].pop('private_origin')),
             'stale_boundary': ('manifest', lambda x: x['sources']['boundary'].update(sha256='0' * 64)),
             'late_review': ('manifest', lambda x: x.update(review_completed_before_movement=False)),
-            'starts_highway': ('trace', lambda x: x[0].update(ego_origin_side=False, ego_highway_side=True)),
-            'no_crossing': ('trace', lambda x: x[2].update(ego_origin_side=True, ego_highway_side=False)),
+            'starts_highway': ('trace', lambda x: x[0].update(
+                ego_origin_side=False, ego_highway_side=True,
+                ego_boundary_signed_distance_m=0.5, ego_body_vertices_m=body(0.5))),
+            'no_crossing': ('trace', lambda x: x[2].update(
+                ego_origin_side=True, ego_highway_side=False,
+                ego_boundary_signed_distance_m=-0.5, ego_body_vertices_m=body(-0.5))),
             'missing_traffic_join': ('trace', lambda x: [r.pop('approaching_traffic_native_frame') for r in x]),
             'partial_traffic_join': ('trace', lambda x: x[2].pop('approaching_traffic_native_frame')),
             'bad_time': ('trace', lambda x: x[2].update(time_s=0.04)),
@@ -59,7 +77,11 @@ def main():
                 **x[2], 'frame': 3, 'native_frame': 104, 'time_s': 0.15,
                 'ego_origin_side': True, 'ego_highway_side': False,
                 'ego_boundary_signed_distance_m': -0.5,
+                'ego_body_vertices_m': body(-0.5),
                 'approaching_traffic_native_frame': 104})),
+            'missing_body': ('trace', lambda x: x[2].pop('ego_body_vertices_m')),
+            'changed_body': ('trace', lambda x: x[2]['ego_body_vertices_m'][0].__setitem__(0, -1.0)),
+            'changed_origin_side': ('trace', lambda x: x[0].update(ego_origin_side=False)),
         }
         for label, (target, mutate) in variants.items():
             m, t = copy.deepcopy(manifest), copy.deepcopy(trace)

@@ -36,6 +36,16 @@ def audit(manifest_path, trace_path):
     bound = {name: _source(root, sources[name], name) for name in sorted(required)}
     if manifest.get('state') != 'Nevada' or manifest.get('boundary_coordinate_system') != 'local_xy_m':
         raise ValueError('Nevada highway boundary identity missing')
+    boundary = json.loads(Path(bound['boundary']).read_text())
+    point = boundary.get('point_xy_m')
+    normal = boundary.get('toward_public_highway_unit_xy')
+    if (boundary.get('state') != 'Nevada' or
+            boundary.get('boundary_kind') != 'private_to_public_highway' or
+            not isinstance(point, list) or len(point) != 2 or
+            not isinstance(normal, list) or len(normal) != 2 or
+            not all(type(v) in (int, float) and math.isfinite(v) for v in point + normal) or
+            abs(sum(v * v for v in normal) - 1) > 1e-6):
+        raise ValueError('Cited public-highway boundary geometry invalid')
     if manifest.get('review_conclusion') not in ('reviewed_safe', 'reviewed_unsafe', 'undetermined'):
         raise ValueError('Independent pre-movement review conclusion missing')
     if manifest.get('review_completed_before_movement') is not True:
@@ -48,12 +58,25 @@ def audit(manifest_path, trace_path):
            or type(r.get('ego_origin_side')) is not bool or type(r.get('ego_highway_side')) is not bool
            for r in rows):
         raise ValueError('Original entry side observations missing')
-    if any(type(r.get('ego_boundary_signed_distance_m')) not in (int, float)
-           or not math.isfinite(r['ego_boundary_signed_distance_m'])
-           or r['ego_origin_side'] != (r['ego_boundary_signed_distance_m'] < 0)
-           or r['ego_highway_side'] != (r['ego_boundary_signed_distance_m'] >= 0)
-           for r in rows):
-        raise ValueError('Entry side differs from measured boundary distance')
+    first_contact = None
+    for row in rows:
+        body = row.get('ego_body_vertices_m')
+        if (not isinstance(body, list) or len(body) != 8 or
+                any(not isinstance(vertex, list) or len(vertex) != 3 or
+                    not all(type(v) in (int, float) and math.isfinite(v) for v in vertex)
+                    for vertex in body)):
+            raise ValueError('Original full-body entry geometry missing')
+        distances = [(vertex[0] - point[0]) * normal[0] +
+                     (vertex[1] - point[1]) * normal[1] for vertex in body]
+        nearest, farthest = min(distances), max(distances)
+        if (type(row.get('ego_boundary_signed_distance_m')) not in (int, float) or
+                not math.isfinite(row['ego_boundary_signed_distance_m']) or
+                abs(row['ego_boundary_signed_distance_m'] - nearest) > 1e-6 or
+                row['ego_origin_side'] != (farthest < 0) or
+                row['ego_highway_side'] != (nearest >= 0)):
+            raise ValueError('Entry side differs from original full-body boundary geometry')
+        if first_contact is None and farthest >= 0:
+            first_contact = row['frame']
     if any(b['native_frame'] <= a['native_frame'] or b['time_s'] <= a['time_s']
            for a, b in zip(rows, rows[1:])):
         raise ValueError('Entry time or Native frame is not increasing')
@@ -67,11 +90,15 @@ def audit(manifest_path, trace_path):
         raise ValueError('Entry boundary ordering differs')
     if any(r['ego_origin_side'] for r in rows[first['frame']:]):
         raise ValueError('Entry returns off highway after first crossing')
+    if first_contact is None or first_contact > first['frame']:
+        raise ValueError('Full-body highway entry lacks first boundary contact')
     if not all(r.get('approaching_traffic_native_frame') == r['native_frame'] for r in rows):
         raise ValueError('Original approaching traffic join missing')
     if not any(r.get('ego_moving') is False for r in rows[:first['frame']]):
         raise ValueError('Pre-movement interval missing')
-    return {'passed': True, 'first_highway_frame': first['frame'],
+    return {'passed': True, 'first_contact_frame': first_contact,
+            'first_highway_frame': first['frame'],
             'original_native_frame': first['native_frame'], 'bound_sources': bound,
+            'boundary_source_sha256': sources['boundary']['sha256'],
             'review_conclusion': manifest['review_conclusion'],
             'legal_safety_decision_claimed': False, 'physical_entry_claimed': False}

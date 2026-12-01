@@ -55,6 +55,11 @@ def fixture(kind, behavior):
                        'review_sha256': review_digest(review),
                        'original_class_pixels_verified': False})
     (attempt / 'restriction-context.json').write_text(json.dumps(context, indent=2) + '\n')
+    provenance = {'source': 'synthetic_native_sample', 'diagnostic_fixture': True,
+                  'case_id': case_id, 'machine_class': kind,
+                  'controlled_behavior': behavior,
+                  'electric_asset_binding': context['electric_asset_binding']}
+    (attempt / 'acquisition-provenance.json').write_text(json.dumps(provenance, indent=2) + '\n')
     rows = [json.loads(line) for line in (attempt / 'bicycle-poses.jsonl').read_text().splitlines()]
     for row in rows:
         row.update(machine_class=kind, rider_blueprint_id=blueprint,
@@ -92,10 +97,22 @@ def main():
         pass
     else:
         raise AssertionError('Missing original electric context accepted')
+    attempt, _ = fixture('electric_scooter', 'walk_cycle')
+    provenance_path = attempt / 'acquisition-provenance.json'
+    provenance = json.loads(provenance_path.read_text())
+    provenance['electric_asset_binding']['native_actor_id'] = 43
+    provenance_path.write_text(json.dumps(provenance, indent=2) + '\n')
+    try:
+        finalize(attempt, attempt / 'electric-analysis-report.json')
+    except ValueError as error:
+        assert 'acquisition provenance binding differs' in str(error), str(error)
+    else:
+        raise AssertionError('Changed original acquisition actor accepted')
     return {'passed': True, 'fixture_kind': 'synthetic_native_sample',
             'exact_case_count': len(reports), 'cases': reports,
             'negative_stale_asset_source': True,
             'negative_missing_context': True,
+            'negative_changed_acquisition_actor': True,
             'physical_acceptance_claimed': False}
 
 

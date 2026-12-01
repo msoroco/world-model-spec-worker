@@ -75,13 +75,14 @@ def measure(poses_raw, frames_raw, context_raw, road_raw):
             '30-second original exit coverage missing')
     previous_inside = None
     previous_native = None
+    previous_center = None
     events = []
     for index, (pose, frame) in enumerate(zip(poses, frames)):
         native = pose.get('native_frame')
         time_s = finite(pose.get('time_s'), 'Exit pose time missing')
         require(pose.get('video_frame') == frame.get('video_frame') == index
                 and native == frame.get('native_frame') and type(native) is int
-                and (previous_native is None or native > previous_native)
+                and (previous_native is None or native == previous_native + 1)
                 and abs(time_s - index / RATE_HZ) < 1e-8
                 and abs(time_s - finite(frame.get('time_s'), 'Exit frame time missing')) < 1e-8,
                 'Exit pose/frame join differs')
@@ -97,6 +98,11 @@ def measure(poses_raw, frames_raw, context_raw, road_raw):
         require(isinstance(center, list) and len(center) == 2,
                 'Exit vehicle center missing')
         x, y = (finite(value, 'Exit vehicle center missing') for value in center)
+        if previous_center is not None:
+            # This is a capture-integrity bound, not a statutory speed cutoff.
+            require(math.hypot(x - previous_center[0], y - previous_center[1]) <= 5,
+                    'Exit vehicle pose discontinuity')
+        previous_center = (x, y)
         half_width = finite(pose.get('footprint_half_width_m'),
                             'Exit vehicle footprint missing')
         require(half_width > 0, 'Exit vehicle footprint missing')
