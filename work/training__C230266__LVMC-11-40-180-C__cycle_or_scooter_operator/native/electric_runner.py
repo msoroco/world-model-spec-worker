@@ -43,7 +43,9 @@ def check(config):
     if config.get('device_blueprint_filter') != config.get('source_bound_blueprint_id'):
         raise ValueError('Electric blueprint differs from source inventory')
     review_keys = ('electric_source_review', 'electric_source_inventory')
-    if any(config.get(key + '_sha256') or config.get(key + '_path') for key in review_keys):
+    reviewed = any(config.get(key + '_sha256') or config.get(key + '_path')
+                   for key in review_keys)
+    if reviewed:
         for key in review_keys:
             path = Path(config.get(key + '_path', ''))
             if (not path.is_file() or
@@ -53,6 +55,36 @@ def check(config):
         source = Path(config.get(prefix + '_source', ''))
         if not source.is_file() or hashlib.sha256(source.read_bytes()).hexdigest() != config.get(prefix + '_sha256'):
             raise ValueError('Electric ' + prefix + ' source/hash unavailable')
+    if reviewed:
+        inventory = json.loads(Path(config['electric_source_inventory_path']).read_text())
+        review = json.loads(Path(config['electric_source_review_path']).read_text())
+        assets = [row for row in inventory.get('assets', [])
+                  if row.get('device_class') == config['device_class']]
+        rows = [row for row in review.get('classes', [])
+                if row.get('device_class') == config['device_class']]
+        if len(assets) != 1 or len(rows) != 1:
+            raise ValueError('Reviewed electric class row missing or ambiguous')
+        asset, row = assets[0], rows[0]
+        if (asset.get('blueprint_id') != config['device_blueprint_filter'] or
+                row.get('blueprint_id') != config['device_blueprint_filter'] or
+                review.get('inventory_sha256') != config['electric_source_inventory_sha256']):
+            raise ValueError('Reviewed electric blueprint/inventory binding differs')
+        for prefix in ('native_asset', 'legal_class', 'device_type', 'motor_power'):
+            if (asset.get(prefix + '_source') != config.get(prefix + '_source') or
+                    asset.get(prefix + '_sha256') != config.get(prefix + '_sha256') or
+                    (row.get('source_sha256') or {}).get(prefix) != config.get(prefix + '_sha256')):
+                raise ValueError('Reviewed electric case source differs: ' + prefix)
+        registration = row.get('native_blueprint_registration') or {}
+        registration_source = Path(registration.get('source', ''))
+        if (not registration_source.is_file() or
+                hashlib.sha256(registration_source.read_bytes()).hexdigest() !=
+                registration.get('sha256')):
+            raise ValueError('Reviewed electric Native registration changed')
+        declaration = json.loads(registration_source.read_text())
+        if (declaration.get('blueprint_id') != config['device_blueprint_filter'] or
+                declaration.get('native_asset_sha256') != config['native_asset_sha256'] or
+                declaration.get('source_kind') != 'original_native_registry_export'):
+            raise ValueError('Reviewed electric Native registration binding differs')
     if config['pedestrian_microphone']['location'] != 'pedestrian_actor':
         raise ValueError('Audio must be measured at pedestrian location')
     if config['signal_frame'] is not None and not 0 <= config['signal_frame'] < 600:

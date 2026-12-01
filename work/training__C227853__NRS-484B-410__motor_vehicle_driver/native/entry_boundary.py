@@ -10,7 +10,9 @@ from pathlib import Path
 
 
 def _source(root, item, label):
-    if not isinstance(item, dict) or not item.get('citation'):
+    if (not isinstance(item, dict) or
+            not isinstance(item.get('citation'), str) or
+            not item['citation'].strip()):
         raise ValueError(label + ' citation missing')
     relative = item.get('path')
     if not isinstance(relative, str) or not relative or Path(relative).is_absolute():
@@ -34,6 +36,8 @@ def audit(manifest_path, trace_path):
     if not isinstance(sources, dict) or set(sources) != required:
         raise ValueError('Entry boundary requires four independent sources')
     bound = {name: _source(root, sources[name], name) for name in sorted(required)}
+    if len(set(bound.values())) != len(required):
+        raise ValueError('Entry boundary independent sources reuse one file')
     if manifest.get('state') != 'Nevada' or manifest.get('boundary_coordinate_system') != 'local_xy_m':
         raise ValueError('Nevada highway boundary identity missing')
     boundary = json.loads(Path(bound['boundary']).read_text())

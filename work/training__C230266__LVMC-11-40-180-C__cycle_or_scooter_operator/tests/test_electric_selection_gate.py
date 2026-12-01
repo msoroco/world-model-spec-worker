@@ -86,6 +86,22 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             self.assertEqual(reviewed_config['electric_source_inventory_path'],
                              str(inventory.resolve()))
             check_electric_runner(reviewed_config)
+            alternate_asset = folder / 'same-bytes-different-path.uasset'
+            alternate_asset.write_bytes(Path(reviewed_config['native_asset_source']).read_bytes())
+            with self.assertRaisesRegex(ValueError, 'Reviewed electric case source differs: native_asset'):
+                check_electric_runner({**reviewed_config,
+                                       'native_asset_source': str(alternate_asset)})
+            registration = Path(rows[0]['native_blueprint_registration']['source'])
+            original_registration = registration.read_bytes()
+            registration.write_text(json.dumps({
+                'format': 'c230266-native-blueprint-registration-v1',
+                'blueprint_id': rows[0]['blueprint_id'],
+                'native_asset_sha256': '0' * 64,
+                'source_kind': 'original_native_registry_export'}))
+            with self.assertRaisesRegex(ValueError, 'Reviewed electric Native registration changed'):
+                check_electric_runner(reviewed_config)
+            registration.write_bytes(original_registration)
+            check_electric_runner(reviewed_config)
             with self.assertRaisesRegex(ValueError, 'stale inventory'):
                 check({**review, 'inventory_sha256': '0' * 64})
             with self.assertRaisesRegex(ValueError, 'Reviewed electric source inventory/review changed'):

@@ -10,6 +10,15 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 MANIFEST = HERE / 'execution-manifest.json'
 CASE = HERE.name + '__tour_bus_above'
+TRANSPORT_SOURCES = (
+    'actor-rle-transport.py',
+    'capture-rle-transport.py',
+    'native-frame-index-transport.py',
+    'native-graph-bundle-transport.py',
+    'expand-current-long-frame-map.py',
+    'prove-current-long-native-source-coherence.py',
+    'stage-current-long-saved-attempt.py',
+)
 
 
 def sha(path):
@@ -25,12 +34,12 @@ def verify(manifest):
     entries = [entry for entry in manifest['cases'] if entry['case_id'] == CASE]
     require(len(entries) == 1, 'Selected case missing')
     entry = entries[0]
-    selected = {item['id'] for item in entry['candidates']}
+    selected = {'primary'} | {item['id'] for item in entry['candidates']}
     bindings = entry.get('preseal_diagnostics')
-    require(isinstance(bindings, list) and len(bindings) == 3,
-            'Expected three selected preseal diagnostics')
+    require(isinstance(bindings, list) and len(bindings) == 4,
+            'Expected four selected preseal diagnostics')
     require({item['candidate_id'] for item in bindings} ==
-            {'fallback1', 'fallback2', 'fallback3'},
+            {'primary', 'fallback1', 'fallback2', 'fallback3'},
             'Selected candidates changed')
     for item in bindings:
         require(item['candidate_id'] in selected, 'Diagnostic candidate unselected')
@@ -39,6 +48,14 @@ def verify(manifest):
                 'Diagnostic cannot claim public compatibility')
         require(item['source_kind'] == 'synthetic_native_sample',
                 'Diagnostic source kind changed')
+        transports = item.get('transport_sources')
+        require(isinstance(transports, dict) and
+                set(transports) == set(TRANSPORT_SOURCES),
+                'Preseal transport inventory changed')
+        for source in TRANSPORT_SOURCES:
+            require((HERE / source).is_file() and
+                    sha(HERE / source) == transports[source],
+                    'Preseal transport source changed: ' + source)
         for name, digest in [('adapter', 'adapter_sha256'),
                              ('wrapper', 'wrapper_sha256'),
                              ('proof', 'proof_sha256')]:
@@ -81,6 +98,10 @@ def rejects(manifest):
     changed('false_public_claim', lambda items: items[0].__setitem__('official_public_compatibility_passed', True))
     changed('wrong_source_kind', lambda items: items[0].__setitem__('source_kind', 'original_native'))
     changed('missing_source', lambda items: items[0].__setitem__('proof', 'absent.json'))
+    changed('changed_transport_hash', lambda items: items[0]['transport_sources'].__setitem__(
+        'actor-rle-transport.py', '0' * 64))
+    changed('missing_transport', lambda items: items[0]['transport_sources'].pop(
+        'capture-rle-transport.py'))
     return cases
 
 

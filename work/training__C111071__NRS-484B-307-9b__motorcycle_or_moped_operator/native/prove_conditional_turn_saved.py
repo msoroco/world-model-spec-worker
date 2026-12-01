@@ -244,6 +244,14 @@ def prove() -> dict:
         reject("malformed_participant_body", lambda p: mutate_raw(
             p, 250, "other_participant_original_readback",
             [{"actor_id": 90, "type_id": "vehicle.audi.a2", "body_vertices_m": []}]))
+        reject("duplicate_participant_actor_id", lambda p: mutate_raw(
+            p, 250, "other_participant_original_readback",
+            occupant("vehicle.audi.a2", 20, 20) * 2),
+            expected_error="duplicate original participant actor ID")
+        reject("unclassified_participant_type", lambda p: mutate_raw(
+            p, 250, "other_participant_original_readback",
+            occupant("sensor.other.imu", 20, 20)),
+            expected_error="unclassified original participant type")
         reject("changed_body_vertices", lambda p: mutate_raw(p, 100, "body_vertices_m",
                                                              [[0.0, 0.0, 0.0]] * 8))
         reject("early_entry", lambda p: mutate_raw(p, 130, "road_relation_from_original_body",
@@ -269,7 +277,7 @@ def prove() -> dict:
             p, 1, "video_frame", 999))
         reject("stale_review_camera_hash", lambda p: mutate_lawful_ref(
             p, 1, "sha256", "0" * 64))
-        if len(rejected) != 31:
+        if len(rejected) != 33:
             raise AssertionError("Conditional turn rejection count differs")
         return {"format": "c111071-conditional-turn-saved-proof-v1",
                 "selected": False, "positive": {

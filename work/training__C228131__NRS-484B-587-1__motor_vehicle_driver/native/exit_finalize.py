@@ -128,17 +128,19 @@ def _original_device_profile(inventory, indicated_interval):
     """Bind the captured sign prop and placement to the reviewed exit extent."""
     blueprint = inventory.get('device_blueprint_id')
     location = inventory.get('device_location_m')
+    yaw = inventory.get('device_yaw_deg')
     if (not isinstance(blueprint, str) or not blueprint.startswith('static.prop.')
             or not isinstance(location, list) or len(location) != 3
             or any(type(value) not in (int, float) or not math.isfinite(value)
                    for value in location)
+            or type(yaw) not in (int, float) or not math.isfinite(yaw)
             or not isinstance(indicated_interval, list)
             or len(indicated_interval) != 2
             or any(type(value) not in (int, float) or not math.isfinite(value)
                    for value in indicated_interval)
             or not indicated_interval[0] <= location[0] <= indicated_interval[1]):
         raise ValueError('Original exit device prop/placement differs from reviewed extent')
-    return {'blueprint_id': blueprint, 'location_m': location}
+    return {'blueprint_id': blueprint, 'location_m': location, 'yaw_deg': yaw}
 
 
 def _verify_original_device_trace(raw, frame_raw, inventory):
@@ -148,8 +150,10 @@ def _verify_original_device_trace(raw, frame_raw, inventory):
     if len(records) != len(frames) or len(records) != 600:
         raise ValueError('Original exit device pose trace coverage missing')
     expected = inventory.get('device_location_m')
+    expected_yaw = inventory.get('device_yaw_deg')
     for index, (record, frame) in enumerate(zip(records, frames)):
         location = record.get('location_m')
+        yaw = record.get('yaw_deg')
         time_s = record.get('time_s')
         frame_time = frame.get('time_s')
         if (record.get('video_frame') != index
@@ -159,8 +163,10 @@ def _verify_original_device_trace(raw, frame_raw, inventory):
                 or not isinstance(location, list) or len(location) != 3
                 or not isinstance(expected, list) or len(expected) != 3
                 or any(type(value) not in (int, float) or not math.isfinite(value)
-                       for value in (*location, *expected, time_s, frame_time))
+                       for value in (*location, *expected, time_s, frame_time, yaw,
+                                     expected_yaw))
                 or any(abs(a - b) > 1e-5 for a, b in zip(location, expected))
+                or abs((yaw - expected_yaw + 180) % 360 - 180) > 1e-4
                 or abs(time_s - frame_time) > 1e-8):
             raise ValueError('Original exit device pose/frame join differs')
     return {'device_pose_sha256': _sha(raw), 'joined_frames': 600,

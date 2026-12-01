@@ -1,4 +1,5 @@
 """CPU acquisition gates for an electric asset, without CARLA connection."""
+import hashlib
 import unittest
 from pathlib import Path
 import tempfile
@@ -80,9 +81,11 @@ class ElectricRunnerTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(dir=scratch)
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
-        (root / 'asset_geometry.json').write_text('{"mount": "mounting diagram figure 2"}\n')
-        bound = {'review_source_sha256': {'asset_geometry.json': 'a' * 64}}
-        mount = {'source_path': 'asset_geometry.json', 'source_sha256': 'a' * 64,
+        source = root / 'asset_geometry.json'
+        source.write_text('{"mount": "mounting diagram figure 2"}\n')
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        bound = {'review_source_sha256': {'asset_geometry.json': digest}}
+        mount = {'source_path': 'asset_geometry.json', 'source_sha256': digest,
                  'locator': 'mounting diagram figure 2',
                  'offset_xyz_m': [0.0, 0.0, 1.1], 'yaw_deg': 0.0}
         self.assertEqual(mounted_operator_plan({'rider_mount': mount}, bound, root), mount)
@@ -95,6 +98,9 @@ class ElectricRunnerTests(unittest.TestCase):
                 mounted_operator_plan({'rider_mount': changed}, bound, root)
         with self.assertRaisesRegex(ValueError, 'mount plan required'):
             mounted_operator_plan({}, bound, root)
+        source.write_text('{"mount": "mounting diagram figure 2", "changed": true}\n')
+        with self.assertRaisesRegex(ValueError, 'source changed after asset binding'):
+            mounted_operator_plan({'rider_mount': mount}, bound, root)
         actor = Actor(17, 'vehicle.reviewed.escooter')
         joined = {**bound, 'machine_class': 'electric_scooter',
                   'blueprint_id': actor.type_id, 'native_actor_id': actor.id,

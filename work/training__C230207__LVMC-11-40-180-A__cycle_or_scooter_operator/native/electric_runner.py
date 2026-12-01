@@ -1,5 +1,6 @@
 """Reviewed-asset-gated original Native electric device capture."""
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -71,9 +72,12 @@ def mounted_operator_plan(review, binding, source_root):
             source.suffix.lower() not in {'.txt', '.md', '.json', '.py'}):
         raise ValueError('Electric rider mount review source unavailable')
     try:
-        content = source.read_text(encoding='utf-8')
+        source_bytes = source.read_bytes()
+        content = source_bytes.decode('utf-8')
     except UnicodeError as error:
         raise ValueError('Electric rider mount review source unreadable') from error
+    if hashlib.sha256(source_bytes).hexdigest() != mount['source_sha256']:
+        raise ValueError('Electric rider mount review source changed after asset binding')
     if mount['locator'] not in content:
         raise ValueError('Electric rider mount locator absent from reviewed source')
     offset = mount['offset_xyz_m']

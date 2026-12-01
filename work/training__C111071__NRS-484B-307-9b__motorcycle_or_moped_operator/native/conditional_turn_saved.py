@@ -46,10 +46,14 @@ def original_body_conflict(native: dict, crosswalk_y: float, junction_y: float) 
     require(isinstance(participants, list),
             "Conditional turn original participant body stream absent")
     occupied = False
+    seen_actor_ids = set()
     for actor in participants:
         require(isinstance(actor, dict) and type(actor.get("actor_id")) is int and
                 isinstance(actor.get("type_id"), str),
                 "Conditional turn original participant identity absent")
+        require(actor["actor_id"] not in seen_actor_ids,
+                "Conditional turn duplicate original participant actor ID")
+        seen_actor_ids.add(actor["actor_id"])
         vertices = actor.get("body_vertices_m")
         require(isinstance(vertices, list) and len(vertices) == 8 and all(
             isinstance(vertex, list) and len(vertex) == 3 and all(
@@ -59,6 +63,8 @@ def original_body_conflict(native: dict, crosswalk_y: float, junction_y: float) 
         xs = [vertex[0] for vertex in vertices]
         ys = [vertex[1] for vertex in vertices]
         kind = actor["type_id"]
+        require(kind.startswith(("walker.pedestrian.", "vehicle.")),
+                "Conditional turn unclassified original participant type")
         if kind.startswith("walker.pedestrian."):
             occupied |= (max(xs) >= -3.5 and min(xs) <= 3.5 and
                          max(ys) >= crosswalk_y - 1 and min(ys) <= crosswalk_y + 1)

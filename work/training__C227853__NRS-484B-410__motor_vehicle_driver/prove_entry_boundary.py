@@ -99,6 +99,9 @@ def main():
         failures = {}
         variants = {
             'missing_origin': ('manifest', lambda x: x['sources'].pop('private_origin')),
+            'blank_boundary_citation': ('manifest', lambda x: x['sources']['boundary'].update(citation='  ')),
+            'reused_independent_source': ('manifest', lambda x: x['sources'].update(
+                public_highway=copy.deepcopy(x['sources']['private_origin']))),
             'stale_trace_binding': ('manifest', lambda x: x.update(trace_sha256='0' * 64)),
             'stale_boundary': ('manifest', lambda x: x['sources']['boundary'].update(sha256='0' * 64)),
             'late_review': ('manifest', lambda x: x.update(review_completed_before_movement=False)),

@@ -85,8 +85,22 @@ class OriginalComparisonTest(unittest.TestCase):
     def test_posture_order_rejected(self):
         samples, labels = fixture('electric_scooter')
         labels['dismount'][350]['mounted'] = True
-        with self.assertRaisesRegex(ValueError, 'walking conduct'):
+        with self.assertRaisesRegex(ValueError, 'mounted and walking conduct'):
             check_group('electric_scooter', samples, labels)
+
+    def test_mutually_exclusive_rider_conduct(self):
+        for kind, frame in (('obey', 400), ('turn', 400), ('dismount', 250)):
+            with self.subTest(kind=kind):
+                samples, labels = fixture('electric_bicycle')
+                labels[kind][frame]['walking_machine'] = True
+                with self.assertRaisesRegex(ValueError, 'mounted and walking conduct'):
+                    check_group('electric_bicycle', samples, labels)
+
+    def test_dismount_before_turn_must_be_mounted_until_dismount(self):
+        samples, labels = fixture('bicycle')
+        labels['dismount'][250]['walking_machine'] = True
+        with self.assertRaisesRegex(ValueError, 'mounted and walking conduct'):
+            check_group('bicycle', samples, labels)
 
     def test_fabricated_source_label_rejected(self):
         samples, labels = fixture('electric_scooter')

@@ -62,6 +62,8 @@ def check_group(machine, samples, labels, approach_frames=221):
                         for value in center + rider_xy) and
                     math.dist(center, rider_xy) <= 1e-5,
                     'Original rider position differs from Native center')
+            require(not (label['mounted'] and label['walking_machine']),
+                    'Original mounted and walking conduct conflict')
     for i in range(600):
         fixed = [tuple(samples[k][i].get(field) for field in
                        ('sign_id', 'road_id', 'approach_lane_id'))
@@ -90,9 +92,10 @@ def check_group(machine, samples, labels, approach_frames=221):
     obey = labels['obey']
     turn = labels['turn']
     dismount = labels['dismount']
-    require(all(row['mounted'] and not row['u_turn_active'] for row in obey),
+    require(all(row['mounted'] and not row['walking_machine'] and
+                not row['u_turn_active'] for row in obey),
             'Original obey behavior differs')
-    require(all(row['mounted'] for row in turn) and
+    require(all(row['mounted'] and not row['walking_machine'] for row in turn) and
             any(row['u_turn_active'] for row in turn),
             'Original mounted-turn behavior differs')
     first_dismount = next((i for i, row in enumerate(dismount)
@@ -101,6 +104,8 @@ def check_group(machine, samples, labels, approach_frames=221):
                        if row['u_turn_active']), None)
     require(first_dismount is not None and first_turn is not None and
             first_dismount < first_turn and
+            all(row['mounted'] and not row['walking_machine']
+                for row in dismount[:first_dismount]) and
             all(not row['mounted'] and row['walking_machine']
                 for row in dismount[first_dismount:]) and
             any(row['u_turn_active'] for row in dismount[first_dismount:]),

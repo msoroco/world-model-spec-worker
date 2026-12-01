@@ -236,6 +236,7 @@ def execute(config, output_dir, host, port):
             'device_location_m': [sign_transform.location.x,
                                   sign_transform.location.y,
                                   sign_transform.location.z],
+            'device_yaw_deg': sign_transform.rotation.yaw,
             'road_survey': survey, 'highway_road_id_candidate': ROUTE_ROADS[config['exit_mode']][0],
             'route_connectivity': route_connectivity,
             'frontage_road_id_candidate': ROUTE_ROADS[config['exit_mode']][2],
@@ -293,7 +294,8 @@ def execute(config, output_dir, host, port):
                     'device_blueprint_id': sign.type_id,
                     'location_m': [current_sign.location.x,
                                    current_sign.location.y,
-                                   current_sign.location.z]}) + '\n')
+                                   current_sign.location.z],
+                    'yaw_deg': current_sign.rotation.yaw}) + '\n')
                 camera_frames = {}
                 for name, q in camera_queues.items():
                     image = q.get(timeout=30)
