@@ -10,6 +10,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -73,6 +74,20 @@ def materialize_presealed(repo, recipe, output, paths=None):
     for parts in commands:
         subprocess.run([sys.executable, str(HERE / parts[0]), *parts[1:]], check=True,
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300)
+    full_mapping = output / 'video_frames.full.jsonl'
+    subprocess.run([sys.executable, str(HERE / 'expand-current-long-frame-map.py'),
+                    '--source', str(mapping), '--output', str(full_mapping)],
+                   check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300)
+    full_mapping.replace(mapping)
+    static_sources = {
+        'statutory-context.json': '7521ffd57616e75af263a17a373a55953b21092ad1da9d05f352df8a23afc271',
+        'native-map-readback.json': 'e29e8f0aed297e14223900401abfbf83cff31f6dc2a51880531e8f323c726119',
+    }
+    for name, expected in static_sources.items():
+        source = HERE / 'current-staged-long-static-source' / name
+        require(sha(source) == expected and not (output / name).exists(),
+                'Changed or duplicate static source: ' + name)
+        shutil.copyfile(source, output / name)
     spec = importlib.util.spec_from_file_location('source_coherence', HERE / 'prove-current-long-native-source-coherence.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -85,7 +100,9 @@ def materialize_presealed(repo, recipe, output, paths=None):
     return {'format': 'c150142-preseal-fixture-adapter-v1', 'status': 'passed',
             'source_kind': 'synthetic_native_sample', 'frames': 36122,
             'recipe_sha256': base['recipe_sha256'], 'base_fixture_sha256': base['fixture_sha256'],
-            'compact_archives': bound, 'native_join': joined,
+            'compact_archives': bound, 'static_sources': static_sources,
+            'full_frame_map_sha256': sha(mapping),
+            'native_join': joined,
             'preseal_fixture_sha256': digest(inventory), 'preseal_file_count': len(inventory),
             'capture_evidence_sha256': inventory['capture/evidence.jsonl'],
             'native_index_sha256': inventory['capture/native/frames.jsonl'],
