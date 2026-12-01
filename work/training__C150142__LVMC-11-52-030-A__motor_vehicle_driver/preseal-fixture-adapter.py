@@ -13,6 +13,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 
 
 HERE = Path(__file__).resolve().parent
@@ -94,6 +95,38 @@ def materialize_presealed(repo, recipe, output, paths=None):
     joined = module.inspect(output)
     require(joined['status'] == 'passed' and joined['frame_count'] == 36122,
             'Expanded Native source join differs')
+    stage_spec = importlib.util.spec_from_file_location('saved_stage', HERE / 'stage-current-long-saved-attempt.py')
+    stage = importlib.util.module_from_spec(stage_spec)
+    stage_spec.loader.exec_module(stage)
+    full_trace = output / 'full-trace.jsonl'
+    stage.expand_trace(output, full_trace)
+    full_trace.replace(output / 'trace.jsonl')
+    original_index_sha = joined['expanded_sha256']['capture/native/frames.jsonl']
+    with tempfile.TemporaryDirectory(dir=REPO / '.runtime-work', prefix='c150142-graph-source-') as temporary:
+        source = Path(temporary) / 'capture'
+        (source / 'native').mkdir(parents=True)
+        shutil.copyfile(output / 'capture/evidence.jsonl', source / 'evidence.jsonl')
+        shutil.copyfile(output / 'capture/native/frames.jsonl', source / 'native/frames.jsonl')
+        shutil.rmtree(output / 'capture/native/graphs/base')
+        projection = stage.project_native_graphs(Path(temporary), output / 'capture', original_index_sha)
+    require(projection['projected_frame_index_sha256'] ==
+            'ae5c372d20fef7488c0f9d12f1ff57bd44f7b6c2a46b95b45783912c41394f04' and
+            projection['projected_graph_sequence_sha256'] ==
+            '2fba30f4ec30b99e398bd7231ca670152f93e19e98ac92c8ed2e7586b710bcad',
+            'Projected Native graph sequence differs')
+    shutil.copyfile(output / 'red-curb-road.xodr', output / 'road.xodr')
+    capture = output / 'capture'
+    (capture / 'recorder_info.txt').write_text(
+        'Synthetic CPU diagnostic; CARLA recorder did not run.\n'
+        'Create 1: vehicle.mitsubishi.fusorosa\n'
+        'Create 2: walker.pedestrian.0001\n')
+    (capture / 'manifest.json').write_text(json.dumps({
+        'extraction_confirmed': True, 'frames': 36122,
+        'acquisition': 'synthetic_cpu_fixture',
+        'observation_contract_version': 2, 'required_observations': [],
+        'sources': {'road.xodr': sha(output / 'road.xodr'),
+                    'trace.jsonl': sha(output / 'trace.jsonl')}},
+        sort_keys=True, indent=2) + '\n')
     inventory = tree(output)
     require('capture/evidence.jsonl' in inventory and 'capture/native/frames.jsonl' in inventory,
             'Preseal fixture lacks required Native sources')
@@ -102,7 +135,8 @@ def materialize_presealed(repo, recipe, output, paths=None):
             'recipe_sha256': base['recipe_sha256'], 'base_fixture_sha256': base['fixture_sha256'],
             'compact_archives': bound, 'static_sources': static_sources,
             'full_frame_map_sha256': sha(mapping),
-            'native_join': joined,
+            'full_trace_sha256': sha(output / 'trace.jsonl'),
+            'projection': projection, 'native_join': joined,
             'preseal_fixture_sha256': digest(inventory), 'preseal_file_count': len(inventory),
             'capture_evidence_sha256': inventory['capture/evidence.jsonl'],
             'native_index_sha256': inventory['capture/native/frames.jsonl'],

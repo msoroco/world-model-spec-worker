@@ -5,6 +5,7 @@ auditor has produced its own exit facts. It does not bind an actor to C62507.
 """
 import hashlib
 import json
+import math
 from pathlib import Path
 
 from exit_candidate import CAMERAS, ROUTE_ROADS
@@ -31,6 +32,24 @@ def compare_facts(indicated, outside):
             raise ValueError(label + ' access/device review mismatch')
         if facts.get('physical_completion_verified') is not False or facts.get('legal_result') is not None:
             raise ValueError(label + ' exit facts claim unverified acceptance')
+        geometry = facts.get('fixed_exit_geometry')
+        if (not isinstance(geometry, dict) or
+                type(geometry.get('highway_edge_y_m')) not in (int, float) or
+                not math.isfinite(geometry['highway_edge_y_m']) or
+                not isinstance(geometry.get('indicated_exit_x_interval_m'), list) or
+                len(geometry['indicated_exit_x_interval_m']) != 2 or
+                any(type(value) not in (int, float) or not math.isfinite(value)
+                    for value in geometry['indicated_exit_x_interval_m']) or
+                not geometry['indicated_exit_x_interval_m'][0] <
+                    geometry['indicated_exit_x_interval_m'][1]):
+            raise ValueError(label + ' fixed exit geometry missing')
+        event = facts['exit_events'][0]
+        lo, hi = geometry['indicated_exit_x_interval_m']
+        if (type(event.get('measured_center_x_m')) not in (int, float) or
+                not math.isfinite(event['measured_center_x_m']) or
+                event.get('within_indicated_exit') is not
+                (lo <= event['measured_center_x_m'] <= hi)):
+            raise ValueError(label + ' indicated exit classification differs from measured source')
         review = facts.get('device_visual_review')
         if (not isinstance(review, dict) or review.get('device_visible') is not True
                 or review.get('exit_indication_visible') is not True
@@ -89,6 +108,8 @@ def compare_facts(indicated, outside):
         if (not indicated.get('source_sha256', {}).get(source)
                 or indicated['source_sha256'][source] != outside.get('source_sha256', {}).get(source)):
             raise ValueError('Exit comparison fixed source differs: ' + source)
+    if indicated['fixed_exit_geometry'] != outside['fixed_exit_geometry']:
+        raise ValueError('Exit comparison fixed highway edge or indicated extent differs')
     first = indicated['exit_events'][0]
     second = outside['exit_events'][0]
     if first.get('within_indicated_exit') is not True or second.get('within_indicated_exit') is not False:

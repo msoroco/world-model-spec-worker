@@ -179,6 +179,8 @@ def measure(poses_raw, frames_raw, context_raw, road_raw):
             'frame_count': FRAMES, 'duration_s': FRAMES / RATE_HZ,
             'four_camera_joins': FRAMES * len(CAMERAS),
             'exit_events': events,
+            'fixed_exit_geometry': {'highway_edge_y_m': edge,
+                                    'indicated_exit_x_interval_m': [lo, hi]},
             'road_occupancy': road_occupancy,
             'official_device_authority_independently_reviewed': False,
             'legal_result': None, 'physical_completion_verified': False}

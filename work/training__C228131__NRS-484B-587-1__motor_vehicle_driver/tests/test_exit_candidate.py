@@ -390,6 +390,17 @@ class ExitCandidate(unittest.TestCase):
         comparison = compare_facts(indicated, outside)
         self.assertFalse(comparison['selected_for_delivery'])
         self.assertEqual(comparison['fixed_source_paths'], list(fixed))
+        for changed in ({'highway_edge_y_m': -4.0},
+                        {'indicated_exit_x_interval_m': [-2, 2]}):
+            altered = json.loads(json.dumps(outside))
+            altered['fixed_exit_geometry'].update(changed)
+            with self.subTest(changed=changed), self.assertRaisesRegex(
+                    ValueError, 'fixed highway edge or indicated extent differs'):
+                compare_facts(indicated, altered)
+        altered = json.loads(json.dumps(outside))
+        altered['exit_events'][0]['within_indicated_exit'] = True
+        with self.assertRaisesRegex(ValueError, 'classification differs from measured source'):
+            compare_facts(indicated, altered)
         altered = json.loads(json.dumps(outside))
         altered['source_sha256']['device-content.txt'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'fixed source differs'):
@@ -472,7 +483,7 @@ class ExitCandidate(unittest.TestCase):
                              'unselected_candidate_not_dispatchable')
             self.assertEqual(runner_check(materialized)['frames'], FRAMES)
         cameras = [{'name': name, 'width': 1920 if name == 'overview' else 1280,
-                    'height': 1080 if name == 'overview' else 720}
+                    'height': 1080 if name == 'overview' else 720, 'fov_deg': 90}
                    for name in CAMERAS]
         base = {'law_id': 'NRS-484B-587-1', 'cell_id': 'C62507',
                 'actor': 'motor_vehicle_driver', 'rate_hz': 20,
@@ -503,6 +514,15 @@ class ExitCandidate(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'case'):
             runner_check({**base, 'case_id': 'candidate__indicated_exit',
                           'exit_mode': 'outside_exit'})
+        for changed in ({'width': 640}, {'height': 480}, {'fov_deg': 0},
+                        {'fov_deg': float('nan')}):
+            damaged = [dict(camera) for camera in cameras]
+            damaged[0].update(changed)
+            with self.subTest(changed=changed), self.assertRaisesRegex(
+                    ValueError, 'four-camera capture profile differs'):
+                runner_check({**base, 'cameras': damaged,
+                              'case_id': 'candidate__indicated_exit',
+                              'exit_mode': 'indicated_exit'})
 
     def test_mirrored_indicated_and_outside_exit(self):
         geometry = geometry_check()

@@ -93,6 +93,24 @@ def main():
         negative.append({'source_change': 'mismatched pair road', 'rejected': str(exc)})
     else:
         raise AssertionError('mismatched pair road accepted')
+    changed_facts = dict(second, fixed_exit_geometry=dict(
+        second['fixed_exit_geometry'], highway_edge_y_m=-4.0))
+    try:
+        compare_facts(first, changed_facts)
+    except ValueError as exc:
+        negative.append({'source_change': 'mismatched reviewed highway edge',
+                         'rejected': str(exc)})
+    else:
+        raise AssertionError('mismatched reviewed highway edge accepted')
+    changed_facts = dict(second, exit_events=[dict(
+        second['exit_events'][0], within_indicated_exit=True)])
+    try:
+        compare_facts(first, changed_facts)
+    except ValueError as exc:
+        negative.append({'source_change': 'false indicated exit classification',
+                         'rejected': str(exc)})
+    else:
+        raise AssertionError('false indicated exit classification accepted')
     receipt = {'format': 'c228131-unselected-exit-saved-pair-diagnostic-v1',
                'selected': False, 'source_kind': 'synthetic_cpu',
                'authored_road_sha256': digest(road),
@@ -100,6 +118,7 @@ def main():
                'cases': {mode: {'pose_sha256': facts['pose_sha256'],
                                 'frame_map_sha256': facts['frame_map_sha256'],
                                 'context_sha256': facts['context_sha256'],
+                                'fixed_exit_geometry': facts['fixed_exit_geometry'],
                                 'exit_event': facts['exit_events'][0],
                                 'four_camera_joins': facts['four_camera_joins']}
                          for mode, facts in (('indicated_exit', first), ('outside_exit', second))},
@@ -107,7 +126,7 @@ def main():
                'original_native_observed': False, 'official_authority_reviewed': False,
                'physical_or_legal_acceptance_claimed': False}
     (HERE / 'exit-saved-pair-proof.json').write_text(json.dumps(receipt, indent=2) + '\n')
-    print('two synthetic saved exits and pairwise comparison passed; four altered-source negatives rejected')
+    print('two synthetic saved exits and pairwise comparison passed; six altered-source negatives rejected')
 
 
 if __name__ == '__main__':

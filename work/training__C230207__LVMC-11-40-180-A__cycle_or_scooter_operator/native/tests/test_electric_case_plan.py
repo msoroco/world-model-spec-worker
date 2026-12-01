@@ -1,5 +1,6 @@
 """Source-gated four-case construction input tests, with fake Native library."""
 import hashlib
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -32,9 +33,19 @@ class ElectricCasePlanTests(unittest.TestCase):
             asset.write_bytes(('Synthetic ' + kind + ' asset only.').encode())
             asset_ref = {'path': asset.name,
                          'sha256': hashlib.sha256(asset.read_bytes()).hexdigest()}
+            registration = self.root / (kind + '-registration.json')
+            registration.write_text(json.dumps({
+                'format': 'worker-c230207-native-blueprint-registration-v1',
+                'source_kind': 'original_native_registry_export',
+                'blueprint_id': blueprint_id,
+                'loadable_asset_sha256': asset_ref['sha256'],
+                'fixture_only': True}) + '\n')
+            registration_ref = {'path': registration.name,
+                                'sha256': hashlib.sha256(registration.read_bytes()).hexdigest()}
             self.reviews[kind] = {
                 'machine_class': kind, 'blueprint_id': blueprint_id,
                 'source_kind': 'reviewed_native_asset', 'reviewer': 'test fixture',
+                'asset_author': 'synthetic asset author',
                 'review_date': '2026-11-27', 'classification_conclusion': kind,
                 'power_source_evidence': {'source_path': source.name,
                                           'source_sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
@@ -48,8 +59,9 @@ class ElectricCasePlanTests(unittest.TestCase):
                                 'offset_xyz_m': [0, 0, 1], 'yaw_deg': 0},
                 'source_refs': [{'path': source.name,
                                  'sha256': hashlib.sha256(source.read_bytes()).hexdigest()},
-                                asset_ref],
+                                asset_ref, registration_ref],
                 'loadable_asset_source_ref': asset_ref,
+                'native_blueprint_registration': registration_ref,
             }
         self.library = BothLibrary([row['blueprint_id'] for row in self.reviews.values()])
 
@@ -86,6 +98,14 @@ class ElectricCasePlanTests(unittest.TestCase):
     def test_one_asset_cannot_claim_both_classes(self):
         bad = dict(self.reviews['electric_scooter'],
                    blueprint_id=self.reviews['electric_bicycle']['blueprint_id'])
+        path = self.root / bad['native_blueprint_registration']['path']
+        declaration = json.loads(path.read_text())
+        declaration['blueprint_id'] = bad['blueprint_id']
+        path.write_text(json.dumps(declaration) + '\n')
+        registry_ref = {'path': path.name,
+                        'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+        bad['native_blueprint_registration'] = registry_ref
+        bad['source_refs'] = [*bad['source_refs'][:-1], registry_ref]
         with self.assertRaisesRegex(ValueError, 'Distinct electric device'):
             build(self.library, {**self.reviews, 'electric_scooter': bad}, self.root)
 
@@ -94,5 +114,13 @@ class ElectricCasePlanTests(unittest.TestCase):
                    loadable_asset_source_ref=self.reviews['electric_bicycle']['loadable_asset_source_ref'],
                    source_refs=[self.reviews['electric_scooter']['source_refs'][0],
                                 self.reviews['electric_bicycle']['source_refs'][1]])
+        path = self.root / bad['native_blueprint_registration']['path']
+        declaration = json.loads(path.read_text())
+        declaration['loadable_asset_sha256'] = bad['loadable_asset_source_ref']['sha256']
+        path.write_text(json.dumps(declaration) + '\n')
+        registry_ref = {'path': path.name,
+                        'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+        bad['native_blueprint_registration'] = registry_ref
+        bad['source_refs'].append(registry_ref)
         with self.assertRaisesRegex(ValueError, 'distinct loadable asset source bytes'):
             build(self.library, {**self.reviews, 'electric_scooter': bad}, self.root)

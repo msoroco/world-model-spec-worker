@@ -77,11 +77,21 @@ class ElectricAssetTests(unittest.TestCase):
         asset.write_bytes(b'Synthetic electric bicycle asset fixture only.')
         asset_ref = {'path': asset.name,
                      'sha256': hashlib.sha256(asset.read_bytes()).hexdigest()}
+        registration = self.root / 'bicycle-registration.json'
+        registration.write_text(json.dumps({
+            'format': 'worker-c230207-native-blueprint-registration-v1',
+            'source_kind': 'original_native_registry_export',
+            'blueprint_id': 'vehicle.reviewed.ebike',
+            'loadable_asset_sha256': asset_ref['sha256'],
+            'fixture_only': True}) + '\n')
+        registration_ref = {'path': registration.name,
+                            'sha256': hashlib.sha256(registration.read_bytes()).hexdigest()}
         self.review = {
             'machine_class': 'electric_bicycle',
             'blueprint_id': 'vehicle.reviewed.ebike',
             'source_kind': 'reviewed_native_asset',
             'reviewer': 'independent asset reviewer',
+            'asset_author': 'synthetic asset author',
             'review_date': '2026-11-27',
             'classification_conclusion': 'electric_bicycle',
             'power_source_evidence': {'source_path': 'review.txt',
@@ -96,8 +106,9 @@ class ElectricAssetTests(unittest.TestCase):
                             'offset_xyz_m': [0, 0, 1], 'yaw_deg': 0},
             'source_refs': [{'path': 'review.txt',
                              'sha256': hashlib.sha256(source.read_bytes()).hexdigest()},
-                            asset_ref],
+                            asset_ref, registration_ref],
             'loadable_asset_source_ref': asset_ref,
+            'native_blueprint_registration': registration_ref,
         }
 
     def test_exact_reviewed_asset_binds_without_claiming_pixels(self):
@@ -117,6 +128,39 @@ class ElectricAssetTests(unittest.TestCase):
             changed[field] = {**changed[field], 'locator': 'absent review section'}
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'Unlocated'):
                 electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
+
+    def test_asset_author_cannot_self_review_or_hide_authorship(self):
+        for author in ('independent asset reviewer', ' INDEPENDENT ASSET REVIEWER ', '  '):
+            with self.subTest(author=author):
+                changed = {**self.review, 'asset_author': author}
+                with self.assertRaisesRegex(ValueError, 'Independent class-specific'):
+                    electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
+        changed = dict(self.review)
+        changed.pop('asset_author')
+        with self.assertRaisesRegex(ValueError, 'Independent class-specific'):
+            electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
+
+    def test_registry_declaration_must_bind_blueprint_and_asset_bytes(self):
+        registration_ref = self.review['native_blueprint_registration']
+        source = self.root / registration_ref['path']
+        original = json.loads(source.read_text())
+        for replacement in ({'blueprint_id': 'vehicle.other'},
+                            {'loadable_asset_sha256': '0' * 64},
+                            {'source_kind': 'self_declared_placeholder'}):
+            with self.subTest(replacement=replacement):
+                source.write_text(json.dumps({**original, **replacement}) + '\n')
+                changed_ref = {**registration_ref,
+                               'sha256': hashlib.sha256(source.read_bytes()).hexdigest()}
+                changed = {**self.review,
+                           'source_refs': [*self.review['source_refs'][:-1], changed_ref],
+                           'native_blueprint_registration': changed_ref}
+                with self.assertRaisesRegex(ValueError, 'does not bind exact asset bytes'):
+                    electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
+        source.write_text(json.dumps(original) + '\n')
+        changed = dict(self.review)
+        changed.pop('native_blueprint_registration')
+        with self.assertRaisesRegex(ValueError, 'registration required'):
+            electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
 
     def test_power_and_geometry_findings_must_occur_in_hashed_review_source(self):
         for field in ('power_source_evidence', 'device_geometry_evidence'):
@@ -158,14 +202,14 @@ class ElectricAssetTests(unittest.TestCase):
                                       'electric_bicycle', self.review, self.root)
 
     def test_unreviewed_or_unclassified_asset_fails_before_spawn(self):
-        for missing in ('reviewer', 'review_date', 'power_source_evidence',
+        for missing in ('reviewer', 'asset_author', 'review_date', 'power_source_evidence',
                         'device_geometry_evidence', 'source_refs',
-                        'loadable_asset_source_ref'):
+                        'loadable_asset_source_ref', 'native_blueprint_registration'):
             with self.subTest(missing=missing):
                 review = dict(self.review)
                 review.pop(missing)
                 world = World(review['blueprint_id'])
-                with self.assertRaisesRegex(ValueError, 'review|evidence|reference'):
+                with self.assertRaisesRegex(ValueError, 'review|evidence|reference|registration'):
                     electric_asset.spawn_asset(world, 'electric_bicycle', review,
                                                self.root, object())
                 self.assertIsNone(world.spawned)
@@ -185,6 +229,15 @@ class ElectricAssetTests(unittest.TestCase):
         scooter_asset.write_bytes(b'Synthetic electric scooter asset fixture only.')
         scooter_asset_ref = {'path': scooter_asset.name,
                              'sha256': hashlib.sha256(scooter_asset.read_bytes()).hexdigest()}
+        scooter_registration = self.root / 'scooter-registration.json'
+        scooter_registration.write_text(json.dumps({
+            'format': 'worker-c230207-native-blueprint-registration-v1',
+            'source_kind': 'original_native_registry_export',
+            'blueprint_id': 'vehicle.reviewed.escooter',
+            'loadable_asset_sha256': scooter_asset_ref['sha256'],
+            'fixture_only': True}) + '\n')
+        scooter_registration_ref = {'path': scooter_registration.name,
+                                    'sha256': hashlib.sha256(scooter_registration.read_bytes()).hexdigest()}
         scooter = dict(self.review,
                        machine_class='electric_scooter',
                        blueprint_id='vehicle.reviewed.escooter',
@@ -201,8 +254,9 @@ class ElectricAssetTests(unittest.TestCase):
                                     'offset_xyz_m': [0, 0, 1], 'yaw_deg': 0},
                        source_refs=[{'path': scooter_source.name,
                                      'sha256': hashlib.sha256(scooter_source.read_bytes()).hexdigest()},
-                                    scooter_asset_ref],
-                       loadable_asset_source_ref=scooter_asset_ref)
+                                    scooter_asset_ref, scooter_registration_ref],
+                       loadable_asset_source_ref=scooter_asset_ref,
+                       native_blueprint_registration=scooter_registration_ref)
         bicycle_path = self.root / 'bicycle.json'
         scooter_path = self.root / 'scooter.json'
         bicycle_path.write_text(json.dumps(self.review) + '\n')
@@ -218,6 +272,14 @@ class ElectricAssetTests(unittest.TestCase):
             preflight(paths, self.root)
         scooter_source.write_text('motor review: synthetic scooter motor\ndeck review: standing deck evidence\nsynthetic standing placement diagram\n')
         scooter['blueprint_id'] = self.review['blueprint_id']
+        scooter_registration.write_text(json.dumps({
+            'format': 'worker-c230207-native-blueprint-registration-v1',
+            'source_kind': 'original_native_registry_export',
+            'blueprint_id': scooter['blueprint_id'],
+            'loadable_asset_sha256': scooter_asset_ref['sha256'],
+            'fixture_only': True}) + '\n')
+        scooter_registration_ref['sha256'] = hashlib.sha256(
+            scooter_registration.read_bytes()).hexdigest()
         scooter_path.write_text(json.dumps(scooter) + '\n')
         with self.assertRaisesRegex(ValueError, 'Distinct electric device'):
             preflight(paths, self.root)

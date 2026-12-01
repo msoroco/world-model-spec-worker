@@ -139,7 +139,8 @@ class ElectricFinalizeTests(unittest.TestCase):
     def test_native_claim_with_review_note_but_no_asset_source_rejected(self):
         review = self.config['electric_asset_review']
         review.update(source_kind='reviewed_native_asset',
-                      reviewer='synthetic test reviewer', review_date='2026-11-30',
+                      reviewer='synthetic test reviewer', asset_author='fixture author',
+                      review_date='2026-11-30',
                       classification_conclusion='electric_scooter',
                       power_source_evidence='asset-source.txt: test power',
                       device_geometry_evidence='asset-source.txt: test deck')
@@ -157,6 +158,15 @@ class ElectricFinalizeTests(unittest.TestCase):
         source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
         asset_ref = {'path': asset.name,
                      'sha256': hashlib.sha256(asset.read_bytes()).hexdigest()}
+        registration = self.root / 'scooter-registration.json'
+        registration.write_text(json.dumps({
+            'format': 'worker-c230207-native-blueprint-registration-v1',
+            'source_kind': 'original_native_registry_export',
+            'blueprint_id': 'vehicle.reviewed.escooter',
+            'loadable_asset_sha256': asset_ref['sha256'],
+            'fixture_only': True}) + '\n')
+        registration_ref = {'path': registration.name,
+                            'sha256': hashlib.sha256(registration.read_bytes()).hexdigest()}
         finding = {'source_path': source.name, 'source_sha256': source_digest,
                    'locator': 'synthetic review fixture',
                    'finding': 'Synthetic class and power review fixture only.'}
@@ -165,11 +175,13 @@ class ElectricFinalizeTests(unittest.TestCase):
                  'offset_xyz_m': [0, 0, 1], 'yaw_deg': 0}
         review = self.config['electric_asset_review']
         review.update(source_kind='reviewed_native_asset', reviewer='synthetic fixture',
+                      asset_author='fixture author',
                       review_date='2026-12-01', classification_conclusion='electric_scooter',
                       power_source_evidence=finding,
                       device_geometry_evidence=finding, rider_mount=mount,
-                      loadable_asset_source_ref=asset_ref)
-        review['source_refs'].append(asset_ref)
+                      loadable_asset_source_ref=asset_ref,
+                      native_blueprint_registration=registration_ref)
+        review['source_refs'].extend([asset_ref, registration_ref])
         self.config['controlled_behavior'] = 'mounted_sidewalk'
         self.context.update(controlled_behavior='mounted_sidewalk',
                             operator_actor_id=43,
@@ -179,7 +191,8 @@ class ElectricFinalizeTests(unittest.TestCase):
         bound = self.context['electric_asset_binding']
         bound.update(review_sha256=review_digest(review),
                      review_source_sha256={source.name: source_digest,
-                                           asset.name: asset_ref['sha256']},
+                                           asset.name: asset_ref['sha256'],
+                                           registration.name: registration_ref['sha256']},
                      loadable_asset_source_ref=asset_ref)
         self.provenance.update(diagnostic_fixture=False, provenance_kind='native',
                                controlled_behavior='mounted_sidewalk',

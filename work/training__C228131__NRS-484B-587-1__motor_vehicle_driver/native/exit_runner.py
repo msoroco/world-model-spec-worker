@@ -11,6 +11,10 @@ from exit_geometry import RAMP_START, check as geometry_check, open_drive
 from exit_candidate import EXIT_X_M, FRAMES, RATE_HZ, ROUTE_ROADS, target
 
 CAMERAS = ('overview', 'approach', 'reference_corner', 'driver_reference')
+CAMERA_DIMENSIONS = {'overview': (1920, 1080),
+                     'approach': (1280, 720),
+                     'reference_corner': (1280, 720),
+                     'driver_reference': (1280, 720)}
 SURVEY_FRAMES = (0, FRAMES // 2, FRAMES - 1)
 
 
@@ -25,6 +29,13 @@ def check(config):
         raise ValueError('600-frame original capture required')
     if tuple(c['name'] for c in config['cameras']) != CAMERAS:
         raise ValueError('Four source cameras required')
+    for camera in config['cameras']:
+        if ((camera.get('width'), camera.get('height')) !=
+                CAMERA_DIMENSIONS[camera['name']] or
+                type(camera.get('fov_deg')) not in (int, float) or
+                not math.isfinite(camera['fov_deg']) or
+                not 0 < camera['fov_deg'] < 180):
+            raise ValueError('Original four-camera capture profile differs')
     if not 0 < config['steer_gain'] < 1:
         raise ValueError('Controller steering gain invalid')
     return {'geometry': geometry, 'frames': FRAMES, 'source_cameras': CAMERAS,

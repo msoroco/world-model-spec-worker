@@ -59,8 +59,12 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
     if (not isinstance(blueprint_id, str) or not blueprint_id.startswith('vehicle.')
             or blueprint_id in ORDINARY_BICYCLES):
         raise ValueError('Ordinary bicycle or unspecified electric blueprint rejected')
+    reviewer, author = review.get('reviewer'), review.get('asset_author')
     if (review.get('source_kind') != 'reviewed_native_asset'
-            or not review.get('reviewer') or not review.get('review_date')
+            or not isinstance(reviewer, str) or not reviewer.strip()
+            or not isinstance(author, str) or not author.strip()
+            or reviewer.strip().casefold() == author.strip().casefold()
+            or not review.get('review_date')
             or review.get('classification_conclusion') != machine_class):
         raise ValueError('Independent class-specific asset review required')
     if not review.get('power_source_evidence') or not review.get('device_geometry_evidence'):
@@ -92,11 +96,30 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
         resolved_sources.add(source)
     if bound.get(asset_path) != asset_ref.get('sha256'):
         raise ValueError('Loadable asset source is not bound to reviewed sources')
+    registry_ref = review.get('native_blueprint_registration')
+    if (not isinstance(registry_ref, dict) or
+            set(registry_ref) != {'path', 'sha256'} or
+            not isinstance(registry_ref.get('path'), str) or
+            Path(registry_ref['path']).suffix.lower() != '.json' or
+            registry_ref['path'] == asset_path or
+            bound.get(registry_ref['path']) != registry_ref.get('sha256')):
+        raise ValueError('Source-bound Native blueprint registration required')
+    try:
+        registry = json.loads((source_root / registry_ref['path']).read_text(encoding='utf-8'))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise ValueError('Native blueprint registration declaration unreadable') from error
+    if (not isinstance(registry, dict) or
+            registry.get('format') != 'worker-c230207-native-blueprint-registration-v1' or
+            registry.get('source_kind') != 'original_native_registry_export' or
+            registry.get('blueprint_id') != blueprint_id or
+            registry.get('loadable_asset_sha256') != asset_ref['sha256']):
+        raise ValueError('Native blueprint registration does not bind exact asset bytes')
     power_path = _evidence_source('power', review['power_source_evidence'], bound, source_root)
     geometry_path = _evidence_source('geometry', review['device_geometry_evidence'], bound, source_root)
     return {'machine_class': machine_class, 'blueprint_id': blueprint_id,
             'review_source_sha256': bound, 'review_sha256': review_digest(review),
             'loadable_asset_source_ref': dict(asset_ref),
+            'native_blueprint_registration': dict(registry_ref),
             'power_evidence_source': power_path,
             'geometry_evidence_source': geometry_path,
             'classification_review_bound': True,

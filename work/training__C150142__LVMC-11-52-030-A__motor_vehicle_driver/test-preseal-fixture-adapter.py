@@ -42,10 +42,13 @@ def main():
     proof_path = HERE / 'current-preseal-fixture-adapter-proof.json'
     proof = json.loads(proof_path.read_text())
     assert proof['status'] == 'passed' and proof['frames'] == 36122
-    assert proof['preseal_file_count'] == 36142
+    assert proof['preseal_file_count'] == 36145
     assert proof['capture_evidence_sha256'] == sha(FIXTURE / 'capture/evidence.jsonl')
     assert proof['native_index_sha256'] == sha(FIXTURE / 'capture/native/frames.jsonl')
     assert proof['full_frame_map_sha256'] == sha(FIXTURE / 'video_frames.jsonl')
+    assert proof['full_trace_sha256'] == sha(FIXTURE / 'trace.jsonl')
+    assert proof['projection']['projected_frame_index_sha256'] == sha(
+        FIXTURE / 'capture/native/frames.jsonl')
     for name, expected in proof['static_sources'].items():
         assert sha(FIXTURE / name) == expected
     boundary = {'format': 'c150142-preseal-fixture-adapter-boundary-v1',

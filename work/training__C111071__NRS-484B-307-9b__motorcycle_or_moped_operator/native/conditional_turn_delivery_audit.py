@@ -24,7 +24,25 @@ def require(value, message: str) -> None:
         raise ValueError(message)
 
 
-def video_info(path: Path) -> dict:
+def original_capture_seal(attempt: Path, source_hashes: dict[str, str]) -> str:
+    """Require the Native exit seal to bind every reviewed original source."""
+    path = attempt / "capture-seal.json"
+    require(path.is_file(), "Conditional turn original capture seal absent")
+    seal = json.loads(path.read_text())
+    require(seal.get("format") == "worker-sealed-capture" and
+            seal.get("provenance_kind") == "native" and
+            seal.get("diagnostic_fixture") is False and
+            seal.get("frames") == 600 and
+            seal.get("restoration", {}).get("restored") is True and
+            seal.get("encoder_exit_codes") == {name: 0 for name in CAMERAS},
+            "Conditional turn original capture lifecycle differs")
+    require(all(seal.get("sources", {}).get(name) == digest
+                for name, digest in source_hashes.items()),
+            "Conditional turn original sealed source differs")
+    return sha(path)
+
+
+def video_info(path: Path, expected_size: tuple[int, int] | None = None) -> dict:
     command = ["ffprobe", "-v", "error", "-select_streams", "v:0",
                "-count_frames", "-show_frames", "-show_entries",
                "stream=width,height,r_frame_rate,nb_read_frames:format=duration:frame=best_effort_timestamp_time",
@@ -44,7 +62,8 @@ def video_info(path: Path) -> dict:
     except (ValueError, KeyError, ZeroDivisionError) as error:
         raise ValueError("Conditional turn camera frame metadata absent: " + path.name) from error
     require(frames == 600 and abs(fps - 20) < 1e-6 and
-            width > 0 and height > 0,
+            width > 0 and height > 0 and
+            (expected_size is None or (width, height) == expected_size),
             "Conditional turn camera frame count, rate or dimensions differ: " + path.name)
     duration = float(metadata.get("format", {}).get("duration", math.nan))
     require(math.isfinite(duration) and abs(duration - 30) < .06,
@@ -58,9 +77,14 @@ def video_info(path: Path) -> dict:
             raise ValueError("Conditional turn camera timestamp absent: " + path.name) from error
         require(math.isfinite(timestamp) and abs(timestamp - index / 20) <= .001,
                 "Conditional turn camera 20 Hz frame timestamps differ: " + path.name)
+    pixels = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+                             "-i", str(path), "-map", "0:v:0", "-an", "-f", "null", "-"],
+                            text=True, capture_output=True, check=False, timeout=180)
+    require(pixels.returncode == 0,
+            "Conditional turn camera full pixel decode failed: " + path.name)
     return {"sha256": sha(path), "frames": frames, "fps": fps,
             "width": width, "height": height, "duration_s": duration,
-            "frame_timestamps_verified": True}
+            "frame_timestamps_verified": True, "full_pixel_decode_verified": True}
 
 
 def audit(attempt: Path, saved_receipt: Path, diagnostic: bool = False) -> dict:
@@ -78,12 +102,19 @@ def audit(attempt: Path, saved_receipt: Path, diagnostic: bool = False) -> dict:
         require(receipt.get("source_kind") == "original_native" and
                 receipt.get("diagnostic_only") is False,
                 "Conditional turn original Native receipt required")
-    videos = {name: video_info(attempt / (name + ".mkv")) for name in CAMERAS}
+        seal_sha256 = original_capture_seal(attempt, expected)
+    else:
+        seal_sha256 = None
+    sizes = {"overview": (1920, 1080), "approach": (1280, 720),
+             "reference_corner": (1280, 720), "driver_reference": (1280, 720)}
+    videos = {name: video_info(attempt / (name + ".mkv"),
+                               None if diagnostic else sizes[name]) for name in CAMERAS}
     return {"format": "c111071-conditional-turn-delivery-audit-v1",
             "selected": False, "diagnostic_only": diagnostic,
             "source_kind": receipt["source_kind"],
             "saved_receipt_sha256": sha(saved_receipt),
             "source_review_sha256": receipt["source_review_sha256"],
+            "capture_seal_sha256": seal_sha256,
             "camera_decode": videos,
             "measured_entry_frame": receipt["cycle_measurement"]["entry_frame"],
             "turn_motion_samples": receipt["turn_motion"]["sample_count"],

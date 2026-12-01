@@ -7,7 +7,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from unittest import mock
 
+import conditional_turn_delivery_audit as media
 from conditional_turn_delivery_audit import audit
 from conditional_turn_saved import measure_attempt
 from prove_conditional_turn_saved import fixture, refresh_review, write
@@ -47,6 +49,33 @@ def prove() -> dict:
         if set(positive["camera_decode"]) != {"overview", "approach", "reference_corner", "driver_reference"}:
             raise AssertionError("Four camera decodes absent")
         rejected = {}
+        source_hashes = {name: sha(attempt / name) for name in media.SOURCES}
+        seal_path = attempt / "capture-seal.json"
+        seal = {"format": "worker-sealed-capture", "provenance_kind": "native",
+                "diagnostic_fixture": False, "frames": 600,
+                "restoration": {"restored": True},
+                "encoder_exit_codes": {name: 0 for name in media.CAMERAS},
+                "sources": source_hashes}
+        write(seal_path, seal)
+        if media.original_capture_seal(attempt, source_hashes) != sha(seal_path):
+            raise AssertionError("Original capture seal source-shaped check failed")
+        for name, change, message in (
+            ("failed_encoder_seal", {"encoder_exit_codes": dict(seal["encoder_exit_codes"], approach=1)},
+             "capture lifecycle differs"),
+            ("unrestored_seal", {"restoration": {"restored": False}},
+             "capture lifecycle differs"),
+            ("stale_camera_seal", {"sources": dict(source_hashes, **{"approach.mkv": "0" * 64})},
+             "sealed source differs")):
+            write(seal_path, dict(seal, **change))
+            try:
+                media.original_capture_seal(attempt, source_hashes)
+            except ValueError as error:
+                if message not in str(error):
+                    raise
+                rejected[name] = str(error)
+            else:
+                raise AssertionError("Conditional turn changed seal accepted: " + name)
+        write(seal_path, seal)
 
         def reject(name: str, mutate, diagnostic: bool = True) -> None:
             target = root / name
@@ -83,6 +112,28 @@ def prove() -> dict:
             refresh_review(path)
             write(receipt, measure_attempt(path, diagnostic=True))
         reject("stretched_camera_timestamps", stretched_timestamps)
+        original_run = media.subprocess.run
+        def failed_decoder(command, **kwargs):
+            if command[0] == "ffmpeg":
+                return subprocess.CompletedProcess(command, 1, "", "corrupt pixel")
+            return original_run(command, **kwargs)
+        with mock.patch.object(media.subprocess, "run", side_effect=failed_decoder):
+            try:
+                media.video_info(attempt / "approach.mkv")
+            except ValueError as error:
+                if "full pixel decode failed" not in str(error):
+                    raise
+                rejected["failed_pixel_decoder"] = str(error)
+            else:
+                raise AssertionError("Conditional turn failed pixel decoder accepted")
+        try:
+            media.video_info(attempt / "overview.mkv", expected_size=(1920, 1080))
+        except ValueError as error:
+            if "frame count, rate or dimensions differ" not in str(error):
+                raise
+            rejected["wrong_capture_profile"] = str(error)
+        else:
+            raise AssertionError("Conditional turn wrong capture profile accepted")
         def stale_source(path: Path, receipt: Path) -> None:
             review_path = path / "source-review.json"
             review = json.loads(review_path.read_text())
