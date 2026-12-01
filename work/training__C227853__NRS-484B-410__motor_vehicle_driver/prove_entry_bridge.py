@@ -31,6 +31,21 @@ def source(root, name, data):
             'sha256': hashlib.sha256(data).hexdigest()}
 
 
+def shift_actor(row, label, distance):
+    item = row['actors'][label]
+    item['center_xy_m'][0] += distance
+    for point in item['body_xy_m']:
+        point[0] += distance
+    row['all_vehicle_bodies'][str(item['actor_id'])] = copy.deepcopy(item)
+
+
+def shift_traffic(rows, index, distance):
+    item = rows[index]['approaching_traffic'][0]
+    item['center_xy_m'][0] += distance
+    for point in item['body_xy_m']:
+        point[0] += distance
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='c227853-bridge-',
                                      dir=Path(os.environ['TMPDIR']).resolve()) as name:
@@ -54,8 +69,8 @@ def main():
             y = -4 if index < 150 else min(1, -4 + (index - 149) * .1)
             native = 101 + index
             selected = {'ego': actor(1, 0, y, 0 if index < 150 else 2, 'north'),
-                        'approach_1': actor(2, -5 + index, 2, 2, 'east'),
-                        'approach_2': actor(3, -9 + index, 2, 2, 'east')}
+                        'approach_1': actor(2, -5 + index * .1, 2, 2, 'east'),
+                        'approach_2': actor(3, -9 + index * .1, 2, 2, 'east')}
             actors.append({'video_frame': index, 'native_frame': native,
                            'time_s': index / 20, 'actors': selected,
                            'all_vehicle_bodies': {str(a['actor_id']): a
@@ -77,6 +92,16 @@ def main():
         assert source_binding['source_case_id'] == review['case_id']
         assert positive['rows'][0]['ego_body_vertices_m'] == actors[0]['actors']['ego']['body_xy_m']
         assert positive['rows'][201]['approaching_traffic'][0]['body_xy_m'] == actors[201]['actors']['approach_1']['body_xy_m']
+        assert not positive['rows'][149]['ego_moving'] and positive['rows'][150]['ego_moving']
+        slow_actors = copy.deepcopy(actors)
+        shift_actor(slow_actors[1], 'ego', .001)
+        slow_actors[0]['actors']['ego']['speed_mps'] = .05
+        slow_actors[0]['actors']['ego']['velocity_xy_mps'] = [.05, 0]
+        slow_actors[1]['actors']['ego']['speed_mps'] = .05
+        slow_actors[1]['actors']['ego']['velocity_xy_mps'] = [.05, 0]
+        for index in (0, 1):
+            slow_actors[index]['all_vehicle_bodies']['1'] = copy.deepcopy(slow_actors[index]['actors']['ego'])
+        assert bridge(slow_actors, frames)['rows'][1]['ego_moving']
         (root / 'trace.jsonl').write_bytes(lines(positive['rows']))
         audited = audit(root / 'manifest.json', root / 'trace.jsonl')
         assert audited['passed'] and 150 < audited['first_highway_frame'] < 250
@@ -98,6 +123,7 @@ def main():
             'ego_center_outside_body': lambda a, f: a[1]['actors']['ego'].update(center_xy_m=[999, -4]),
             'traffic_center_outside_body': lambda a, f: a[1]['actors']['approach_1'].update(center_xy_m=[999, 2]),
             'traffic_body_collapsed': lambda a, f: a[1]['actors']['approach_2'].update(body_xy_m=[[0, 0]] * 4),
+            'traffic_teleport': lambda a, f: shift_actor(a[201], 'approach_1', 20),
         }
         rejected = {}
         for label, mutate in mutations.items():
@@ -126,7 +152,9 @@ def main():
                 ('bridged_traffic_stale_frame', lambda rows: rows[201]['approaching_traffic'][0].update(native_frame=999)),
                 ('bridged_traffic_identity_swap', lambda rows: rows[201]['approaching_traffic'][0].update(actor_id=99)),
                 ('bridged_traffic_speed_changed', lambda rows: rows[201]['approaching_traffic'][0].update(speed_mps=99)),
-                ('bridged_traffic_center_outside_body', lambda rows: rows[201]['approaching_traffic'][0].update(center_xy_m=[999, 2]))):
+                ('bridged_traffic_center_outside_body', lambda rows: rows[201]['approaching_traffic'][0].update(center_xy_m=[999, 2])),
+                ('bridged_traffic_teleport', lambda rows: shift_traffic(rows, 201, 20)),
+                ('bridged_delayed_movement_flag', lambda rows: rows[150].update(ego_moving=False))):
             altered = copy.deepcopy(positive['rows'])
             change(altered)
             (root / 'trace.jsonl').write_bytes(lines(altered))

@@ -6,6 +6,7 @@ changing its selected proof binding.
 """
 import argparse
 import json
+import math
 from pathlib import Path
 
 from delivery_audit import audit as base_audit, sha, source
@@ -13,6 +14,42 @@ from delivery_audit import audit as base_audit, sha, source
 HERE = Path(__file__).resolve().parent
 PREFIX = HERE.name + '__'
 SOURCES = ('native_asset', 'legal_class', 'device_type', 'motor_power')
+
+
+def check_original_motion(rows):
+    """Reject broken Native timing and implausible saved actor teleports.
+
+    The displacement tolerance is a source-integrity guard, not a legal speed,
+    right-of-way, or physical-completion threshold.
+    """
+    previous = None
+    for index, row in enumerate(rows):
+        frame, time_s = row.get('native_frame'), row.get('time_s')
+        if type(frame) is not int or type(time_s) not in (int, float) or not math.isfinite(time_s):
+            raise ValueError('Original electric Native frame/time source missing')
+        vectors = {}
+        for actor in ('rider', 'pedestrian'):
+            for suffix in ('xyz_m', 'velocity_xyz_mps'):
+                key = actor + '_' + suffix
+                value = row.get(key)
+                if (not isinstance(value, list) or len(value) != 3 or
+                        any(type(v) not in (int, float) or not math.isfinite(v) for v in value)):
+                    raise ValueError('Original electric actor motion source missing: ' + key)
+                vectors[key] = value
+        if previous is not None:
+            prior_row, prior_vectors = previous
+            elapsed = time_s - prior_row['time_s']
+            if frame != prior_row['native_frame'] + 1 or not 0.045 <= elapsed <= 0.055:
+                raise ValueError('Original electric Native frame/time discontinuity at ' + str(index))
+            for actor in ('rider', 'pedestrian'):
+                key = actor + '_xyz_m'
+                velocity_key = actor + '_velocity_xyz_mps'
+                displacement = math.dist(vectors[key], prior_vectors[key])
+                speed_bound = max(math.dist(vectors[velocity_key], [0, 0, 0]),
+                                  math.dist(prior_vectors[velocity_key], [0, 0, 0]))
+                if displacement > speed_bound * elapsed + 0.5:
+                    raise ValueError('Original electric actor displacement inconsistent: ' + actor)
+        previous = row, vectors
 
 
 def validate(attempt, case, review_name):
@@ -26,6 +63,14 @@ def validate(attempt, case, review_name):
     selected = [row for row in plan['cases'] if row['case_id'] == case]
     if len(selected) != 1 or config.get('case_id') != case or not case.startswith(PREFIX):
         raise ValueError('Exact electric case absent from pending plan')
+    planned = selected[0]
+    if (config.get('target_request') != {
+            'signal_requested': planned['requested_signal'],
+            'pause_requested': planned['requested_yield_pause']} or
+            config.get('signal_frame') != (80 if planned['requested_signal'] else None) or
+            config.get('pause_window_frames') != (
+                [80, 110] if planned['requested_yield_pause'] else [0, 0])):
+        raise ValueError('Electric source request differs from exact pending plan')
     if (config.get('device_class') != selected[0]['device_class'] or
             evidence.get('device_class_requested') != config['device_class'] or
             evidence.get('source_kind') != 'original_native_electric_device_binding' or
@@ -40,6 +85,15 @@ def validate(attempt, case, review_name):
     if len(actors) != 600 or any(row.get('rider_id') != evidence['actor_id'] or
             row.get('rider_device_blueprint') != evidence['blueprint_id'] for row in actors):
         raise ValueError('Original electric actor readback incomplete or changed')
+    check_original_motion(actors)
+    for index, row in enumerate(actors):
+        speed = row.get('requested_speed_mps')
+        expected_speed = 0.0 if planned['requested_yield_pause'] and 80 <= index < 110 else 1.4
+        if (row.get('video_frame') != index or
+                row.get('signal_request') is not (planned['requested_signal'] and index == 80) or
+                type(speed) not in (int, float) or not math.isfinite(speed) or
+                abs(speed - expected_speed) > 1e-6):
+            raise ValueError('Original electric signal/yield source request differs at ' + str(index))
     for prefix in SOURCES:
         path = Path(config.get(prefix + '_source', ''))
         expected = config.get(prefix + '_sha256')

@@ -16,8 +16,20 @@ def write_json(path, value):
 
 
 class ElectricDeliverySourceTest(unittest.TestCase):
+    @staticmethod
+    def actor_row(i, signal=True, pause=True):
+        return {'video_frame': i, 'native_frame': i + 101, 'time_s': i / 20,
+                'rider_id': 71, 'rider_device_blueprint': 'vehicle.source.ebike',
+                'rider_xyz_m': [-10 + i * .07, -4.5, 1.0],
+                'pedestrian_xyz_m': [i * .04, -5.7, 1.0],
+                'rider_velocity_xyz_mps': [1.4, 0, 0],
+                'pedestrian_velocity_xyz_mps': [.8, 0, 0],
+                'signal_request': signal and i == 80,
+                'requested_speed_mps': 0.0 if pause and 80 <= i < 110 else 1.4}
+
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='c230266-electric-delivery-')
+        self.tmp = tempfile.TemporaryDirectory(
+            prefix='c230266-electric-delivery-', dir=ROOT.parents[1] / '.runtime-work')
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.case = PLAN['cases'][0]['case_id']
@@ -26,7 +38,10 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                          'blueprint_id': 'vehicle.source.ebike', 'actor_id': 71,
                          'source_hashes': {}}
         self.config = {'case_id': self.case, 'device_class': 'electric_bicycle',
-                       'source_bound_blueprint_id': 'vehicle.source.ebike'}
+                       'source_bound_blueprint_id': 'vehicle.source.ebike',
+                       'target_request': {'signal_requested': True,
+                                          'pause_requested': True},
+                       'signal_frame': 80, 'pause_window_frames': [80, 110]}
         for name in ('native_asset', 'legal_class', 'device_type', 'motor_power'):
             path = self.root / (name + '.txt')
             path.write_text(name + ' source\n')
@@ -51,9 +66,9 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         self.review['electric_device_evidence_sha256'] = hashlib.sha256(
             (self.root / 'electric-device-evidence.json').read_bytes()).hexdigest()
         write_json(self.root / 'independent-sidewalk-review.json', self.review)
-        (self.root / 'sidewalk-actors.jsonl').write_text(''.join(json.dumps({
-            'rider_id': 71, 'rider_device_blueprint': 'vehicle.source.ebike'}) + '\n'
-            for _ in range(600)))
+        (self.root / 'sidewalk-actors.jsonl').write_text(''.join(json.dumps(
+            self.actor_row(i)) + '\n'
+            for i in range(600)))
 
     def check(self):
         return validate(self.root, self.case, 'independent-sidewalk-review.json')
@@ -89,6 +104,61 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         (self.root / 'sidewalk-actors.jsonl').write_text('{}\n')
         with self.assertRaisesRegex(ValueError, 'readback incomplete'):
             self.check()
+
+    def test_rejects_changed_saved_signal_and_pause_request(self):
+        rows = (self.root / 'sidewalk-actors.jsonl').read_text().splitlines()
+        for frame, replacement in ((80, {'signal_request': False}),
+                                   (85, {'requested_speed_mps': 1.4}),
+                                   (110, {'requested_speed_mps': 0.0})):
+            with self.subTest(frame=frame, replacement=replacement):
+                changed = [json.loads(row) for row in rows]
+                changed[frame].update(replacement)
+                (self.root / 'sidewalk-actors.jsonl').write_text(''.join(
+                    json.dumps(row) + '\n' for row in changed))
+                with self.assertRaisesRegex(ValueError, 'source request differs'):
+                    self.check()
+        (self.root / 'sidewalk-actors.jsonl').write_text('\n'.join(rows) + '\n')
+        self.config['signal_frame'] = None
+        self.save()
+        with self.assertRaisesRegex(ValueError, 'exact pending plan'):
+            self.check()
+
+    def test_each_planned_electric_request_has_exact_saved_rows(self):
+        for planned in PLAN['cases']:
+            with self.subTest(case=planned['case_id']):
+                self.case = planned['case_id']
+                self.config['case_id'] = self.case
+                self.config['device_class'] = planned['device_class']
+                self.evidence['device_class_requested'] = planned['device_class']
+                self.config['target_request'] = {
+                    'signal_requested': planned['requested_signal'],
+                    'pause_requested': planned['requested_yield_pause']}
+                self.config['signal_frame'] = 80 if planned['requested_signal'] else None
+                self.config['pause_window_frames'] = (
+                    [80, 110] if planned['requested_yield_pause'] else [0, 0])
+                self.save()
+                (self.root / 'sidewalk-actors.jsonl').write_text(''.join(json.dumps(
+                    self.actor_row(i, planned['requested_signal'],
+                                   planned['requested_yield_pause'])) + '\n'
+                    for i in range(600)))
+                self.assertEqual(self.check()['case_id'], self.case)
+
+    def test_rejects_native_time_gap_and_actor_teleports(self):
+        original = [json.loads(row) for row in
+                    (self.root / 'sidewalk-actors.jsonl').read_text().splitlines()]
+        for frame, replacement, error in (
+                (225, {'native_frame': 999}, 'frame/time discontinuity'),
+                (225, {'time_s': 900.0}, 'frame/time discontinuity'),
+                (225, {'rider_xyz_m': [999, -4.5, 1.0]}, 'displacement inconsistent'),
+                (225, {'pedestrian_xyz_m': [999, -5.7, 1.0]}, 'displacement inconsistent'),
+                (225, {'rider_velocity_xyz_mps': [float('nan'), 0, 0]}, 'motion source missing')):
+            with self.subTest(replacement=replacement):
+                rows = [dict(row) for row in original]
+                rows[frame].update(replacement)
+                (self.root / 'sidewalk-actors.jsonl').write_text(''.join(
+                    json.dumps(row) + '\n' for row in rows))
+                with self.assertRaisesRegex(ValueError, error):
+                    self.check()
 
 
 if __name__ == '__main__':

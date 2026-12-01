@@ -39,13 +39,46 @@ def main():
                               'content': path.read_text()})
             elif name in ('runner.py', 'live_capture.py', 'source_bridge.py'):
                 path = HERE / 'native' / name
-                files.append({'path': name, 'source': str(path.relative_to(REPO)),
-                              'content': path.read_text()})
+                content = path.read_text()
+                if name == 'live_capture.py':
+                    old = '''                motion = approach_control(
+                    prior_relation["front_to_stop_reference_m"],
+                    prior_speed, stopped_near_line, not hold)'''
+                    new = '''                motion = variant_motion(
+                    {**prior_relation, "video_frame": index}, prior_speed,
+                    stopped_near_line, observed_cycles, prior_conflict,
+                    reference, approach_control)'''
+                    if content.count(old) != 1:
+                        raise ValueError('Selected Native control insertion point differs')
+                    content = content.replace(old, new)
+                    anchor = 'from cycle_controller import FRAMES, RATE_HZ\n'
+                    if content.count(anchor) != 1:
+                        raise ValueError('Selected Native import insertion point differs')
+                    content = content.replace(anchor, anchor + 'from conditional_stop_tick import variant_motion\n')
+                    anchor = '                row["controller_hold_request"] = hold\n'
+                    if content.count(anchor) != 1:
+                        raise ValueError('Selected Native control receipt insertion point differs')
+                    content = content.replace(anchor, anchor +
+                        '                row["conditional_stop_source_gate"] = motion["source_gate"]\n')
+                if name == 'live_capture.py':
+                    files.append({'path': name, 'content': content,
+                                  'derived_from': str(path.relative_to(REPO)),
+                                  'derived_from_sha256': sha(path)})
+                else:
+                    files.append({'path': name, 'source': str(path.relative_to(REPO)),
+                                  'content': content})
+            elif name == 'conditional_stop_tick.py':
+                raise ValueError('Unexpected duplicate stop controller module')
             elif name == 'tests/test_draft.py':
                 files.append({'path': name, 'content': item['content'].replace(
                     "2 if case.endswith('probe_1') else 1", '2')})
             else:
                 files.append(item)
+        for module in ('conditional_stop_tick.py', 'conditional_stop_controller.py',
+                       'conditional_stop_reference.py', 'conditional_sign_reference.py'):
+            source = HERE / 'native' / module
+            files.append({'path': module, 'source': str(source.relative_to(REPO)),
+                          'content': source.read_text()})
         construction['files'] = files
         target = HERE / 'conditional-stop' / suffix / 'construction.json'
         target.parent.mkdir(parents=True, exist_ok=True)

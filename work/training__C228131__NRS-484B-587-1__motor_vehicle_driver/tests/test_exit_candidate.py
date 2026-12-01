@@ -9,7 +9,7 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'native'))
 from exit_candidate import CAMERAS, FRAMES, measure, target
 from exit_geometry import check as geometry_check
-from exit_finalize import AUTHORITY, observation
+from exit_finalize import AUTHORITY, CAPTURED, _verify_original_capture, _verify_motion_trace, observation
 from exit_comparison import compare_facts
 from exit_runner import check as runner_check, control as exit_control, survey_exit_path
 
@@ -48,6 +48,81 @@ def make_sources(mode):
 
 
 class ExitCandidate(unittest.TestCase):
+    def test_original_capture_seal_binds_saved_sources(self):
+        scratch = Path(__file__).resolve().parents[3] / '.runtime-work' / 'c228131-exit-tests'
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as temp:
+            root = Path(temp)
+            for name in CAPTURED:
+                (root / name).write_bytes(('original ' + name).encode())
+            hashes = {name: hashlib.sha256((root / name).read_bytes()).hexdigest()
+                      for name in CAPTURED}
+            provenance = {'provenance_kind': 'native', 'diagnostic_fixture': False}
+            (root / 'acquisition-provenance.json').write_text(json.dumps(provenance) + '\n')
+            sources = dict(hashes)
+            sources['acquisition-provenance.json'] = hashlib.sha256(
+                (root / 'acquisition-provenance.json').read_bytes()).hexdigest()
+            seal = {'format': 'worker-sealed-capture', 'provenance_kind': 'native',
+                    'diagnostic_fixture': False, 'frames': 600,
+                    'restoration': {'restored': True},
+                    'encoder_exit_codes': {name: 0 for name in CAMERAS},
+                    'sources': sources}
+            with self.assertRaisesRegex(ValueError, 'Missing original exit source'):
+                _verify_original_capture(root, hashes)
+            (root / 'capture-seal.json').write_text(json.dumps(seal) + '\n')
+            binding = _verify_original_capture(root, hashes)
+            self.assertEqual(len(binding['capture_seal_sha256']), 64)
+            altered = json.loads(json.dumps(seal))
+            altered['sources']['overview.mkv'] = '0' * 64
+            (root / 'capture-seal.json').write_text(json.dumps(altered) + '\n')
+            with self.assertRaisesRegex(ValueError, 'capture source differs: overview.mkv'):
+                _verify_original_capture(root, hashes)
+            altered['sources']['overview.mkv'] = hashes['overview.mkv']
+            altered['sources']['trace.jsonl'] = '0' * 64
+            (root / 'capture-seal.json').write_text(json.dumps(altered) + '\n')
+            with self.assertRaisesRegex(ValueError, 'capture source differs: trace.jsonl'):
+                _verify_original_capture(root, hashes)
+            altered = json.loads(json.dumps(seal))
+            altered['restoration']['restored'] = False
+            (root / 'capture-seal.json').write_text(json.dumps(altered) + '\n')
+            with self.assertRaisesRegex(ValueError, 'capture seal incomplete'):
+                _verify_original_capture(root, hashes)
+            (root / 'capture-seal.json').write_text(json.dumps(seal) + '\n')
+            provenance['diagnostic_fixture'] = True
+            (root / 'acquisition-provenance.json').write_text(json.dumps(provenance) + '\n')
+            with self.assertRaisesRegex(ValueError, 'capture seal incomplete'):
+                _verify_original_capture(root, hashes)
+
+    def test_original_motion_trace_joins_pose_frame_and_saved_speed(self):
+        poses_raw, frames_raw, _, _ = make_sources('indicated_exit')
+        poses = [json.loads(line) for line in poses_raw.splitlines()]
+        trace = []
+        for index, pose in enumerate(poses):
+            xy = pose['center_xy_m']
+            previous = poses[max(0, index - 1)]['center_xy_m']
+            speed = 0 if index == 0 else 20 * sum(
+                (xy[axis] - previous[axis]) ** 2 for axis in (0, 1)) ** .5
+            trace.append({'frame': pose['native_frame'], 'time_s': pose['time_s'],
+                          'position_m': [*xy, 1.0], 'speed_mps': speed})
+        encode = lambda rows: ''.join(json.dumps(row) + '\n' for row in rows).encode()
+        joined = _verify_motion_trace(encode(trace), poses_raw, frames_raw)
+        self.assertEqual(joined['joined_frames'], 600)
+        self.assertEqual(joined['trace_sha256'], hashlib.sha256(encode(trace)).hexdigest())
+        changed = json.loads(json.dumps(trace))
+        changed[300]['position_m'][0] += 5
+        with self.assertRaisesRegex(ValueError, 'trace/pose join differs'):
+            _verify_motion_trace(encode(changed), poses_raw, frames_raw)
+        changed = json.loads(json.dumps(trace))
+        changed[300]['speed_mps'] += 5
+        with self.assertRaisesRegex(ValueError, 'trace speed differs'):
+            _verify_motion_trace(encode(changed), poses_raw, frames_raw)
+        changed = json.loads(json.dumps(trace))
+        changed[300]['frame'] += 1
+        with self.assertRaisesRegex(ValueError, 'trace/pose join differs'):
+            _verify_motion_trace(encode(changed), poses_raw, frames_raw)
+        with self.assertRaisesRegex(ValueError, 'trace coverage missing'):
+            _verify_motion_trace(encode(trace[:-1]), poses_raw, frames_raw)
+
     def test_native_survey_tracks_both_authored_exit_centerlines(self):
         carla = SimpleNamespace(
             Location=lambda **values: SimpleNamespace(**values),
@@ -118,6 +193,11 @@ class ExitCandidate(unittest.TestCase):
             compare_facts(indicated, altered)
         original_shaped = json.loads(json.dumps(indicated))
         original_shaped['source_kind'] = 'original_native'
+        with self.assertRaisesRegex(ValueError, 'capture binding missing'):
+            compare_facts(original_shaped, original_shaped)
+        original_shaped['original_capture_binding'] = {
+            'capture_seal_sha256': 'a' * 64,
+            'acquisition_provenance_sha256': 'b' * 64}
         with self.assertRaisesRegex(ValueError, 'reviewed pixels missing'):
             compare_facts(original_shaped, original_shaped)
         original_shaped['original_device_pixels_verified'] = True
@@ -131,6 +211,15 @@ class ExitCandidate(unittest.TestCase):
             for name in CAMERAS}
         original_shaped['source_sha256'].update({
             name + '.mkv': hashlib.sha256(name.encode()).hexdigest() for name in CAMERAS})
+        original_shaped['source_sha256']['trace.jsonl'] = 'd' * 64
+        with self.assertRaisesRegex(ValueError, 'motion trace join missing'):
+            compare_facts(original_shaped, original_shaped)
+        original_shaped['motion_trace_join'] = {
+            'trace_sha256': 'd' * 64, 'joined_frames': 600}
+        altered = json.loads(json.dumps(original_shaped))
+        altered['motion_trace_join']['trace_sha256'] = '0' * 64
+        with self.assertRaisesRegex(ValueError, 'motion trace join missing'):
+            compare_facts(original_shaped, altered)
         altered = json.loads(json.dumps(original_shaped))
         altered['source_decode_receipts']['overview']['video_sha256'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'original exit source decode differs'):

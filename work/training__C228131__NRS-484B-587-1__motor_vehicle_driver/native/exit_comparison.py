@@ -28,6 +28,13 @@ def compare_facts(indicated, outside):
                 or review.get('overview_sha256') != facts.get('source_sha256', {}).get('overview.mkv')):
             raise ValueError(label + ' source-bound exit device visual review missing')
         if facts.get('source_kind') == 'original_native':
+            binding = facts.get('original_capture_binding')
+            if (not isinstance(binding, dict)
+                    or not isinstance(binding.get('capture_seal_sha256'), str)
+                    or len(binding['capture_seal_sha256']) != 64
+                    or not isinstance(binding.get('acquisition_provenance_sha256'), str)
+                    or len(binding['acquisition_provenance_sha256']) != 64):
+                raise ValueError(label + ' original exit capture binding missing')
             if (facts.get('original_device_pixels_verified') is not True
                     or not isinstance(review.get('frame_rgb_sha256'), str)
                     or len(review['frame_rgb_sha256']) != 64):
@@ -43,6 +50,10 @@ def compare_facts(indicated, outside):
                         or not receipt.get('rgb_sequence_sha256')
                         or not receipt.get('auditor_sha256')):
                     raise ValueError(label + ' original exit source decode differs: ' + name)
+            motion = facts.get('motion_trace_join')
+            if (not isinstance(motion, dict) or motion.get('joined_frames') != 600
+                    or motion.get('trace_sha256') != facts.get('source_sha256', {}).get('trace.jsonl')):
+                raise ValueError(label + ' original exit motion trace join missing')
     fixed = ('road.xodr', *AUTHORITY)
     for source in fixed:
         if (not indicated.get('source_sha256', {}).get(source)

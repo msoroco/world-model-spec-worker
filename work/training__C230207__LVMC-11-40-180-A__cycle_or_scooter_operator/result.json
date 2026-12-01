@@ -2,7 +2,7 @@
   "assignment_id": "training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator",
   "input_sha256": "0058dfbe0b6dfc86648ad663cc6665252825632ff5b18cdf46ebee4fc54e3d7e",
   "status": "partial",
-  "reason": "Ordinary bicycle controlled cases and four conditional electric walking/riding bundles retain CPU proofs. Mounted electric original capture now records rider yaw and operator height, and the independent delivery audit checks every recorded operator pose against the rotated source-reviewed rigid mount; changed turn, height, missing and nonfinite pose negatives pass 39 Native tests. Electric cases remain unselected because independently reviewed loadable electric assets and live blueprint readback are absent; original pixels and physical completion are not claimed.",
+  "reason": "Ordinary bicycle controlled cases and four conditional electric walking/riding bundles retain CPU proofs. The electric independent audit now checks all adjacent original device and operator positions against saved velocity; teleport, missing velocity, and changed time negatives pass 40 Native tests and the four rebuilt public offline bundles pass. Electric cases remain unselected because independently reviewed loadable electric assets and live blueprint readback are absent; original pixels and physical completion are not claimed.",
   "readiness_kind": "implementation_checkpoint",
   "planned_case_count": 2,
   "candidate_count": 4,
@@ -282,6 +282,36 @@
       "exit_code": 1,
       "log": "scoped-strict-mounted-offset.log",
       "sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba"
+    },
+    {
+      "command": "cd work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/native && ../../../.venv-cpu/bin/python -B -m unittest discover -s tests -v",
+      "exit_code": 0,
+      "log": "electric-motion-continuity-tests.log",
+      "sha256": "89cf00473c6f8376b07a5911c05b459e2c0b748268646ea998c92dd6f2c4568e"
+    },
+    {
+      "command": ".venv-cpu/bin/python -B work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/build-conditional-electric-scaffolds.py",
+      "exit_code": 0,
+      "log": "electric-motion-continuity-build.log",
+      "sha256": "a92d2afbbee4b9a0e5ecf612e5428859fc3ec0cce0943521f5a1ed39a1cce428"
+    },
+    {
+      "command": ".venv-cpu/bin/python -B work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/prove-conditional-electric-scaffolds.py",
+      "exit_code": 0,
+      "log": "electric-motion-continuity-scaffolds-proof.log",
+      "sha256": "c36cdb02b5ec2d26e3dcfa7c23eba0116ab277116b75b28a737e88f3cf24dc75"
+    },
+    {
+      "command": ".venv-cpu/bin/python worker_check.py --assignment training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator --complete",
+      "exit_code": 0,
+      "log": "scoped-check-motion-continuity.log",
+      "sha256": "a63a84c3224926207f751a3bc43fe930eb4cd98fe7ade49afbb6382511284d0c"
+    },
+    {
+      "command": ".venv-cpu/bin/python worker_check.py --assignment training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator --complete --require-delivery-ready",
+      "exit_code": 1,
+      "log": "scoped-strict-motion-continuity.log",
+      "sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba"
     }
   ],
   "remaining_gpu_checks": [
@@ -351,6 +381,16 @@
     "tests_passed": 39,
     "conditional_manifest_sha256": "67770e286101d96845f560fcd08752081bdff2f05a5e82fa75d9c0672292e0cd",
     "public_offline_proof_sha256": "eac02855f25e40cd4895dc56e8fa59f6baec78cb428c4b52b17c20f32076c0ce",
+    "selected_for_delivery": false,
+    "original_physical_review_claimed": false
+  },
+  "electric_motion_continuity_audit": {
+    "implementation": "native/electric_delivery_audit.py",
+    "sha256": "d4131d3a65117619f1b17b87fc17491297d583efea39c26f586fad6f645198bf",
+    "tests_sha256": "89cf00473c6f8376b07a5911c05b459e2c0b748268646ea998c92dd6f2c4568e",
+    "tests_passed": 40,
+    "conditional_manifest_sha256": "d9f77034d63b3cd1631f4e20995b7f133812588afb5eb1d4f5dbe9b200648acf",
+    "public_offline_proof_sha256": "c36cdb02b5ec2d26e3dcfa7c23eba0116ab277116b75b28a737e88f3cf24dc75",
     "selected_for_delivery": false,
     "original_physical_review_claimed": false
   }

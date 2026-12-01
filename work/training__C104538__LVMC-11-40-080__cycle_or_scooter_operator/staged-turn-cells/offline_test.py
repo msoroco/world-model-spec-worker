@@ -92,7 +92,9 @@ class SourcePreflightTest(unittest.TestCase):
                     'restoration': {'restored': True},
                     'events': ['capture_finished', 'encoders_closed',
                                'restoration_verified'],
-                    'encoder_exit_codes': {'overview': 0}, 'sources': sources,
+                    'encoder_exit_codes': {name: 0 for name in
+                        ('overview', 'approach', 'reference_corner', 'driver_reference')},
+                    'sources': sources,
                     'native_revision': {'construction_sha256': sources['construction.json'],
                                         'runner_sha256': sources['runner.py']}}
             (attempt / 'capture-seal.json').write_text(json.dumps(seal) + '\n')
@@ -102,6 +104,12 @@ class SourcePreflightTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'capture seal differs'):
                 check_capture_seal(attempt)
             seal['diagnostic_fixture'] = False
+            (attempt / 'capture-seal.json').write_text(json.dumps(seal) + '\n')
+            del seal['encoder_exit_codes']['driver_reference']
+            (attempt / 'capture-seal.json').write_text(json.dumps(seal) + '\n')
+            with self.assertRaisesRegex(ValueError, 'capture seal differs'):
+                check_capture_seal(attempt)
+            seal['encoder_exit_codes']['driver_reference'] = 0
             (attempt / 'capture-seal.json').write_text(json.dumps(seal) + '\n')
             (attempt / 'native-map.xodr').write_text('changed source\n')
             with self.assertRaisesRegex(ValueError, 'sealed source differs'):

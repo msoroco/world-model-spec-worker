@@ -56,6 +56,10 @@ def decode(path, expected=600, expected_size=None):
     require(frames == expected and rate == 20 and
             (expected_size is None or (width, height) == expected_size),
             'Full video frame, size or rate differs')
+    decoded = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error',
+                              '-i', str(path), '-map', '0:v:0', '-an', '-f', 'null', '-'],
+                             capture_output=True, text=True, timeout=180)
+    require(decoded.returncode == 0, 'Full video pixel decode failed')
     return {'frames': frames, 'width': width, 'height': height,
             'fps': rate, 'sha256': sha(path)}
 

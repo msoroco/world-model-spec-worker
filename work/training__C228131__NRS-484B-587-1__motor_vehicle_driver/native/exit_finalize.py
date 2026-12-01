@@ -16,6 +16,8 @@ AUTHORITY = ('access-authority.txt', 'device-authority.txt', 'device-content.txt
 SOURCES = ('road.xodr', 'access-review.json', 'device-review.json',
            'access-inventory.json', 'actor-poses.jsonl', 'video_frames.jsonl', *AUTHORITY,
            *(name + '.mkv' for name in CAMERAS))
+CAPTURED = ('road.xodr', 'access-inventory.json', 'actor-poses.jsonl',
+            'video_frames.jsonl', 'trace.jsonl', *(name + '.mkv' for name in CAMERAS))
 
 
 def _required(root, name):
@@ -35,6 +37,71 @@ def _file_sha(path):
         for chunk in iter(lambda: stream.read(1024 * 1024), b''):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _verify_original_capture(root, source_sha256):
+    """Join original exit inputs to a completed Native capture, before review."""
+    provenance_path = _required(root, 'acquisition-provenance.json')
+    seal_path = _required(root, 'capture-seal.json')
+    provenance = json.loads(provenance_path.read_text())
+    seal = json.loads(seal_path.read_text())
+    if (provenance.get('provenance_kind') != 'native'
+            or provenance.get('diagnostic_fixture') is not False
+            or seal.get('provenance_kind') != 'native'
+            or seal.get('diagnostic_fixture') is not False
+            or seal.get('format') != 'worker-sealed-capture'
+            or seal.get('frames') != 600
+            or seal.get('restoration', {}).get('restored') is not True
+            or any(code != 0 for code in seal.get('encoder_exit_codes', {}).values())
+            or not set(CAMERAS).issubset(seal.get('encoder_exit_codes', {}))):
+        raise ValueError('Original exit Native capture seal incomplete')
+    recorded = seal.get('sources')
+    if not isinstance(recorded, dict):
+        raise ValueError('Original exit Native capture sources missing')
+    for name in CAPTURED:
+        if recorded.get(name) != source_sha256[name]:
+            raise ValueError('Original exit Native capture source differs: ' + name)
+    if recorded.get('acquisition-provenance.json') != _file_sha(provenance_path):
+        raise ValueError('Original exit Native provenance differs')
+    return {'capture_seal_sha256': _file_sha(seal_path),
+            'acquisition_provenance_sha256': _file_sha(provenance_path)}
+
+
+def _verify_motion_trace(trace_raw, poses_raw, frames_raw):
+    """Join each original motion sample to the captured pose and frame map."""
+    traces = [json.loads(line) for line in trace_raw.splitlines() if line.strip()]
+    poses = [json.loads(line) for line in poses_raw.splitlines() if line.strip()]
+    frames = [json.loads(line) for line in frames_raw.splitlines() if line.strip()]
+    if len(traces) != len(poses) or len(traces) != len(frames) or len(traces) != 600:
+        raise ValueError('Original exit motion trace coverage missing')
+    previous = None
+    for trace, pose, frame in zip(traces, poses, frames):
+        position = trace.get('position_m')
+        xy = pose.get('center_xy_m')
+        speed = trace.get('speed_mps')
+        trace_time = trace.get('time_s')
+        pose_time = pose.get('time_s')
+        frame_time = frame.get('time_s')
+        if (trace.get('frame') != pose.get('native_frame')
+                or trace.get('frame') != frame.get('native_frame')
+                or not isinstance(position, list) or len(position) != 3
+                or not isinstance(xy, list) or len(xy) != 2
+                or any(type(value) not in (int, float) or not math.isfinite(value)
+                       for value in (*position, *xy, speed, trace_time, pose_time, frame_time))
+                or abs(trace_time - pose_time) > 1e-6
+                or abs(trace_time - frame_time) > 1e-6
+                or math.hypot(position[0] - xy[0], position[1] - xy[1]) > 1e-5):
+            raise ValueError('Original exit motion trace/pose join differs')
+        if previous is not None:
+            dt = trace['time_s'] - previous['time_s']
+            displacement = math.hypot(position[0] - previous['position_m'][0],
+                                      position[1] - previous['position_m'][1])
+            if (not .04 <= dt <= .06 or
+                    abs(displacement / dt - (speed + previous['speed_mps']) / 2) > 1.0):
+                raise ValueError('Original exit motion trace speed differs')
+        previous = trace
+    return {'trace_sha256': _sha(trace_raw), 'joined_frames': 600,
+            'speed_displacement_tolerance_mps': 1.0}
 
 
 def _decode_original_sources(paths, frame_map_sha256):
@@ -109,6 +176,10 @@ def observation(root):
     device = json.loads(raw['device-review.json'])
     inventory = json.loads(raw['access-inventory.json'])
     diagnostic = (root / 'fixture-provenance.json').is_file()
+    if not diagnostic:
+        trace_raw = _required(root, 'trace.jsonl').read_bytes()
+        source_sha256['trace.jsonl'] = _sha(trace_raw)
+    capture_binding = None if diagnostic else _verify_original_capture(root, source_sha256)
     required_status = 'synthetic_diagnostic' if diagnostic else 'independently_reviewed'
     if access.get('review_status') != required_status or device.get('review_status') != required_status:
         raise ValueError('Independent exit access/device reviews required')
@@ -171,6 +242,9 @@ def observation(root):
     if diagnostic:
         facts['video_decode_verified'] = False
     else:
+        facts['original_capture_binding'] = capture_binding
+        facts['motion_trace_join'] = _verify_motion_trace(
+            trace_raw, raw['actor-poses.jsonl'], raw['video_frames.jsonl'])
         facts['source_decode_receipts'] = _decode_original_sources(
             paths, source_sha256['video_frames.jsonl'])
         facts['video_decode_verified'] = True

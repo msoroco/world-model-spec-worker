@@ -3,7 +3,9 @@ import unittest
 
 from electric_delivery_audit import (ASSIGNMENT, case_identity,
                                      check_mounted_pose_geometry,
-                                     check_operator_association, review_original)
+                                     check_operator_association,
+                                     check_saved_motion_continuity,
+                                     review_original)
 
 
 class ElectricDeliveryAuditTests(unittest.TestCase):
@@ -109,3 +111,20 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
                         {'operator_xy_m': None}):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
                 check_mounted_pose_geometry(rows[:-1] + [{**turned, **changed}], context)
+
+    def test_original_device_and_operator_motion_reject_teleports(self):
+        rows = [{'time_s': i / 20, 'rider_xy_m': [i * 0.1, 0.0],
+                 'velocity_xy_mps': [2.0, 0.0],
+                 'operator_xy_m': [i * 0.1 + 0.5, 0.0],
+                 'operator_velocity_xy_mps': [2.0, 0.0]}
+                for i in range(600)]
+        self.assertIsNone(check_saved_motion_continuity(rows))
+        for changed, expected in (
+                ({'rider_xy_m': [40.0, 0.0]}, 'device position jumps'),
+                ({'operator_xy_m': [40.5, 0.0]}, 'operator position jumps'),
+                ({'operator_velocity_xy_mps': [float('nan'), 0.0]},
+                 'operator motion source missing'),
+                ({'time_s': 300 / 20 + 0.2}, 'motion time interval missing')):
+            with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, expected):
+                check_saved_motion_continuity(rows[:300] +
+                                              [{**rows[300], **changed}] + rows[301:])

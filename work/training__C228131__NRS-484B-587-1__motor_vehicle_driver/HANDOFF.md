@@ -293,3 +293,42 @@ original media and legal outcome remain unverified.
 Assignment-scoped `worker_check.py --complete` passes with static checks true.
 The exact `--complete --require-delivery-ready` check exits 1 at the truthful
 partial/missing status gate; no ready claim is made.
+
+## 2026-12-01 Native capture-seal source binding
+
+The unselected exit saved finalizer now checks `acquisition-provenance.json` and
+`capture-seal.json` before processing any original-shaped exit attempt. The
+original marker and seal must both identify a non-diagnostic Native capture. The
+seal must cover 600 frames, successful restoration, four successful encoders,
+and the exact road, inventory, pose, frame-map and camera byte hashes consumed
+by the finalizer. The independent original exit comparison requires the
+resulting capture/provenance hash binding. Diagnostic fixtures remain explicitly
+synthetic and cannot satisfy that original-capture path by removing their
+fixture marker.
+
+All 13 package CPU tests pass, including missing seal, changed overview source,
+failed restoration and diagnostic provenance negatives. `exit-candidate-tests.log`
+SHA-256 is `06d3797bc552f5b7cbeacbfaaa0750dd1f60ead430d7803945f160d3de55b36b`.
+The finalizer SHA-256 is
+`251c8f65360cf20e86983c3e94aef576cab4254c66b819f86c569f8034661101`;
+the comparison SHA-256 is
+`48ba53ab60e9ea20d76ac6b3a6028f8413a609c6fb1ac837d43b75a3222b6693`;
+the updated unselected proposal SHA-256 is
+`9d69e1d0653906b0deb00c31b02890c3632ca9599a0e376d0b440baff928b3a7`.
+The exact scoped `worker_check.py --complete` passes. The exact strict variant
+still exits 1 at the truthful partial/missing status gate. C228131 is the
+frozen enter-road cell; no motor-vehicle-eligible exit-road cell is supplied,
+so the exit proposal remains unselected without original authority, Native
+motion or physical/ legal acceptance claims. Resume from an eligible frozen
+exit binding, then select and run the exact public, saved, delivery and
+comparison proof chains before setting ready.
+
+## 2026-12-01 original exit motion-trace join
+
+The unselected exit saved finalizer now requires the 600-row Native `trace.jsonl` for every original-shaped attempt. It checks the capture seal's exact trace hash, then joins each trace sample to the captured pose and frame-map Native identity, time and XY position. Adjacent saved displacement must agree with the saved speed to within 1 m/s; this is an engineering source-integrity tolerance, not a legal speed rule. The independent original exit comparison rejects facts lacking that bound trace receipt. Diagnostic sources remain synthetic and do not acquire original status through this check.
+
+All 14 package CPU tests pass, including altered trace seal, position, frame, speed, missing row and comparison receipt negatives. Current saved finalizer SHA-256 is `2c6d256a4d22b2d02e135394570d04804e5ce1ffeb34326996766079d8b153d1`; independent comparison SHA-256 is `397c5f3275c663d65250b9ab06012164c0637ca7f0d2766ca1f7829437c4c578`; test log SHA-256 is `288af293dd9bd6272328d12b90306e03f7347ac567e1d06532276bde02fa6c13`; updated unselected proposal SHA-256 is `4a618f4a358575fcc431e14992ab5fa7f5e4aa75845b7d0610d9f515370f3d1f`. Reproduce tests from this assignment directory with `TMPDIR=../../.runtime-work/c228131-dec01c SCENARIO_PIPELINE_OUTPUT_ROOT=../../.runtime-work/c228131-dec01c/output PYTHONDONTWRITEBYTECODE=1 ../../.venv-cpu/bin/python -B -m unittest discover -s tests -p 'test*.py' -v`.
+
+The selected entry pair was not changed. Frozen C228131 remains an enter-road cell; exported exit-road cells lack eligible motor-vehicle actors. This exit proof is still an unselected construction and does not establish original device authority, physical movement or a legal outcome. Keep `result.json` partial until a source-validated exit binding permits exact selected delivery and comparison chains and the scoped strict gate passes.
+
+Scoped `worker_check.py --assignment training__C228131__NRS-484B-587-1__motor_vehicle_driver --complete` exits 0 with static checks passed. The exact scoped `--complete --require-delivery-ready` command exits 1 at `Preparation acceptance failed: partial/missing packages remain`, consistently with the truthful partial status. The missing source-authorized actor binding and selected exit delivery chains remain the next exact work.

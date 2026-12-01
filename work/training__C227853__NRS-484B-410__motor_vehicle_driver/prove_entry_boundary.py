@@ -20,6 +20,13 @@ def body(x):
             for y in (-0.2, 0.2) for z in (0.0, 1.0)]
 
 
+def shift_traffic(rows, index, distance):
+    actor = rows[index]['approaching_traffic'][0]
+    actor['center_xy_m'][0] += distance
+    for point in actor['body_xy_m']:
+        point[0] += distance
+
+
 def main():
     scratch = Path(os.environ['TMPDIR']).resolve()
     with tempfile.TemporaryDirectory(prefix='c227853-entry-', dir=scratch) as name:
@@ -92,9 +99,12 @@ def main():
             'changed_traffic_velocity': ('trace', lambda x: x[2]['approaching_traffic'][0].update(speed_mps=99)),
             'traffic_center_outside_body': ('trace', lambda x: x[2]['approaching_traffic'][0].update(center_xy_m=[999, 1])),
             'traffic_body_collapsed': ('trace', lambda x: x[2]['approaching_traffic'][0].update(body_xy_m=[[3, 1]] * 4)),
+            'traffic_teleport': ('trace', lambda x: shift_traffic(x, 2, 20)),
             'bad_time': ('trace', lambda x: x[2].update(time_s=0.04)),
             'nonfinite_time': ('trace', lambda x: x[2].update(time_s=float('nan'))),
             'missing_movement_observation': ('trace', lambda x: x[1].pop('ego_moving')),
+            'delayed_movement_flag': ('trace', lambda x: x[1].update(ego_moving=False)),
+            'false_initial_movement': ('trace', lambda x: x[0].update(ego_moving=True)),
             'side_distance_mismatch': ('trace', lambda x: x[2].update(ego_boundary_signed_distance_m=-0.5)),
             'return_off_highway': ('trace', lambda x: x.append({
                 **x[2], 'frame': 3, 'native_frame': 104, 'time_s': 0.15,

@@ -99,6 +99,28 @@ def check_mounted_pose_geometry(poses, context):
                 'Original mounted electric operator differs from reviewed placement')
 
 
+def check_saved_motion_continuity(poses):
+    """Reject actor jumps unsupported by adjacent original velocity samples."""
+    require(len(poses) == 600, 'Original electric motion source incomplete')
+    for previous, current in zip(poses, poses[1:]):
+        dt = current.get('time_s', -1) - previous.get('time_s', 0)
+        require(type(dt) in (int, float) and math.isfinite(dt) and
+                0.045 <= dt <= 0.055,
+                'Original electric motion time interval missing')
+        for actor, position_key, velocity_key in (
+                ('device', 'rider_xy_m', 'velocity_xy_mps'),
+                ('operator', 'operator_xy_m', 'operator_velocity_xy_mps')):
+            old_xy, new_xy = previous.get(position_key), current.get(position_key)
+            old_v, new_v = previous.get(velocity_key), current.get(velocity_key)
+            require(all(isinstance(values, list) and len(values) == 2 and
+                        all(type(v) in (int, float) and math.isfinite(v) for v in values)
+                        for values in (old_xy, new_xy, old_v, new_v)),
+                    f'Original electric {actor} motion source missing')
+            speed_bound = max(math.hypot(*old_v), math.hypot(*new_v))
+            require(math.dist(old_xy, new_xy) <= speed_bound * dt + 0.75,
+                    f'Original electric {actor} position jumps beyond saved velocity')
+
+
 def audit(attempt, case):
     kind, behavior = case_identity(case)
     root = Path(attempt).resolve()
@@ -119,6 +141,7 @@ def audit(attempt, case):
         trace[i].get('frame') == poses[i].get('native_frame') and
         abs(trace[i].get('time_s', -1) - poses[i]['time_s']) < 1e-6
         for i in range(600)), 'Original electric actor and trace join failed')
+    check_saved_motion_continuity(poses)
     if behavior == 'mounted_sidewalk':
         check_mounted_pose_geometry(poses, context)
     videos = {name: decode(source(root, name + '.mkv'),

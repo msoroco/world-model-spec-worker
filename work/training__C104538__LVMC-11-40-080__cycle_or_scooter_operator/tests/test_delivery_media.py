@@ -34,7 +34,9 @@ class DeliveryMediaTest(unittest.TestCase):
             stream = {'nb_read_frames': '600', 'width': 1280,
                       'height': 720, 'r_frame_rate': '20/1'}
 
-            def probe(*_args, **_kwargs):
+            def probe(args, **_kwargs):
+                if args[0] == 'ffmpeg':
+                    return SimpleNamespace(returncode=0, stdout='', stderr='')
                 return SimpleNamespace(returncode=0,
                                        stdout=json.dumps({'streams': [stream]}))
 
@@ -51,3 +53,13 @@ class DeliveryMediaTest(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'frame, size or rate'):
                         audit.decode(camera, expected_size=(1280, 720))
                     stream[field] = original
+
+            def failed_pixels(args, **_kwargs):
+                if args[0] == 'ffmpeg':
+                    return SimpleNamespace(returncode=1, stdout='', stderr='corrupt frame')
+                return SimpleNamespace(returncode=0,
+                                       stdout=json.dumps({'streams': [stream]}))
+
+            with mock.patch.object(audit.subprocess, 'run', side_effect=failed_pixels):
+                with self.assertRaisesRegex(ValueError, 'pixel decode failed'):
+                    audit.decode(camera, expected_size=(1280, 720))

@@ -68,6 +68,9 @@ def audit(manifest_path, trace_path):
         raise ValueError('Original entry side observations missing')
     first_contact = None
     traffic_ids = None
+    previous_traffic = None
+    previous_ego_center = None
+    previous_time = None
     measured_gaps = []
     for row in rows:
         body = row.get('ego_body_vertices_m')
@@ -80,6 +83,14 @@ def audit(manifest_path, trace_path):
         distances = [(vertex[0] - point[0]) * normal[0] +
                      (vertex[1] - point[1]) * normal[1] for vertex in body]
         nearest, farthest = min(distances), max(distances)
+        planar_corners = {(vertex[0], vertex[1]) for vertex in body}
+        ego_center = [sum(vertex[axis] for vertex in planar_corners) / 4
+                      for axis in (0, 1)]
+        measured_moving = (previous_ego_center is not None and
+                           math.dist(ego_center, previous_ego_center) > 1e-6)
+        if row['ego_moving'] != measured_moving:
+            raise ValueError('Entry movement flag differs from original body displacement')
+        previous_ego_center = ego_center
         if (type(row.get('ego_boundary_signed_distance_m')) not in (int, float) or
                 not math.isfinite(row['ego_boundary_signed_distance_m']) or
                 abs(row['ego_boundary_signed_distance_m'] - nearest) > 1e-6 or
@@ -127,7 +138,18 @@ def audit(manifest_path, trace_path):
             gaps.append(math.hypot(dx, dy))
         if len(set(identities)) != 2 or (traffic_ids is not None and identities != traffic_ids):
             raise ValueError('Original approaching traffic identities changed')
+        if previous_traffic is not None:
+            elapsed = row['time_s'] - previous_time
+            if elapsed <= 0:
+                raise ValueError('Entry time is not increasing')
+            for actor, earlier in zip(traffic, previous_traffic):
+                moved = math.dist(actor['center_xy_m'], earlier['center_xy_m'])
+                limit = max(actor['speed_mps'], earlier['speed_mps']) * elapsed
+                if moved > limit + 1e-5:
+                    raise ValueError('Approaching traffic displacement exceeds saved speed')
         traffic_ids = identities
+        previous_traffic = traffic
+        previous_time = row['time_s']
         measured_gaps.append(min(gaps))
     if any(b['native_frame'] <= a['native_frame'] or b['time_s'] <= a['time_s']
            for a, b in zip(rows, rows[1:])):

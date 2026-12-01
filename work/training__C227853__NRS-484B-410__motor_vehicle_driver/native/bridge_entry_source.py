@@ -69,7 +69,7 @@ def derive(raw_actors, raw_frames, boundary_point, boundary_normal):
     actors, frames = records(raw_actors, 'actors'), records(raw_frames, 'frame map')
     require(len(actors) == len(frames) and len(actors) >= 600,
             'Original actor/frame-map length or 30-second duration differs')
-    result, identities, start_time = [], None, None
+    result, identities, start_time, previous = [], None, None, None
     for index, (row, frame) in enumerate(zip(actors, frames)):
         native, time = row.get('native_frame'), row.get('time_s')
         if index == 0:
@@ -98,7 +98,20 @@ def derive(raw_actors, raw_frames, boundary_point, boundary_normal):
         require(len(set(ids)) == 3 and (identities is None or ids == identities),
                 'Original participant identity changed')
         identities = ids
+        if previous is not None:
+            elapsed = time - previous['time_s']
+            require(elapsed > 0, 'Original actor time is not increasing')
+            for label, item in current.items():
+                earlier = previous['actors'][label]
+                moved = math.dist(item['center_xy_m'], earlier['center_xy_m'])
+                limit = max(item['speed_mps'], earlier['speed_mps']) * elapsed
+                require(moved <= limit + 1e-5,
+                        label + ' original displacement exceeds saved speed')
         ego = current['ego']
+        measured_moving = (previous is not None and
+                           math.dist(ego['center_xy_m'],
+                                     previous['actors']['ego']['center_xy_m']) > 1e-6)
+        previous = row
         distances = [(point[0] - boundary_point[0]) * boundary_normal[0] +
                      (point[1] - boundary_point[1]) * boundary_normal[1]
                      for point in ego['body_xy_m']]
@@ -115,7 +128,7 @@ def derive(raw_actors, raw_frames, boundary_point, boundary_normal):
                        'ego_boundary_signed_distance_m': nearest,
                        'ego_origin_side': farthest < 0,
                        'ego_highway_side': nearest >= 0,
-                       'ego_moving': ego['speed_mps'] > .1,
+                       'ego_moving': measured_moving,
                        'approaching_traffic_native_frame': native})
     require(all(b['native_frame'] > a['native_frame'] and b['time_s'] > a['time_s']
                 for a, b in zip(result, result[1:])), 'Original time sequence differs')

@@ -91,6 +91,8 @@ def build():
                      'operator_xy_m', 'operator_z_m']
                     if behavior == 'mounted_sidewalk' else [],
                 'mounted_pose_geometry_join_required': behavior == 'mounted_sidewalk',
+                'saved_device_operator_motion_continuity_required': True,
+                'motion_continuity_auditor': 'electric_delivery_audit.py',
                 'original_pixel_review_required': True,
                 'selected_for_delivery': False,
             }
@@ -121,6 +123,7 @@ def build():
                 'source-reviewed live electric device blueprint required before spawn',
                 'source-bound rider placement and distinct operator actor required for mounted cases',
                 'per-frame mounted operator position joined to rotated reviewed rider placement',
+                'adjacent original device and operator positions checked against saved velocity',
                 'original Native actor pose, operator association and four cameras',
                 'named sidewalk/sign survey and physical pixels require local review',
             ]
