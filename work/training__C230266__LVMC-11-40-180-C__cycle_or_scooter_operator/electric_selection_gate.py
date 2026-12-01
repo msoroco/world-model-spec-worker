@@ -24,6 +24,21 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def registration_binding(path, blueprint_id, asset_sha256):
+    """Read the declaration; a hash of unrelated bytes is insufficient."""
+    try:
+        declaration = json.loads(Path(path).read_text())
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError('Original Native blueprint registration declaration unreadable') from exc
+    require(isinstance(declaration, dict) and
+            declaration.get('format') == 'c230266-native-blueprint-registration-v1' and
+            declaration.get('blueprint_id') == blueprint_id and
+            declaration.get('native_asset_sha256') == asset_sha256 and
+            declaration.get('source_kind') == 'original_native_registry_export',
+            'Original Native blueprint registration does not bind asset bytes')
+    return declaration
+
+
 def validate(inventory_path, review_path):
     inventory_path, review_path = Path(inventory_path), Path(review_path)
     inventory = json.loads(inventory_path.read_text())
@@ -72,6 +87,7 @@ def validate(inventory_path, review_path):
                 registration.get('sha256') == sha(source) and
                 registration.get('blueprint_id') == asset['blueprint_id'],
                 'Original Native blueprint registration source missing: ' + device_class)
+        registration_binding(source, asset['blueprint_id'], asset['native_asset_sha256'])
     return {'format': 'c230266-electric-selection-gate-v1',
             'assignment_id': HERE.name,
             'inventory_sha256': sha(inventory_path),

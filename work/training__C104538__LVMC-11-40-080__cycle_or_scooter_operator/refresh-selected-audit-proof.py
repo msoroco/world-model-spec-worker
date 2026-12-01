@@ -44,6 +44,10 @@ def main():
              'corrupt_decoder_exit_rejected': True,
              'ordered_original_native_timebase_tested': True,
              'shifted_tick_and_frame_negative_rejected': True,
+             'original_pixel_native_frame_join_tested': True,
+             'shifted_pixel_frame_negative_rejected': True,
+             'original_rider_review_time_join_tested': True,
+             'shifted_or_nonfinite_rider_time_negative_rejected': True,
              'original_native_captured': False,
              'physical_acceptance_claimed': False, 'cases': cases}
     path = ROOT / 'selected-delivery-full-decode-proof.json'

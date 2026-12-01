@@ -16,6 +16,25 @@ spec.loader.exec_module(audit)
 
 
 class DeliveryMediaTest(unittest.TestCase):
+    def test_original_review_labels_and_pixels_join_native_tick(self):
+        native = [{'native_frame': 100 + i, 'time_s': .05 + i / 20}
+                  for i in range(600)]
+        rider = [{'frame': i, 'actor_id': 'rider'} for i in range(600)]
+        marks = [{'frame': i, 'carla_frame': 100 + i} for i in range(600)]
+        labels = [{'frame': i, 'actor_id': 'rider', 'time_s': .05 + i / 20}
+                  for i in range(600)]
+        audit.check_review_joins(native, rider, marks, labels)
+        marks[240]['carla_frame'] += 1
+        with self.assertRaisesRegex(ValueError, 'pixel review Native frame join'):
+            audit.check_review_joins(native, rider, marks, labels)
+        marks[240]['carla_frame'] -= 1
+        labels[240]['time_s'] += .05
+        with self.assertRaisesRegex(ValueError, 'rider review Native time join'):
+            audit.check_review_joins(native, rider, marks, labels)
+        labels[240]['time_s'] = float('nan')
+        with self.assertRaisesRegex(ValueError, 'rider review Native time join'):
+            audit.check_review_joins(native, rider, marks, labels)
+
     def test_original_native_tick_order_and_rate(self):
         native = [{'native_frame': 100 + i, 'time_s': 0.05 + i / 20}
                   for i in range(600)]

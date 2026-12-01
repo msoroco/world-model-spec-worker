@@ -93,6 +93,25 @@ def check_original_timebase(trace, mapping, native, rider):
                 'Original Native timebase differs')
 
 
+def check_review_joins(native, rider, marks, labels=None):
+    """Bind each reviewed pixel and rider label to its original Native tick."""
+    require(len(native) == len(rider) == len(marks) == 600 and
+            (labels is None or len(labels) == 600),
+            'Original review time join incomplete')
+    for i, (tick, sample, mark) in enumerate(zip(native, rider, marks)):
+        require(mark.get('frame') == sample.get('frame') == i and
+                mark.get('carla_frame') == tick.get('native_frame'),
+                'Original pixel review Native frame join differs')
+        if labels is not None:
+            label = labels[i]
+            time_s = label.get('time_s')
+            require(label.get('frame') == i and
+                    label.get('actor_id') == sample.get('actor_id') and
+                    isinstance(time_s, (int, float)) and math.isfinite(time_s) and
+                    abs(time_s - tick['time_s']) < 1e-6,
+                    'Original rider review Native time join differs')
+
+
 def check_original_capture_binding(attempt, review, videos):
     """Independently bind the review to every sealed original camera/source."""
     camera_hashes = {view + '.mkv': videos[view]['sha256'] for view in VIEWS}
@@ -170,6 +189,7 @@ def check_sources(attempt, case, diagnostic=False):
     require(all(len(item) == 600 for item in (trace, mapping, native, rider, marks)),
             'Native/rider/pixel time join incomplete')
     check_original_timebase(trace, mapping, native, rider)
+    check_review_joins(native, rider, marks)
     expected_machine = suffix.rsplit('_', 1)[0] if suffix.startswith(('electric_bicycle_', 'electric_scooter_')) else 'bicycle'
     require(all(row.get('machine_class') == expected_machine for row in rider),
             'Delivery machine class differs from selected case')
@@ -201,8 +221,7 @@ def check_sources(attempt, case, diagnostic=False):
     labels = rows(labels_path)
     require(len(labels) == 600 and review.get('rider_review_sha256') == sha(labels_path),
             'Original rider review source binding differs')
-    require(all(label.get('frame') == i and label.get('actor_id') == rider[i].get('actor_id')
-                for i, label in enumerate(labels)), 'Original rider review actor/frame join differs')
+    check_review_joins(native, rider, marks, labels)
     if expected_machine != 'bicycle':
         check_electric_class_review(attempt, expected_machine)
     require(review.get('source_kind') == 'original_camera_sign_and_rider_review' and
@@ -251,7 +270,9 @@ def selftest(case, negative):
                      'rider_native_samples.jsonl'):
             origin = electric_rider if name == 'rider_native_samples.jsonl' and suffix.startswith(('electric_bicycle_', 'electric_scooter_')) else package / name
             (stage / name).write_bytes(origin.read_bytes())
-        marks = [{'frame': i, 'sign_visible': True, 'rider_visible': True,
+        original = rows(stage / 'native_samples.jsonl')
+        marks = [{'frame': i, 'carla_frame': original[i]['native_frame'],
+                  'sign_visible': True, 'rider_visible': True,
                   'machine_visible': True} for i in range(600)]
         (stage / 'pixel_review.jsonl').write_text(''.join(json.dumps(row) + '\n' for row in marks))
         packet = {'source_kind': 'synthetic_diagnostic', 'sign_code': 'no_u_turn',

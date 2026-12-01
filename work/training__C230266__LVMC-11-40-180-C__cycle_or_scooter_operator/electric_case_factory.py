@@ -19,8 +19,12 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def build(inventory_path):
+def build(inventory_path, review_path=None):
     inventory = json.loads(Path(inventory_path).read_text())
+    reviewed = None
+    if review_path is not None:
+        from electric_selection_gate import validate
+        reviewed = validate(inventory_path, review_path)
     assets = inventory.get('assets', [])
     preflight = audit(inventory_path)
     if not preflight['ready_for_exact_electric_cases']:
@@ -59,6 +63,9 @@ def build(inventory_path):
                        'target_request': {'pause_requested': item['requested_yield_pause'],
                                           'signal_requested': item['requested_signal']},
                        'rider_speaker_alsa_device_env': 'C230266_SPEAKER_ALSA_DEVICE'})
+        if reviewed is not None:
+            config['electric_source_review_sha256'] = reviewed['review_sha256']
+            config['electric_source_inventory_sha256'] = reviewed['inventory_sha256']
         entries.append({'case_id': case_id, 'device_class': device_class,
                         'config': config, 'status': 'conditional_unselected'})
     if len(entries) != 6 or {e['device_class'] for e in entries} != set(REQUIRED):
@@ -76,6 +83,8 @@ def build(inventory_path):
             'native_runner': 'native/electric_runner.py',
             'native_runner_sha256': sha(HERE / 'native/electric_runner.py'),
             'preflight': preflight, 'cases': entries,
+            'source_review_passed': reviewed is not None,
+            'source_review_sha256': reviewed['review_sha256'] if reviewed else None,
             'physical_and_legal_class_verified': False,
             'delivery_ready': False}
 
@@ -141,10 +150,11 @@ def write_inline_bundles(result, directory):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--inventory', type=Path, required=True)
+    parser.add_argument('--review', type=Path)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--bundle-dir', type=Path)
     args = parser.parse_args()
-    result = build(args.inventory)
+    result = build(args.inventory, args.review)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + '\n')
     if args.bundle_dir:

@@ -11,10 +11,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / 'native'))
 from entry_media_audit import VIEWS, audit
 
 
-def video(path, color, frames):
+def video(path, color, frames, *, stretched=False):
     command = ['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
                '-f', 'lavfi', '-i', f'color=c={color}:s=64x48:r=20',
-               '-frames:v', str(frames), '-c:v', 'ffv1', str(path)]
+               '-frames:v', str(frames)]
+    if stretched:
+        command += ['-vf', 'setpts=2*PTS', '-fps_mode', 'passthrough']
+    command += ['-c:v', 'ffv1', str(path)]
     subprocess.run(command, check=True, capture_output=True, timeout=120)
 
 
@@ -55,6 +58,16 @@ def main():
         review_path.write_text(json.dumps(review, sort_keys=True) + '\n')
         errors['short_camera'] = rejected('short_camera',
             lambda: audit(root, dimensions=small), 'frame count differs')
+        video(root / 'approach.mkv', 'green', 600)
+        review['source_sha256']['approach.mkv'] = hashlib.sha256(
+            (root / 'approach.mkv').read_bytes()).hexdigest()
+        review_path.write_text(json.dumps(review, sort_keys=True) + '\n')
+        video(root / 'approach.mkv', 'green', 600, stretched=True)
+        review['source_sha256']['approach.mkv'] = hashlib.sha256(
+            (root / 'approach.mkv').read_bytes()).hexdigest()
+        review_path.write_text(json.dumps(review, sort_keys=True) + '\n')
+        errors['stretched_camera_timestamps'] = rejected('stretched_camera_timestamps',
+            lambda: audit(root, dimensions=small), '20 Hz frame timing differs')
         video(root / 'approach.mkv', 'green', 600)
         review['source_sha256']['approach.mkv'] = hashlib.sha256(
             (root / 'approach.mkv').read_bytes()).hexdigest()

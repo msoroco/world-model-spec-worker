@@ -5,6 +5,7 @@ vehicles or the legal boundary are visible in the decoded pixels.
 """
 import hashlib
 import json
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 import subprocess
 
@@ -71,8 +72,26 @@ def audit(attempt, *, dimensions=None):
         counted = json.loads(count.stdout).get('streams', [])
         if len(counted) != 1 or counted[0].get('nb_read_frames') != '600':
             raise ValueError('Original camera frame count differs: ' + view)
+        timing = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                                 '-show_frames', '-show_entries',
+                                 'frame=best_effort_timestamp_time', '-of', 'json',
+                                 str(path)], text=True, capture_output=True,
+                                timeout=900)
+        if timing.returncode:
+            raise ValueError('Original camera frame timing unavailable: ' + view)
+        frame_times = json.loads(timing.stdout).get('frames', [])
+        if len(frame_times) != 600:
+            raise ValueError('Original camera timestamp count differs: ' + view)
+        for index, frame in enumerate(frame_times):
+            try:
+                observed = Decimal(frame['best_effort_timestamp_time'])
+            except (KeyError, InvalidOperation, TypeError):
+                raise ValueError('Original camera frame timestamp missing: ' + view)
+            if not observed.is_finite() or abs(observed - Decimal(index) / 20) > Decimal('.001'):
+                raise ValueError('Original camera 20 Hz frame timing differs: ' + view)
         sources[view] = {'sha256': source_sha, 'frames': 600,
-                         'dimensions': list(size), 'rate_hz': 20}
+                         'dimensions': list(size), 'rate_hz': 20,
+                         'frame_timestamps_verified': True, 'duration_s': 30}
     return {'format': 'nrs-484b-410-conditional-entry-media-audit-v1',
             'source_case_id': case, 'source_review_sha256': digest(review_path),
             'cameras': sources, 'full_video_decode': True,

@@ -38,8 +38,8 @@ def collect():
     for suffix in SUFFIXES:
         case = HERE.name + '__' + suffix
         source = MINI / '.runtime-work' / suffix
-        positive = MINI / '.runtime-work' / ('saved-source-only-' + suffix) / 'v0001'
-        negative = MINI / '.runtime-work' / ('saved-negative-' + suffix) / 'v0001'
+        positive = MINI / '.runtime-work' / ('saved-source-only-' + suffix + '-output') / 'v0001'
+        negative = MINI / '.runtime-work' / ('saved-negative-' + suffix + '-output') / 'v0001'
         compatibility = json.loads((source / 'compatibility.json').read_text())
         saved = json.loads((positive / 'processing.json').read_text())
         missing = json.loads((negative / 'processing.json').read_text())

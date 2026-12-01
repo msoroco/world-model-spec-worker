@@ -67,6 +67,7 @@ def build():
             source_attempt, source_asset = source_fixture(kind, behavior)
             config = json.loads((source_attempt / 'config.json').read_text())
             config['electric_asset_source_root'] = None
+            config['selected_for_delivery'] = False
             review = config['electric_asset_review']
             assert review['source_kind'] == 'synthetic_test_only'
             template = templates['controlled_1' if behavior == 'walk_cycle'

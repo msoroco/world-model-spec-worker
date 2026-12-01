@@ -10,6 +10,7 @@ PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE))
 from electric_selection_gate import validate
+from electric_case_factory import build
 
 
 def sha(path):
@@ -27,7 +28,6 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                 document = folder / (device_class + '.txt')
                 document.write_text('synthetic fixture, never legal evidence')
                 registration = folder / (device_class + '-registration.txt')
-                registration.write_text('synthetic blueprint registration fixture')
                 blueprint_id = 'vehicle.custom.' + device_class
                 entry = {'device_class': device_class,
                          'blueprint_id': blueprint_id,
@@ -36,6 +36,11 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                                      ('device_type', document), ('motor_power', document)):
                     entry[prefix + '_source'] = str(path)
                     entry[prefix + '_sha256'] = sha(path)
+                registration.write_text(json.dumps({
+                    'format': 'c230266-native-blueprint-registration-v1',
+                    'blueprint_id': blueprint_id,
+                    'native_asset_sha256': entry['native_asset_sha256'],
+                    'source_kind': 'original_native_registry_export'}))
                 assets.append(entry)
                 rows.append({'device_class': device_class, 'blueprint_id': blueprint_id,
                              'original_source': True, 'synthetic_or_placeholder': False,
@@ -62,8 +67,15 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                 return validate(inventory, review_path)
 
             self.assertTrue(check()['source_review_passed'])
+            bundled = build(inventory, review_path)
+            self.assertTrue(bundled['source_review_passed'])
+            self.assertEqual(len(bundled['cases']), 6)
+            self.assertTrue(all(case['config']['electric_source_review_sha256'] ==
+                                sha(review_path) for case in bundled['cases']))
             with self.assertRaisesRegex(ValueError, 'stale inventory'):
                 check({**review, 'inventory_sha256': '0' * 64})
+            with self.assertRaisesRegex(ValueError, 'stale inventory'):
+                build(inventory, review_path)
             with self.assertRaisesRegex(ValueError, 'Independent reviewer'):
                 check({**review, 'reviewer': review['asset_author']})
             with self.assertRaisesRegex(ValueError, 'both electric classes'):
@@ -78,6 +90,16 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                     **rows[0]['native_blueprint_registration'], 'blueprint_id': 'vehicle.wrong'}}, rows[1]]})
             with self.assertRaisesRegex(ValueError, 'class review incomplete'):
                 check({**review, 'classes': [{**rows[0], 'motor_power_reviewed': False}, rows[1]]})
+            registration = Path(rows[0]['native_blueprint_registration']['source'])
+            registration.write_text(json.dumps({
+                'format': 'c230266-native-blueprint-registration-v1',
+                'blueprint_id': rows[0]['blueprint_id'],
+                'native_asset_sha256': '0' * 64,
+                'source_kind': 'original_native_registry_export'}))
+            changed = {**rows[0], 'native_blueprint_registration': {
+                **rows[0]['native_blueprint_registration'], 'sha256': sha(registration)}}
+            with self.assertRaisesRegex(ValueError, 'does not bind asset bytes'):
+                check({**review, 'classes': [changed, rows[1]]})
             assets[1]['native_asset_source'] = assets[0]['native_asset_source']
             assets[1]['native_asset_sha256'] = assets[0]['native_asset_sha256']
             inventory.write_text(json.dumps({'assets': assets}))
