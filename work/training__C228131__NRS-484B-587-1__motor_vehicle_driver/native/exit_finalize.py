@@ -39,11 +39,20 @@ def _file_sha(path):
     return digest.hexdigest()
 
 
-def _verify_original_capture(root, source_sha256):
+def _verify_original_capture(root, source_sha256, exit_mode):
     """Join original exit inputs to a completed Native capture, before review."""
+    if exit_mode not in ('indicated_exit', 'outside_exit'):
+        raise ValueError('Original exit Native mode missing')
+    config_path = Path(__file__).resolve().parents[1] / 'exit-candidate' / (exit_mode + '.json')
+    config = json.loads(config_path.read_text())
+    config_hash = _sha(json.dumps(config, sort_keys=True, separators=(',', ':')).encode())
+    expected = {'case_id': config['case_id'], 'candidate_id': config['candidate_id'],
+                'exit_mode': exit_mode, 'config_sha256': config_hash}
     provenance_path = _required(root, 'acquisition-provenance.json')
+    context_path = _required(root, 'acquisition-context.json')
     seal_path = _required(root, 'capture-seal.json')
     provenance = json.loads(provenance_path.read_text())
+    acquisition_context = json.loads(context_path.read_text())
     seal = json.loads(seal_path.read_text())
     if (provenance.get('provenance_kind') != 'native'
             or provenance.get('diagnostic_fixture') is not False
@@ -55,6 +64,9 @@ def _verify_original_capture(root, source_sha256):
             or any(code != 0 for code in seal.get('encoder_exit_codes', {}).values())
             or not set(CAMERAS).issubset(seal.get('encoder_exit_codes', {}))):
         raise ValueError('Original exit Native capture seal incomplete')
+    if (any(provenance.get(key) != value for key, value in expected.items()) or
+            any(acquisition_context.get(key) != value for key, value in expected.items())):
+        raise ValueError('Original exit Native capture/config binding differs')
     recorded = seal.get('sources')
     if not isinstance(recorded, dict):
         raise ValueError('Original exit Native capture sources missing')
@@ -63,8 +75,12 @@ def _verify_original_capture(root, source_sha256):
             raise ValueError('Original exit Native capture source differs: ' + name)
     if recorded.get('acquisition-provenance.json') != _file_sha(provenance_path):
         raise ValueError('Original exit Native provenance differs')
+    if recorded.get('acquisition-context.json') != _file_sha(context_path):
+        raise ValueError('Original exit Native acquisition context differs')
     return {'capture_seal_sha256': _file_sha(seal_path),
-            'acquisition_provenance_sha256': _file_sha(provenance_path)}
+            'acquisition_provenance_sha256': _file_sha(provenance_path),
+            'acquisition_context_sha256': _file_sha(context_path),
+            'candidate_config_sha256': config_hash}
 
 
 def _verify_motion_trace(trace_raw, poses_raw, frames_raw):
@@ -179,7 +195,8 @@ def observation(root):
     if not diagnostic:
         trace_raw = _required(root, 'trace.jsonl').read_bytes()
         source_sha256['trace.jsonl'] = _sha(trace_raw)
-    capture_binding = None if diagnostic else _verify_original_capture(root, source_sha256)
+    capture_binding = None if diagnostic else _verify_original_capture(
+        root, source_sha256, inventory.get('exit_mode'))
     required_status = 'synthetic_diagnostic' if diagnostic else 'independently_reviewed'
     if access.get('review_status') != required_status or device.get('review_status') != required_status:
         raise ValueError('Independent exit access/device reviews required')

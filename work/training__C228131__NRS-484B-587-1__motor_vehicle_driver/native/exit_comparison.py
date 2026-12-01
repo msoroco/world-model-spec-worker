@@ -3,8 +3,19 @@
 This unselected comparison is usable only after each candidate's saved source
 auditor has produced its own exit facts. It does not bind an actor to C62507.
 """
+import hashlib
+import json
+from pathlib import Path
+
 from exit_candidate import CAMERAS, ROUTE_ROADS
 from exit_finalize import AUTHORITY, observation
+
+
+def _config_sha256(mode):
+    path = Path(__file__).resolve().parents[1] / 'exit-candidate' / (mode + '.json')
+    config = json.loads(path.read_text())
+    return hashlib.sha256(json.dumps(config, sort_keys=True,
+        separators=(',', ':')).encode()).hexdigest()
 
 
 def compare_facts(indicated, outside):
@@ -29,11 +40,15 @@ def compare_facts(indicated, outside):
             raise ValueError(label + ' source-bound exit device visual review missing')
         if facts.get('source_kind') == 'original_native':
             binding = facts.get('original_capture_binding')
+            expected_mode = 'indicated_exit' if label == 'indicated' else 'outside_exit'
             if (not isinstance(binding, dict)
                     or not isinstance(binding.get('capture_seal_sha256'), str)
                     or len(binding['capture_seal_sha256']) != 64
                     or not isinstance(binding.get('acquisition_provenance_sha256'), str)
-                    or len(binding['acquisition_provenance_sha256']) != 64):
+                    or len(binding['acquisition_provenance_sha256']) != 64
+                    or not isinstance(binding.get('acquisition_context_sha256'), str)
+                    or len(binding['acquisition_context_sha256']) != 64
+                    or binding.get('candidate_config_sha256') != _config_sha256(expected_mode)):
                 raise ValueError(label + ' original exit capture binding missing')
             if (facts.get('original_device_pixels_verified') is not True
                     or not isinstance(review.get('frame_rgb_sha256'), str)
@@ -55,7 +70,6 @@ def compare_facts(indicated, outside):
                     or motion.get('trace_sha256') != facts.get('source_sha256', {}).get('trace.jsonl')):
                 raise ValueError(label + ' original exit motion trace join missing')
             occupancy = facts.get('road_occupancy')
-            expected_mode = 'indicated_exit' if label == 'indicated' else 'outside_exit'
             expected_highway, expected_road, expected_frontage = ROUTE_ROADS[expected_mode]
             if (not isinstance(occupancy, dict) or occupancy.get('frames') != 600
                     or occupancy.get('exit_mode') != expected_mode

@@ -14,7 +14,7 @@ import exit_geometry
 from exit_geometry import check as geometry_check, open_drive
 from exit_finalize import AUTHORITY, CAPTURED, _verify_original_capture, _verify_motion_trace, observation
 from exit_comparison import compare_facts
-from exit_runner import (check as runner_check, control as exit_control,
+from exit_runner import (check as runner_check, config_sha256, control as exit_control,
                          survey_exit_path, survey_native_connectivity)
 
 
@@ -106,41 +106,68 @@ class ExitCandidate(unittest.TestCase):
                 (root / name).write_bytes(('original ' + name).encode())
             hashes = {name: hashlib.sha256((root / name).read_bytes()).hexdigest()
                       for name in CAPTURED}
-            provenance = {'provenance_kind': 'native', 'diagnostic_fixture': False}
+            config = json.loads((Path(__file__).resolve().parents[1] /
+                'exit-candidate' / 'indicated_exit.json').read_text())
+            binding = {'case_id': config['case_id'], 'candidate_id': config['candidate_id'],
+                       'exit_mode': config['exit_mode'], 'config_sha256': config_sha256(config)}
+            provenance = {'provenance_kind': 'native', 'diagnostic_fixture': False,
+                          **binding}
             (root / 'acquisition-provenance.json').write_text(json.dumps(provenance) + '\n')
+            (root / 'acquisition-context.json').write_text(json.dumps(binding) + '\n')
             sources = dict(hashes)
             sources['acquisition-provenance.json'] = hashlib.sha256(
                 (root / 'acquisition-provenance.json').read_bytes()).hexdigest()
+            sources['acquisition-context.json'] = hashlib.sha256(
+                (root / 'acquisition-context.json').read_bytes()).hexdigest()
             seal = {'format': 'worker-sealed-capture', 'provenance_kind': 'native',
                     'diagnostic_fixture': False, 'frames': 600,
                     'restoration': {'restored': True},
                     'encoder_exit_codes': {name: 0 for name in CAMERAS},
                     'sources': sources}
             with self.assertRaisesRegex(ValueError, 'Missing original exit source'):
-                _verify_original_capture(root, hashes)
+                _verify_original_capture(root, hashes, 'indicated_exit')
             (root / 'capture-seal.json').write_text(json.dumps(seal) + '\n')
-            binding = _verify_original_capture(root, hashes)
-            self.assertEqual(len(binding['capture_seal_sha256']), 64)
+            capture_binding = _verify_original_capture(root, hashes, 'indicated_exit')
+            self.assertEqual(len(capture_binding['capture_seal_sha256']), 64)
+            with self.assertRaisesRegex(ValueError, 'capture/config binding differs'):
+                _verify_original_capture(root, hashes, 'outside_exit')
+            altered = json.loads(json.dumps(seal))
+            (root / 'acquisition-context.json').write_text(json.dumps({
+                **binding, 'config_sha256': '0' * 64}) + '\n')
+            with self.assertRaisesRegex(ValueError, 'capture/config binding differs'):
+                _verify_original_capture(root, hashes, 'indicated_exit')
+            (root / 'acquisition-context.json').write_text(json.dumps(binding) + '\n')
+            altered_provenance = {**provenance, 'exit_mode': 'outside_exit'}
+            (root / 'acquisition-provenance.json').write_text(json.dumps(altered_provenance) + '\n')
+            with self.assertRaisesRegex(ValueError, 'capture/config binding differs'):
+                _verify_original_capture(root, hashes, 'indicated_exit')
+            (root / 'acquisition-provenance.json').write_text(json.dumps(provenance) + '\n')
+            altered = json.loads(json.dumps(seal))
+            altered['sources']['acquisition-context.json'] = '0' * 64
+            (root / 'capture-seal.json').write_text(json.dumps(altered) + '\n')
+            with self.assertRaisesRegex(ValueError, 'acquisition context differs'):
+                _verify_original_capture(root, hashes, 'indicated_exit')
+            (root / 'capture-seal.json').write_text(json.dumps(seal) + '\n')
             altered = json.loads(json.dumps(seal))
             altered['sources']['overview.mkv'] = '0' * 64
             (root / 'capture-seal.json').write_text(json.dumps(altered) + '\n')
             with self.assertRaisesRegex(ValueError, 'capture source differs: overview.mkv'):
-                _verify_original_capture(root, hashes)
+                _verify_original_capture(root, hashes, 'indicated_exit')
             altered['sources']['overview.mkv'] = hashes['overview.mkv']
             altered['sources']['trace.jsonl'] = '0' * 64
             (root / 'capture-seal.json').write_text(json.dumps(altered) + '\n')
             with self.assertRaisesRegex(ValueError, 'capture source differs: trace.jsonl'):
-                _verify_original_capture(root, hashes)
+                _verify_original_capture(root, hashes, 'indicated_exit')
             altered = json.loads(json.dumps(seal))
             altered['restoration']['restored'] = False
             (root / 'capture-seal.json').write_text(json.dumps(altered) + '\n')
             with self.assertRaisesRegex(ValueError, 'capture seal incomplete'):
-                _verify_original_capture(root, hashes)
+                _verify_original_capture(root, hashes, 'indicated_exit')
             (root / 'capture-seal.json').write_text(json.dumps(seal) + '\n')
             provenance['diagnostic_fixture'] = True
             (root / 'acquisition-provenance.json').write_text(json.dumps(provenance) + '\n')
             with self.assertRaisesRegex(ValueError, 'capture seal incomplete'):
-                _verify_original_capture(root, hashes)
+                _verify_original_capture(root, hashes, 'indicated_exit')
 
     def test_original_motion_trace_joins_pose_frame_and_saved_speed(self):
         poses_raw, frames_raw, _, _ = make_sources('indicated_exit')
@@ -288,7 +315,11 @@ class ExitCandidate(unittest.TestCase):
                 'device_visible': True, 'exit_indication_visible': True}
             facts['original_capture_binding'] = {
                 'capture_seal_sha256': 'a' * 64,
-                'acquisition_provenance_sha256': 'b' * 64}
+                'acquisition_provenance_sha256': 'b' * 64,
+                'acquisition_context_sha256': 'c' * 64,
+                'candidate_config_sha256': config_sha256(json.loads(
+                    (Path(__file__).resolve().parents[1] / 'exit-candidate' /
+                     (mode + '.json')).read_text()))}
             facts['original_device_pixels_verified'] = True
             facts['video_decode_verified'] = True
             facts['source_decode_receipts'] = {name: {
@@ -309,6 +340,11 @@ class ExitCandidate(unittest.TestCase):
         indicated = shaped('indicated_exit')
         outside = shaped('outside_exit')
         self.assertEqual(compare_facts(indicated, outside)['source_kind'], 'original_native')
+        altered = json.loads(json.dumps(outside))
+        altered['original_capture_binding']['candidate_config_sha256'] = (
+            indicated['original_capture_binding']['candidate_config_sha256'])
+        with self.assertRaisesRegex(ValueError, 'capture binding missing'):
+            compare_facts(indicated, altered)
         for field in ('highway_road_id', 'branch_road_id', 'frontage_road_id'):
             altered = json.loads(json.dumps(outside))
             altered['road_occupancy'][field] = indicated['road_occupancy'][field]
@@ -361,7 +397,11 @@ class ExitCandidate(unittest.TestCase):
             compare_facts(original_shaped, original_shaped)
         original_shaped['original_capture_binding'] = {
             'capture_seal_sha256': 'a' * 64,
-            'acquisition_provenance_sha256': 'b' * 64}
+            'acquisition_provenance_sha256': 'b' * 64,
+            'acquisition_context_sha256': 'c' * 64,
+            'candidate_config_sha256': config_sha256(json.loads(
+                (Path(__file__).resolve().parents[1] / 'exit-candidate' /
+                 'indicated_exit.json').read_text()))}
         with self.assertRaisesRegex(ValueError, 'reviewed pixels missing'):
             compare_facts(original_shaped, original_shaped)
         original_shaped['original_device_pixels_verified'] = True
@@ -376,22 +416,32 @@ class ExitCandidate(unittest.TestCase):
         original_shaped['source_sha256'].update({
             name + '.mkv': hashlib.sha256(name.encode()).hexdigest() for name in CAMERAS})
         original_shaped['source_sha256']['trace.jsonl'] = 'd' * 64
+        outside_shaped = json.loads(json.dumps(original_shaped))
+        outside_shaped['original_capture_binding']['candidate_config_sha256'] = (
+            config_sha256(json.loads((Path(__file__).resolve().parents[1] /
+                'exit-candidate' / 'outside_exit.json').read_text())))
         with self.assertRaisesRegex(ValueError, 'motion trace join missing'):
-            compare_facts(original_shaped, original_shaped)
+            compare_facts(original_shaped, outside_shaped)
         original_shaped['motion_trace_join'] = {
             'trace_sha256': 'd' * 64, 'joined_frames': 600}
+        outside_shaped['motion_trace_join'] = dict(original_shaped['motion_trace_join'])
         with self.assertRaisesRegex(ValueError, 'road occupancy missing'):
-            compare_facts(original_shaped, original_shaped)
+            compare_facts(original_shaped, outside_shaped)
         original_shaped['road_occupancy'] = {
             'frames': 600, 'exit_mode': 'indicated_exit',
             'highway_road_id': 1, 'branch_road_id': 4,
             'frontage_road_id': 2, 'transition_frames': [100, 500],
             'road_ids_sha256': 'e' * 64}
-        altered = json.loads(json.dumps(original_shaped))
+        outside_shaped['road_occupancy'] = {
+            **original_shaped['road_occupancy'], 'exit_mode': 'outside_exit',
+            'highway_road_id': 6, 'branch_road_id': 5, 'frontage_road_id': 9}
+        outside_shaped['exit_events'][0]['within_indicated_exit'] = False
+        outside_shaped['exit_events'][0]['measured_center_x_m'] += 60
+        altered = json.loads(json.dumps(outside_shaped))
         altered['motion_trace_join']['trace_sha256'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'motion trace join missing'):
             compare_facts(original_shaped, altered)
-        altered = json.loads(json.dumps(original_shaped))
+        altered = json.loads(json.dumps(outside_shaped))
         altered['source_decode_receipts']['overview']['video_sha256'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'original exit source decode differs'):
             compare_facts(original_shaped, altered)

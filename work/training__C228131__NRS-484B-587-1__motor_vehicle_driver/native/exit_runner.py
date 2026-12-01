@@ -1,5 +1,6 @@
 """Unselected Native controlled-exit acquisition proposal; official authority remains for review."""
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -28,6 +29,12 @@ def check(config):
         raise ValueError('Controller steering gain invalid')
     return {'geometry': geometry, 'frames': FRAMES, 'source_cameras': CAMERAS,
             'original_physical_or_legal_status_verified': False}
+
+
+def config_sha256(config):
+    """Bind Native provenance to the exact reviewed candidate configuration."""
+    raw = json.dumps(config, sort_keys=True, separators=(',', ':')).encode()
+    return hashlib.sha256(raw).hexdigest()
 
 
 def footprint(actor):
@@ -169,6 +176,8 @@ def execute(config, output_dir, host, port):
         (output / 'road.xodr').write_text(mapping.to_opendrive())
         (output / 'acquisition-provenance.json').write_text(json.dumps({
             'provenance_kind': 'native', 'diagnostic_fixture': False,
+            'case_id': config['case_id'], 'candidate_id': config['candidate_id'],
+            'exit_mode': config['exit_mode'], 'config_sha256': config_sha256(config),
             'official_access_authority_reviewed': False,
             'physical_acceptance_claimed': False}, indent=2) + '\n')
         library = world.get_blueprint_library()
@@ -304,6 +313,7 @@ def execute(config, output_dir, host, port):
             seal_capture(output, frames=FRAMES, restoration=restoration, errors=[],
                 encoder_exit_codes={name: process.returncode for name, process in encoders.items()},
                 context={'case_id': config['case_id'], 'candidate_id': config['candidate_id'],
+                         'exit_mode': config['exit_mode'], 'config_sha256': config_sha256(config),
                          'access_and_device_authority': 'pending_independent_review', 'candidate_selection': 'unselected_scope_proposal'})
 
 
