@@ -66,6 +66,46 @@ def read_config(construction):
     return json.loads(source)
 
 
+def validate_original_row_join(raw, row, lawful, road, survey):
+    """Independently bind a saved comparison row to raw Native and named review."""
+    heads = {head['role']: head['id'] for head in survey.get('signal_actors', [])}
+    if set(heads) != {'red', 'arrow', 'cross'}:
+        raise ValueError('Original comparison signal survey absent')
+    signal = raw.get('signal_readback', {})
+    blueprint = str(raw.get('blueprint_id', '')).lower()
+    actor_class = 'moped' if 'vespa' in blueprint else 'motorcycle'
+    relation = raw.get('road_relation_from_original_body', {})
+    fields = {
+        'native_frame': raw.get('native_frame'),
+        'time_s': raw.get('time_s'),
+        'signal_actor_id': heads['red'],
+        'cross_signal_actor_id': heads['cross'],
+        'ego_face_observed': 'circular_red_green_left_arrow',
+        'cross_phase_observed': 'cross_' + str(signal.get('cross')),
+        'controller_cycle_count': raw.get('controller_cycle_count_from_readback'),
+        'actor_class_observed': actor_class,
+        'body_vertices_m': raw.get('body_vertices_m'),
+        'speed_mps': raw.get('speed_mps'),
+        'entered_intersection': relation.get('entered_intersection_by_body'),
+        'pedestrians_in_crosswalk': lawful.get('pedestrians_in_crosswalk'),
+        'lawful_traffic_conflict': lawful.get('lawful_traffic_conflict'),
+    }
+    if (raw.get('source_kind') != 'native_observation'
+            or signal.get('red') != 'red' or signal.get('arrow') != 'green'
+            or signal.get('cross') not in ('green', 'yellow', 'red')
+            or not blueprint.startswith('vehicle.')
+            or not any(token in blueprint for token in ('vespa', 'harley', 'kawasaki', 'yamaha'))
+            or raw.get('signal_actor_ids') != heads
+            or relation.get('source_map_sha256') != survey.get('map_sha256')
+            or road.get('signal_actor_id') != heads['red']
+            or road.get('cross_signal_actor_id') != heads['cross']
+            or any(row.get(key) != value for key, value in fields.items())
+            or row.get('detector_request_present') is not True
+            or row.get('detector_request_serviced') is not False
+            or row.get('other_device_prohibition_observed') is not False):
+        raise ValueError('Original comparison derived row differs from raw Native or review')
+
+
 def load_original(case_id, attempt, processing):
     """Load an actual saved attempt without using a fixture receipt path."""
     attempt, processing = Path(attempt), Path(processing)
@@ -116,15 +156,28 @@ def load_original(case_id, attempt, processing):
         raise ValueError('Original comparison source review missing or stale')
     rows = [json.loads(line) for line in (attempt / 'native_samples.jsonl').read_text().splitlines()]
     frames = [json.loads(line) for line in (attempt / 'video_frames.jsonl').read_text().splitlines()]
-    if len(rows) != 600 or len(frames) != 600 or any(
-            row['native_frame'] != frame['carla_frame'] or frame['video_frame'] != i or
-            abs(row['time_s'] - frame['time_s']) > 1e-8
-            for i, (row, frame) in enumerate(zip(rows, frames))):
+    cameras = ('overview', 'approach', 'reference_corner', 'driver_reference')
+    raw = [json.loads(line) for line in (attempt / 'native_raw_readback.jsonl').read_text().splitlines()]
+    if len(rows) != 600 or len(frames) != 600 or len(raw) != 600 or any(
+            row['native_frame'] != frame.get('native_frame', frame.get('carla_frame')) or
+            frame['video_frame'] != i or
+            abs(row['time_s'] - frame['time_s']) > 1e-8 or
+            source.get('camera_native_frames') != {name: row['native_frame'] for name in cameras} or
+            frame.get('camera_native_frames') != {name: row['native_frame'] for name in cameras}
+            for i, (source, row, frame) in enumerate(zip(raw, rows, frames))):
         raise ValueError('Original comparison frame join differs')
     road = read(attempt / 'road_geometry.json')
     if (road.get('original_source_sha256') != review['source_sha256'] or
             road.get('review_sha256') != hashes['source-review.json']):
         raise ValueError('Original comparison road review provenance differs')
+    lawful = review.get('lawful_conflict_by_frame')
+    survey = read(attempt / 'map-import-survey.json')
+    if len(raw) != 600 or not isinstance(lawful, list) or len(lawful) != 600:
+        raise ValueError('Original comparison raw or reviewed frame coverage differs')
+    for source, row, reviewed in zip(raw, rows, lawful):
+        if not isinstance(reviewed, dict):
+            raise ValueError('Original comparison reviewed participant frame absent')
+        validate_original_row_join(source, row, reviewed, road, survey)
     road_contract = {key: value for key, value in road.items() if key not in (
         'original_source_sha256', 'review_sha256', 'physical_detector_causation_verified',
         'signal_actor_id', 'cross_signal_actor_id')}
@@ -152,7 +205,8 @@ def validate_cycle_source(rows):
         native_frame, time_s = row.get('native_frame'), row.get('time_s')
         if (type(first_frame) is not int or type(native_frame) is not int
                 or native_frame != first_frame + index or type(time_s) not in (int, float)
-                or not math.isfinite(time_s) or time_s <= previous_time):
+                or not math.isfinite(time_s) or time_s <= previous_time
+                or (index and abs(time_s - previous_time - .05) > 1e-4)):
             raise ValueError('Comparison Native frame or time sequence differs at frame ' + str(index))
         previous_time = time_s
         phase = row.get('cross_phase_observed')
@@ -300,6 +354,10 @@ def prove():
         rows = [dict(row) for row in right['rows']]
         rows[40]['time_s'] = rows[39]['time_s']
         return left, {**right, 'rows': rows}
+    def bad_time_step(left, right):
+        rows = [dict(row) for row in right['rows']]
+        rows[40]['time_s'] += .01
+        return left, {**right, 'rows': rows}
     def bad_phase(left, right):
         rows = [dict(row) for row in right['rows']]
         rows[40]['cross_phase_observed'] = 'cross_red'
@@ -322,10 +380,53 @@ def prove():
     reject(bad_cycle, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'cycle count differs')
     reject(bad_native_frame, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'Native frame or time sequence')
     reject(bad_time, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'Native frame or time sequence')
+    reject(bad_time_step, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'Native frame or time sequence')
     reject(bad_phase, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'incomplete phase cycle')
     reject(bad_prohibition, sources['probe_1'], sources['probe_2'], 'cycle_wait', 'prohibiting-device source')
     reject(bad_yield, sources['yield_wait_for_clearance'], sources['yield_enter_during_occupancy'],
            'yield_clearance', 'changed participant schedule')
+    raw = {'source_kind': 'native_observation', 'native_frame': 1, 'time_s': .05,
+           'signal_readback': {'red': 'red', 'arrow': 'green', 'cross': 'green'},
+           'blueprint_id': 'vehicle.harley-davidson.low_rider',
+           'signal_actor_ids': {'red': 1, 'arrow': 2, 'cross': 3},
+           'controller_cycle_count_from_readback': 0,
+           'road_relation_from_original_body': {
+               'source_map_sha256': 'map', 'entered_intersection_by_body': False},
+           'body_vertices_m': [[0, 0, 0]] * 8, 'speed_mps': 0.0}
+    reviewed = {'pedestrians_in_crosswalk': False, 'lawful_traffic_conflict': False}
+    road = {'signal_actor_id': 1, 'cross_signal_actor_id': 3}
+    survey = {'signal_actors': [{'role': key, 'id': value} for key, value in
+                                raw['signal_actor_ids'].items()], 'map_sha256': 'map'}
+    row = {'native_frame': 1, 'time_s': .05, 'signal_actor_id': 1,
+           'cross_signal_actor_id': 3,
+           'ego_face_observed': 'circular_red_green_left_arrow',
+           'cross_phase_observed': 'cross_green', 'controller_cycle_count': 0,
+           'actor_class_observed': 'motorcycle',
+           'body_vertices_m': raw['body_vertices_m'], 'speed_mps': 0.0,
+           'entered_intersection': False, 'pedestrians_in_crosswalk': False,
+           'lawful_traffic_conflict': False, 'detector_request_present': True,
+           'detector_request_serviced': False,
+           'other_device_prohibition_observed': False}
+    validate_original_row_join(raw, row, reviewed, road, survey)
+    for changed, field, value in ((raw, 'native_frame', 2),
+                                  (raw, 'controller_cycle_count_from_readback', 1),
+                                  (raw, 'speed_mps', 2.0),
+                                  (row, 'detector_request_serviced', True),
+                                  (reviewed, 'pedestrians_in_crosswalk', True),
+                                  (survey, 'map_sha256', 'changed')):
+        mutation = json.loads(json.dumps(changed))
+        mutation[field] = value
+        args = [raw, row, reviewed, road, survey]
+        args[{id(raw): 0, id(row): 1, id(reviewed): 2,
+              id(survey): 4}[id(changed)]] = mutation
+        try:
+            validate_original_row_join(*args)
+        except ValueError as error:
+            if 'derived row differs' not in str(error):
+                raise
+            negatives += 1
+        else:
+            raise ValueError('Original Native source-join mutation was accepted')
     value = {'format': 'c111071-selected-comparison-cpu-v3', 'passed': True,
              'manifest_sha256': sha(ROOT / 'execution-manifest.json'),
              'comparisons': pairs, 'negative_mutations_rejected': negatives,

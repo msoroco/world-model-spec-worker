@@ -140,9 +140,12 @@ class SourcePreflightTest(unittest.TestCase):
             camera.write_bytes(b'unit-test-camera')
             stream = {'nb_read_frames': '600', 'width': 1920,
                       'height': 1080, 'r_frame_rate': '20/1'}
-            def probe(*_args, **_kwargs):
+            pts = [{'best_effort_timestamp_time': f'{index / 20:.3f}'}
+                   for index in range(600)]
+            def probe(args, **_kwargs):
                 return SimpleNamespace(returncode=0,
-                                       stdout=json.dumps({'streams': [stream]}))
+                    stdout=json.dumps({'frames': pts} if '-show_frames' in args else
+                                      {'streams': [stream]}))
             with mock.patch('saved_native.subprocess.run', side_effect=probe):
                 self.assertEqual(_decode(camera, (1920, 1080))['frames'], 600)
                 stream['width'] = 1280
@@ -157,6 +160,11 @@ class SourcePreflightTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'full decode differs'):
                     _decode(camera, (1920, 1080))
             stream['r_frame_rate'] = '20/1'
+            pts[300]['best_effort_timestamp_time'] = '15.100'
+            with mock.patch('saved_native.subprocess.run', side_effect=probe):
+                with self.assertRaisesRegex(ValueError, 'presentation time differs'):
+                    _decode(camera, (1920, 1080))
+            pts[300]['best_effort_timestamp_time'] = '15.000'
             def broken_pixels(args, **kwargs):
                 if args[0] == 'ffmpeg':
                     return SimpleNamespace(returncode=1, stdout='', stderr='bad pixels')
@@ -326,12 +334,22 @@ class SourcePreflightTest(unittest.TestCase):
         self.assertTrue(measured['engineering_geometry_matched'])
         self.assertTrue(measured['continuous_original_trajectory_checked'])
         self.assertEqual(measured['connector_road_id'], 11 if behavior == 'obey' else 12)
+        self.assertEqual(measured['observed_road_sequence'],
+                         [1, 11 if behavior == 'obey' else 12, exit_road])
         self.assertFalse(measured['official_sign_authorization_verified'])
+        native[250]['native_road_id'] = exit_road
+        with self.assertRaisesRegex(ValueError, 'road sequence'):
+            assess_geometry(native, config)
+        native[250]['native_road_id'] = 11 if behavior == 'obey' else 12
+        native[400]['native_road_id'] = 11 if behavior == 'obey' else 12
+        with self.assertRaisesRegex(ValueError, 'road sequence'):
+            assess_geometry(native, config)
+        native[400]['native_road_id'] = exit_road
         native[250]['native_road_id'] = 1
         for row in native:
             if row['native_road_id'] == (11 if behavior == 'obey' else 12):
                 row['native_road_id'] = 1
-        with self.assertRaisesRegex(ValueError, 'junction connector'):
+        with self.assertRaisesRegex(ValueError, 'road sequence'):
             assess_geometry(native, config)
         for row in native[221:300]:
             row['native_road_id'] = 11 if behavior == 'obey' else 12
@@ -347,7 +365,7 @@ class SourcePreflightTest(unittest.TestCase):
             for row in native[550:570]:
                 row['native_heading_deg'] = exit_heading
         native[550]['native_road_id'] = 9
-        with self.assertRaisesRegex(ValueError, 'destination road'):
+        with self.assertRaisesRegex(ValueError, 'road sequence'):
             assess_geometry(native, config)
         native[550]['native_road_id'] = exit_road
         for row in native[550:570]:

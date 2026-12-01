@@ -10,6 +10,7 @@ from exit_geometry import check as geometry_check, open_drive
 from exit_candidate import EXIT_X_M, FRAMES, RATE_HZ, target
 
 CAMERAS = ('overview', 'approach', 'reference_corner', 'driver_reference')
+SURVEY_FRAMES = (0, FRAMES // 2, FRAMES - 1)
 
 
 def check(config):
@@ -54,6 +55,30 @@ def control(config, frame, subject):
             'requested_speed_mps': request['target_speed_mps']}
 
 
+def survey_exit_path(mapping, carla_module, mode):
+    """Verify each requested path reaches its own paved Native exit road."""
+    expected_road = {'indicated_exit': 4, 'outside_exit': 5}[mode]
+    survey = []
+    for frame in SURVEY_FRAMES:
+        request = target(mode, frame)
+        x, y = request['x_m'], request['y_m']
+        waypoint = mapping.get_waypoint(
+            carla_module.Location(x=x, y=y, z=1.4), project_to_road=True,
+            lane_type=carla_module.LaneType.Driving)
+        if waypoint is None:
+            raise RuntimeError('Native exit-point road survey failed')
+        distance = math.hypot(waypoint.transform.location.x - x,
+                              waypoint.transform.location.y - y)
+        if distance > 3.0:
+            raise RuntimeError('Native exit-point road survey projected too far')
+        if frame == FRAMES // 2 and waypoint.road_id != expected_road:
+            raise RuntimeError('Native exit midpoint uses wrong paved road')
+        survey.append({'frame': frame, 'x_m': x, 'y_m': y,
+                       'road_id': waypoint.road_id, 'lane_id': waypoint.lane_id,
+                       'waypoint_distance_m': distance})
+    return survey
+
+
 def execute(config, output_dir, host, port):
     import carla
     from pipeline_capture import PipelineCapture
@@ -88,19 +113,7 @@ def execute(config, output_dir, host, port):
         settings.max_substeps = 10
         world.apply_settings(settings)
         mapping = world.get_map()
-        survey = []
-        for x, y in ((-20, 0), (0, -3.5), (20, -9), (60, -3.5)):
-            wp = mapping.get_waypoint(carla.Location(x=x, y=y, z=1.4),
-                                      project_to_road=True, lane_type=carla.LaneType.Driving)
-            if wp is None:
-                raise RuntimeError('Native exit-point road survey failed')
-            distance = math.hypot(wp.transform.location.x-x,
-                                  wp.transform.location.y-y)
-            if distance > 3.0:
-                raise RuntimeError('Native exit-point road survey projected too far')
-            survey.append({'x_m': x, 'y_m': y, 'road_id': wp.road_id,
-                           'lane_id': wp.lane_id,
-                           'waypoint_distance_m': distance})
+        survey = survey_exit_path(mapping, carla, config['exit_mode'])
         (output / 'road.xodr').write_text(mapping.to_opendrive())
         (output / 'acquisition-provenance.json').write_text(json.dumps({
             'provenance_kind': 'native', 'diagnostic_fixture': False,

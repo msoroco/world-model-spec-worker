@@ -1,6 +1,26 @@
 # Full-train delivery return
 
-Current checkpoint: 2026-11-30. Earlier detailed progress is preserved in [the dated archive](RETURN-REPORT-archive-2026-11-27-1052.md), SHA-256 `bd1dd58fa04057ec71a3a9db827e55e44394edd373cc3944f0d6b496f1c36f86`. Dated sections below retain prior evidence; this section is authoritative for current counts.
+Current checkpoint: 2026-12-01. Earlier detailed progress is preserved in [the dated archive](RETURN-REPORT-archive-2026-11-27-1052.md), SHA-256 `bd1dd58fa04057ec71a3a9db827e55e44394edd373cc3944f0d6b496f1c36f86`. Dated sections below retain prior evidence; this section is authoritative for current counts.
+
+## 2026-12-01 CPU construction continuation
+
+Current batch inventory: 246 ready and 7 partial of 253. No new ready assignment or batch-wide strict gate pass is claimed. Pinned runtime verification, CPU preflight and update notice check passed; update version 16 has no pauses. The lead independently reran the exact scoped strict gate for each changed package; all seven exited 1 at `Preparation acceptance failed: partial/missing packages remain` because each result remains truthfully partial. Scoped `--complete` passed for every changed package.
+
+C150142 now has an assignment-local post-materialization stage for the selected 36,122-frame `tour_bus_above/fallback3` synthetic source. It ran pinned `runtime.py fixture` for the compact trace/map and four cameras, then expanded the source-bound actor, capture, frame-index and graph archives into the same scratch fixture and checked every original/replay, actor, four-camera and graph frame join. Its returned source-stage proof SHA-256 is `fe7f0081ba0e409fd06357990a742c0649dab7746a7b21898aafe7496ab02027`; changed-map and nonfresh-output negatives pass in boundary receipt SHA-256 `2c9f038c970850c3246a4a39495fba4115c36c36c063259c0e171d734db1074d`. Script SHA-256 is `8c83ac4cff3db51f9441356f13ee52e957180400043425face0d5da8816fb71e`. This is a post-materialization diagnostic stage: pinned `runtime.py compatibility` does not invoke it, so none of the 64 official long positive/negative chains is complete. C150142 remains partial.
+
+C104538 strengthened the staged signed left/right path audit to require each of 600 observed Native road readbacks to follow approach road 1, the correct connector 11 or 12, then exit road 2, 3 or 4, rejecting early exit and reentry. Four exact offline constructions and 17 assignment tests passed. Staged manifest SHA-256 `8a76b4fef1888c9a5a5e2e2c9649f7baaf5d7f276dad5602e37cf3c6f9968b10`; proof index SHA-256 `f604977add29df6b92530e41d618f436d7f93eb10112ba5daf04a9402909684e`. Frozen actor/set eligibility leaves left/right cases unselected; C104538 remains partial.
+
+C111071 added a 75-sample, 20 Hz opposite-turn motion auditor composing two-cycle/yield and lane-center checks, with eight damaged-source negatives. Auditor SHA-256 `caded9ed73d151ad5688792a05004ca2fd8cd4b2f04cd84ca1ab2af363cf408f`; proof SHA-256 `583896b42692cab5a3d4d0e09fe93912c6ee50f729480188f2a1d6dc2a8e6fc2`. The opposite-turn branch still lacks an actor-eligible frozen binding or accepted reuse; C111071 remains partial.
+
+C230207 added an independent saved-source operator association check: all 600 walking observations must stay within planned range, and a mounted operator's maximum measured separation must stay within the reviewed mount offset plus 0.75 m. Drift, detachment, missing and nonfinite source negatives pass; 38 Native tests and four conditional offline scaffolds pass. Auditor SHA-256 `6ede84d8aaf663b53a65d45a529af0873f815171c1481ca96fe6e68b9e2d1457`; rebuilt conditional manifest SHA-256 `07941a5be011484232e5effb4ec7a126635334e77a101e5fb6a2d579062a3639`. Electric cases remain unselected pending reviewed loadable assets and blueprint readback; C230207 remains partial.
+
+C227853 added checks that original approaching-traffic actor centers stay inside nondegenerate measured body envelopes. Synthetic positive and 48 damaging boundary/bridge mutations pass. Frozen candidate registry has no motor-vehicle eligible off-highway entry cell, so the entry case remains unselected and C227853 partial.
+
+C230266 repaired a concrete Native factory mismatch: no-signal electric variants now use the same speaker environment key as signal variants, avoiding a `None` lookup and preserving fixed comparison context. Factory-config checks across four comparisons and 16 CPU tests pass. Electric asset/class sources remain unverified and its six electric cases unselected; C230266 remains partial.
+
+C228131 repaired its exit runner's preflight survey: coordinates now follow the authored ramp centerlines at frames 0, 300 and 599, require road 4 for the indicated exit or road 5 for outside exit, and reject wrong-road or more than 3 m projection. Twelve package tests pass; runner SHA-256 `dd765557720dedb887aad32a6b5e7159167e307ca664e3894727964eb67d103d`. Frozen enter-road assignment and exit cells lack motor-vehicle actor eligibility, leaving the exit case unselected and C228131 partial.
+
+Returned-file hygiene: removed six generated `__pycache__` directories from `work/` and scanned 6,936 files across the seven changed assignment directories and this report. All are UTF-8 text, at most 2 MiB, with no trailing whitespace, conflict markers or blank EOF lines. The largest is 2,068,717 bytes. The preflight was rerun with temporary and Matplotlib directories under `.runtime-work/` and passed.
 
 ## 2026-11-30 next CPU continuation
 

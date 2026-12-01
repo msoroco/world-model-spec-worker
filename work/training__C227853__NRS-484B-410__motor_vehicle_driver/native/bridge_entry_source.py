@@ -49,6 +49,13 @@ def participant(value, label):
         else:
             require(isinstance(points, list) and len(points) == length and
                     all(number(v) for v in points), label + ' original pose missing')
+    xs = [point[0] for point in value['body_xy_m']]
+    ys = [point[1] for point in value['body_xy_m']]
+    center = value['center_xy_m']
+    require(min(xs) < max(xs) and min(ys) < max(ys) and
+            min(xs) <= center[0] <= max(xs) and
+            min(ys) <= center[1] <= max(ys),
+            label + ' original center differs from body envelope')
     require(abs(math.hypot(*value['velocity_xy_mps']) - value['speed_mps']) < 1e-5,
             label + ' speed differs from original velocity')
 

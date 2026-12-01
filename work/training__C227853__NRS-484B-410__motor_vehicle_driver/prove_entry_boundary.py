@@ -90,6 +90,8 @@ def main():
             'changed_traffic_identity': ('trace', lambda x: x[2]['approaching_traffic'][0].update(actor_id=9)),
             'changed_traffic_time': ('trace', lambda x: x[2]['approaching_traffic'][0].update(native_frame=999)),
             'changed_traffic_velocity': ('trace', lambda x: x[2]['approaching_traffic'][0].update(speed_mps=99)),
+            'traffic_center_outside_body': ('trace', lambda x: x[2]['approaching_traffic'][0].update(center_xy_m=[999, 1])),
+            'traffic_body_collapsed': ('trace', lambda x: x[2]['approaching_traffic'][0].update(body_xy_m=[[3, 1]] * 4)),
             'bad_time': ('trace', lambda x: x[2].update(time_s=0.04)),
             'nonfinite_time': ('trace', lambda x: x[2].update(time_s=float('nan'))),
             'missing_movement_observation': ('trace', lambda x: x[1].pop('ego_moving')),

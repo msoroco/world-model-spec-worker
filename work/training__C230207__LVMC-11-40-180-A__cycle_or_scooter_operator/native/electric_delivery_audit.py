@@ -1,6 +1,7 @@
 """Independent saved electric-device delivery audit for original Native evidence."""
 import argparse
 import json
+import math
 from pathlib import Path
 
 from delivery_audit import (VIEWS, SOURCES, check_sealed_sources, decode,
@@ -48,6 +49,56 @@ def review_original(review, kind, behavior, binding, source_hashes, video_hashes
             'Original electric review source or pixels changed')
 
 
+def check_operator_association(observed, context, behavior):
+    """Require recorded positions to keep the operator with the device."""
+    separation = observed.get('operator_cycle_separation_max_m')
+    require(type(separation) in (int, float) and math.isfinite(separation),
+            'Original electric operator separation source missing')
+    if behavior == 'walk_cycle':
+        require(observed.get('operator_cycle_association_source_complete') is True and
+                observed.get('operator_cycle_association_within_plan') is True,
+                'Original walking electric operator left planned device association')
+    else:
+        mount = context.get('operator_mount_review')
+        require(isinstance(mount, dict) and
+                isinstance(mount.get('offset_xyz_m'), list) and
+                len(mount['offset_xyz_m']) == 3,
+                'Original mounted electric operator placement source missing')
+        x, y = mount['offset_xyz_m'][:2]
+        require(type(x) in (int, float) and type(y) in (int, float) and
+                math.isfinite(x) and math.isfinite(y) and
+                separation <= math.hypot(x, y) + 0.75,
+                'Original mounted electric operator detached from device')
+
+
+def check_mounted_pose_geometry(poses, context):
+    """Join every saved operator position to the reviewed rigid mount offset."""
+    mount = context.get('operator_mount_review', {})
+    offset = mount.get('offset_xyz_m') if isinstance(mount, dict) else None
+    require(context.get('operator_attachment_mode') == 'rigid_relative' and
+            isinstance(offset, list) and len(offset) == 3 and
+            all(type(v) in (int, float) and math.isfinite(v) for v in offset) and
+            len(poses) == 600,
+            'Original mounted electric operator geometry source missing')
+    for row in poses:
+        xy = row.get('rider_xy_m')
+        op_xy = row.get('operator_xy_m')
+        z = row.get('rider_z_m')
+        op_z = row.get('operator_z_m')
+        yaw = row.get('rider_yaw_deg')
+        require(isinstance(xy, list) and len(xy) == 2 and
+                isinstance(op_xy, list) and len(op_xy) == 2 and
+                all(type(v) in (int, float) and math.isfinite(v)
+                    for v in [*xy, *op_xy, z, op_z, yaw]),
+                'Original mounted electric operator pose source missing')
+        angle = math.radians(yaw)
+        expected = (xy[0] + offset[0] * math.cos(angle) - offset[1] * math.sin(angle),
+                    xy[1] + offset[0] * math.sin(angle) + offset[1] * math.cos(angle),
+                    z + offset[2])
+        require(math.dist(expected, (*op_xy, op_z)) <= 0.75,
+                'Original mounted electric operator differs from reviewed placement')
+
+
 def audit(attempt, case):
     kind, behavior = case_identity(case)
     root = Path(attempt).resolve()
@@ -61,12 +112,15 @@ def audit(attempt, case):
                        paths['video_frames.jsonl'])
     require(observed['sidewalk_occupied_frames'] > 0,
             'Original electric sidewalk occupancy source absent')
+    check_operator_association(observed, context, behavior)
     trace = [json.loads(line) for line in paths['trace.jsonl'].read_text().splitlines()]
     poses = [json.loads(line) for line in paths['bicycle-poses.jsonl'].read_text().splitlines()]
     require(len(trace) == len(poses) == 600 and all(
         trace[i].get('frame') == poses[i].get('native_frame') and
         abs(trace[i].get('time_s', -1) - poses[i]['time_s']) < 1e-6
         for i in range(600)), 'Original electric actor and trace join failed')
+    if behavior == 'mounted_sidewalk':
+        check_mounted_pose_geometry(poses, context)
     videos = {name: decode(source(root, name + '.mkv'),
                            (1920, 1080) if name == 'overview' else (1280, 720))
               for name in VIEWS}

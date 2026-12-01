@@ -58,8 +58,7 @@ def build(inventory_path):
                        'pause_window_frames': [80, 110] if item['requested_yield_pause'] else [0, 0],
                        'target_request': {'pause_requested': item['requested_yield_pause'],
                                           'signal_requested': item['requested_signal']},
-                       'rider_speaker_alsa_device_env': 'C230266_SPEAKER_ALSA_DEVICE'
-                       if item['requested_signal'] else None})
+                       'rider_speaker_alsa_device_env': 'C230266_SPEAKER_ALSA_DEVICE'})
         entries.append({'case_id': case_id, 'device_class': device_class,
                         'config': config, 'status': 'conditional_unselected'})
     if len(entries) != 6 or {e['device_class'] for e in entries} != set(REQUIRED):

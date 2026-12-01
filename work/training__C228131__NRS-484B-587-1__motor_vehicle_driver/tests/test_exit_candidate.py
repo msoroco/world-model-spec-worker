@@ -11,7 +11,7 @@ from exit_candidate import CAMERAS, FRAMES, measure, target
 from exit_geometry import check as geometry_check
 from exit_finalize import AUTHORITY, observation
 from exit_comparison import compare_facts
-from exit_runner import check as runner_check, control as exit_control
+from exit_runner import check as runner_check, control as exit_control, survey_exit_path
 
 
 def make_sources(mode):
@@ -48,6 +48,39 @@ def make_sources(mode):
 
 
 class ExitCandidate(unittest.TestCase):
+    def test_native_survey_tracks_both_authored_exit_centerlines(self):
+        carla = SimpleNamespace(
+            Location=lambda **values: SimpleNamespace(**values),
+            LaneType=SimpleNamespace(Driving='driving'))
+
+        class Map:
+            def __init__(self, middle_road, offset=0):
+                self.middle_road = middle_road
+                self.offset = offset
+                self.calls = []
+
+            def get_waypoint(self, point, **kwargs):
+                self.calls.append((point.x, point.y, kwargs))
+                road_id = self.middle_road if len(self.calls) == 2 else 1
+                return SimpleNamespace(
+                    road_id=road_id, lane_id=-1,
+                    transform=SimpleNamespace(location=SimpleNamespace(
+                        x=point.x + self.offset, y=point.y)))
+
+        for mode, road_id in (('indicated_exit', 4), ('outside_exit', 5)):
+            with self.subTest(mode=mode):
+                mapping = Map(road_id)
+                survey = survey_exit_path(mapping, carla, mode)
+                self.assertEqual([row['frame'] for row in survey], [0, 300, 599])
+                self.assertEqual(survey[1]['road_id'], road_id)
+                self.assertAlmostEqual(survey[1]['x_m'], target(mode, 300)['x_m'])
+                self.assertAlmostEqual(survey[1]['y_m'], target(mode, 300)['y_m'])
+                self.assertEqual(mapping.calls[1][2]['lane_type'], 'driving')
+                with self.assertRaisesRegex(RuntimeError, 'wrong paved road'):
+                    survey_exit_path(Map(5 if road_id == 4 else 4), carla, mode)
+                with self.assertRaisesRegex(RuntimeError, 'projected too far'):
+                    survey_exit_path(Map(road_id, offset=4), carla, mode)
+
     def test_unselected_exit_comparison_checks_fixed_sources_and_contrast(self):
         indicated = measure(*make_sources('indicated_exit'))
         outside = measure(*make_sources('outside_exit'))

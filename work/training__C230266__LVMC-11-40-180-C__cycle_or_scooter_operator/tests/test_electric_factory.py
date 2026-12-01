@@ -10,6 +10,7 @@ PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE))
 from electric_case_factory import build
+from electric_original_comparison_audit import PAIRS, compare
 
 
 class ConditionalFactoryChecks(unittest.TestCase):
@@ -38,6 +39,26 @@ class ConditionalFactoryChecks(unittest.TestCase):
             result = build(inventory)
             self.assertFalse(result['delivery_ready'])
             self.assertEqual(len(result['cases']), 6)
+            configs = {entry['case_id']: entry['config'] for entry in result['cases']}
+            for pair, (first, second, changed) in PAIRS.items():
+                ca = configs[PACKAGE.name + '__' + first]
+                cb = configs[PACKAGE.name + '__' + second]
+                self.assertEqual(ca['rider_speaker_alsa_device_env'],
+                                 cb['rider_speaker_alsa_device_env'])
+                ma = {'first_full_ahead_frame': 400, 'first_rider_pause_frame': 80,
+                      'first_microphone_pulse_video_frame_approx': 80}
+                mb = dict(ma)
+                if changed == 'signal_frame':
+                    mb['first_microphone_pulse_video_frame_approx'] = None
+                else:
+                    mb['first_rider_pause_frame'] = None
+                def item(config, measured):
+                    return {'config': config, 'result': {'measured_values': measured},
+                            'road_sha256': 'same-road', 'map': {'lane_id': -2},
+                            'source_result_sha256': 'synthetic-result',
+                            'delivery_receipt_sha256': 'synthetic-receipt',
+                            'electric_evidence_sha256': 'synthetic-electric'}
+                self.assertTrue(compare(pair, item(ca, ma), item(cb, mb))['passed'])
             for device_class in ('electric_bicycle', 'electric_scooter'):
                 group = [entry['config'] for entry in result['cases']
                          if entry['device_class'] == device_class]

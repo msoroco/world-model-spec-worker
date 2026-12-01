@@ -95,6 +95,9 @@ def main():
             'cadence_changed': lambda a, f: (a[1].update(time_s=9), f[1].update(time_s=9)),
             'row_missing': lambda a, f: a.pop(),
             'nonfinite_velocity': lambda a, f: a[1]['actors']['ego']['velocity_xy_mps'].__setitem__(0, float('nan')),
+            'ego_center_outside_body': lambda a, f: a[1]['actors']['ego'].update(center_xy_m=[999, -4]),
+            'traffic_center_outside_body': lambda a, f: a[1]['actors']['approach_1'].update(center_xy_m=[999, 2]),
+            'traffic_body_collapsed': lambda a, f: a[1]['actors']['approach_2'].update(body_xy_m=[[0, 0]] * 4),
         }
         rejected = {}
         for label, mutate in mutations.items():
@@ -122,7 +125,8 @@ def main():
                 ('bridged_traffic_missing', lambda rows: rows[201]['approaching_traffic'].pop()),
                 ('bridged_traffic_stale_frame', lambda rows: rows[201]['approaching_traffic'][0].update(native_frame=999)),
                 ('bridged_traffic_identity_swap', lambda rows: rows[201]['approaching_traffic'][0].update(actor_id=99)),
-                ('bridged_traffic_speed_changed', lambda rows: rows[201]['approaching_traffic'][0].update(speed_mps=99))):
+                ('bridged_traffic_speed_changed', lambda rows: rows[201]['approaching_traffic'][0].update(speed_mps=99)),
+                ('bridged_traffic_center_outside_body', lambda rows: rows[201]['approaching_traffic'][0].update(center_xy_m=[999, 2]))):
             altered = copy.deepcopy(positive['rows'])
             change(altered)
             (root / 'trace.jsonl').write_bytes(lines(altered))

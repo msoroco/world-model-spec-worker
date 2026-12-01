@@ -265,6 +265,7 @@ def execute(output_dir, host, port, behavior):
                     'time_s': relative_time, 'native_elapsed_seconds': absolute_time,
                     'rider_xy_m': [transform.location.x, transform.location.y],
                     'rider_z_m': transform.location.z,
+                    'rider_yaw_deg': transform.rotation.yaw,
                     'velocity_xy_mps': [velocity.x, velocity.y],
                     'rider_actor_id': bicycle.id, 'rider_blueprint_id': bicycle.type_id,
                     'mounted_posture': 'unverified', 'machine_class': machine_class,
@@ -273,6 +274,8 @@ def execute(output_dir, host, port, behavior):
                     'operator_actor_id': operator.id if operator is not None else None,
                     'operator_blueprint_id': operator.type_id if operator is not None else None,
                     'operator_xy_m': [operator_transform.location.x, operator_transform.location.y]
+                    if operator_transform is not None else None,
+                    'operator_z_m': operator_transform.location.z
                     if operator_transform is not None else None,
                     'operator_velocity_xy_mps': [operator_velocity.x, operator_velocity.y]
                     if operator_velocity is not None else None}) + '\n')

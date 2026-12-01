@@ -113,6 +113,13 @@ def audit(manifest_path, trace_path):
                 raise ValueError('Original approaching traffic observation invalid')
             identities.append(actor['actor_id'])
             other = actor['body_xy_m']
+            xs = [vertex[0] for vertex in other]
+            ys = [vertex[1] for vertex in other]
+            center = actor['center_xy_m']
+            if (min(xs) >= max(xs) or min(ys) >= max(ys) or
+                    not min(xs) <= center[0] <= max(xs) or
+                    not min(ys) <= center[1] <= max(ys)):
+                raise ValueError('Original approaching traffic center differs from body envelope')
             dx = max(0, min(p[0] for p in other) - max(p[0] for p in body),
                      min(p[0] for p in body) - max(p[0] for p in other))
             dy = max(0, min(p[1] for p in other) - max(p[1] for p in body),

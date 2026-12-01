@@ -86,6 +86,11 @@ def build():
                 'original_asset_review_required': True,
                 'source_bound_rider_mount_review_required': behavior == 'mounted_sidewalk',
                 'original_operator_actor_required': True,
+                'mounted_pose_geometry_fields':
+                    ['rider_xy_m', 'rider_z_m', 'rider_yaw_deg',
+                     'operator_xy_m', 'operator_z_m']
+                    if behavior == 'mounted_sidewalk' else [],
+                'mounted_pose_geometry_join_required': behavior == 'mounted_sidewalk',
                 'original_pixel_review_required': True,
                 'selected_for_delivery': False,
             }
@@ -115,6 +120,7 @@ def build():
             proposal['mechanisms'] = [
                 'source-reviewed live electric device blueprint required before spawn',
                 'source-bound rider placement and distinct operator actor required for mounted cases',
+                'per-frame mounted operator position joined to rotated reviewed rider placement',
                 'original Native actor pose, operator association and four cameras',
                 'named sidewalk/sign survey and physical pixels require local review',
             ]

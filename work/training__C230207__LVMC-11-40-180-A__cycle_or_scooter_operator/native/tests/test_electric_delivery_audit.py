@@ -1,7 +1,9 @@
 """Independent electric acceptance gate tests using synthetic review metadata."""
 import unittest
 
-from electric_delivery_audit import ASSIGNMENT, case_identity, review_original
+from electric_delivery_audit import (ASSIGNMENT, case_identity,
+                                     check_mounted_pose_geometry,
+                                     check_operator_association, review_original)
 
 
 class ElectricDeliveryAuditTests(unittest.TestCase):
@@ -69,3 +71,41 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
                 review_original({**self.review, **changed}, 'electric_scooter',
                                 'mounted_sidewalk', self.binding,
                                 self.sources, self.videos)
+
+    def test_walking_operator_must_stay_with_device(self):
+        observed = {'operator_cycle_separation_max_m': 1.2,
+                    'operator_cycle_association_source_complete': True,
+                    'operator_cycle_association_within_plan': True}
+        self.assertIsNone(check_operator_association(observed, {}, 'walk_cycle'))
+        for changed in ({'operator_cycle_association_source_complete': False},
+                        {'operator_cycle_association_within_plan': False},
+                        {'operator_cycle_separation_max_m': float('nan')}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                check_operator_association({**observed, **changed}, {}, 'walk_cycle')
+
+    def test_mounted_operator_must_stay_near_reviewed_mount(self):
+        context = {'operator_mount_review': {'offset_xyz_m': [0.5, 0.1, 1.0]}}
+        self.assertIsNone(check_operator_association(
+            {'operator_cycle_separation_max_m': 0.7}, context, 'mounted_sidewalk'))
+        for observed, source in (({'operator_cycle_separation_max_m': 2.0}, context),
+                                 ({'operator_cycle_separation_max_m': 0.7}, {}),
+                                 ({'operator_cycle_separation_max_m': float('inf')}, context)):
+            with self.subTest(observed=observed, source=source), self.assertRaises(ValueError):
+                check_operator_association(observed, source, 'mounted_sidewalk')
+
+    def test_each_mounted_operator_pose_joins_rotated_reviewed_offset(self):
+        context = {'operator_attachment_mode': 'rigid_relative',
+                   'operator_mount_review': {'offset_xyz_m': [1.0, 0.0, 1.0]}}
+        first = {'rider_xy_m': [10.0, 20.0], 'rider_z_m': 2.0,
+                 'rider_yaw_deg': 0.0, 'operator_xy_m': [11.0, 20.0],
+                 'operator_z_m': 3.0}
+        turned = {**first, 'rider_yaw_deg': 90.0,
+                  'operator_xy_m': [10.0, 21.0]}
+        rows = [first] * 300 + [turned] * 300
+        self.assertIsNone(check_mounted_pose_geometry(rows, context))
+        for changed in ({'operator_xy_m': [11.0, 20.0]},
+                        {'operator_z_m': 4.0},
+                        {'rider_yaw_deg': float('nan')},
+                        {'operator_xy_m': None}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                check_mounted_pose_geometry(rows[:-1] + [{**turned, **changed}], context)

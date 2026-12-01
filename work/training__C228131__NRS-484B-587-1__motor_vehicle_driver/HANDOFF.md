@@ -262,3 +262,34 @@ unselected proposal SHA-256 is
 The selected entry pair remains unchanged. The exit branch still lacks a frozen
 motor-vehicle-eligible exit cell and exact selected public proof chains, so the
 result remains partial.
+
+## 2026-12-01 exit Native path survey correction
+
+The unselected exit runner previously surveyed hard-coded points at `(0, -3.5)`
+and `(60, -3.5)`. Those points are approximately 4.4 m from their authored
+ramp centerlines at that y coordinate, so they could fail the runner's own 3 m
+preflight even when the paved ramp exists. `native/exit_runner.py` now derives
+three survey points per candidate from the exact requested `target()` trajectory,
+and requires the middle point to project to road 4 for the indicated exit and
+road 5 for the outside exit. The 3 m projection limit remains an engineering
+road-placement guard, not a statutory threshold. This checks Native map road
+identity at the intended exit path; it does not establish lane connectivity or
+physical completion.
+
+All 12 package tests pass, including wrong-road and off-centerline negatives.
+Current SHA-256 values: runner
+`dd765557720dedb887aad32a6b5e7159167e307ca664e3894727964eb67d103d`,
+new test module
+`48ea056bb29ba4a0560f54fefd59b17819d572dffb89305626f6e0d305aa8b70`,
+test log
+`a1c35ae066b519c26144ef70d2c1323c332772b26049722e81f62d82cf0443eb`,
+and unselected proposal
+`1e35a4adfbe3e5402839cd13d95f4faa75302938dd9a7fb31bab8e9b7f2d9b07`.
+The selected entry package remains unchanged. The exit candidate remains
+unselected because the frozen exit-road catalog cells do not identify a
+motor-vehicle-eligible actor; source authority, actual Native connectivity,
+original media and legal outcome remain unverified.
+
+Assignment-scoped `worker_check.py --complete` passes with static checks true.
+The exact `--complete --require-delivery-ready` check exits 1 at the truthful
+partial/missing status gate; no ready claim is made.

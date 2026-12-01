@@ -79,6 +79,14 @@ def assess_geometry(native, config):
         raise ValueError('Original Native trajectory source missing') from exc
     expected_road = 2 if behavior == 'obey' else (3 if direction == 'right' else 4)
     expected_connector = 11 if behavior == 'obey' else 12
+    observed_roads = [r.get('native_road_id') for r in native]
+    road_sequence = [observed_roads[0]]
+    for road_id in observed_roads[1:]:
+        if road_id != road_sequence[-1]:
+            road_sequence.append(road_id)
+    if road_sequence != [1, expected_connector, expected_road] or any(
+            type(road_id) is not int for road_id in observed_roads):
+        raise ValueError('Original Native signed junction road sequence differs')
     approach_roads = {r.get('native_road_id') for r in approach}
     connector_rows = [r for r in native if r.get('native_road_id') == expected_connector]
     if approach_roads != {1} or not connector_rows or any(
@@ -103,6 +111,7 @@ def assess_geometry(native, config):
             'approach_xy_m': start_xy, 'exit_xy_m': exit_xy,
             'connector_road_id': expected_connector,
             'destination_road_id': expected_road, 'engineering_geometry_matched': True,
+            'observed_road_sequence': road_sequence,
             'continuous_original_trajectory_checked': True,
             'engineering_tolerances_not_legal': True,
             'posture_verified': False, 'official_sign_authorization_verified': False}
@@ -130,6 +139,18 @@ def _decode(path, expected_size):
         raise ValueError('Staged source camera metadata missing: ' + path.name) from exc
     if not matched:
         raise ValueError('Staged source camera full decode differs: ' + path.name)
+    timestamps = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+        '-show_frames', '-show_entries', 'frame=best_effort_timestamp_time',
+        '-of', 'json', str(path)],
+        capture_output=True, text=True, timeout=180)
+    try:
+        frames = json.loads(timestamps.stdout)['frames'] if timestamps.returncode == 0 else []
+        pts = [float(frame['best_effort_timestamp_time']) for frame in frames]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ValueError('Staged source camera presentation time missing: ' + path.name) from exc
+    if len(pts) != FRAMES or any(not math.isfinite(value) or
+            abs(value - index / 20) > .001 for index, value in enumerate(pts)):
+        raise ValueError('Staged source camera presentation time differs: ' + path.name)
     decoded = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-xerror',
         '-i', str(path), '-map', '0:v:0', '-f', 'null', '-'],
         capture_output=True, text=True, timeout=300)
@@ -250,6 +271,8 @@ def check_capture_seal(root, expected_frames=FRAMES):
             seal.get('restoration', {}).get('restored') is not True or
             seal.get('events') != ['capture_finished', 'encoders_closed',
                                    'restoration_verified'] or
+            set(seal.get('encoder_exit_codes', {})) != {
+                'overview', 'approach', 'reference_corner', 'driver_reference'} or
             any(code != 0 for code in seal.get('encoder_exit_codes', {}).values())):
         raise ValueError('Staged original capture seal differs')
     for name in SEALED_SOURCES:
