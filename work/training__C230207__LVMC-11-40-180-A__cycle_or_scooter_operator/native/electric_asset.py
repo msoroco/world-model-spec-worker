@@ -12,6 +12,9 @@ from pathlib import Path
 
 
 ELECTRIC_CLASSES = frozenset({'electric_bicycle', 'electric_scooter'})
+ASSET_SOURCE_SUFFIXES = frozenset({
+    '.uasset', '.umap', '.pak', '.fbx', '.glb', '.gltf', '.obj', '.usd', '.dae', '.py',
+})
 ORDINARY_BICYCLES = frozenset({
     'vehicle.bh.crossbike', 'vehicle.diamondback.century',
     'vehicle.gazelle.omafiets',
@@ -42,6 +45,13 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
     refs = review.get('source_refs')
     if not isinstance(refs, list) or not refs:
         raise ValueError('Source-hashed asset references required')
+    asset_ref = review.get('loadable_asset_source_ref')
+    if not isinstance(asset_ref, dict) or set(asset_ref) != {'path', 'sha256'}:
+        raise ValueError('Exact loadable asset source reference required')
+    asset_path = asset_ref.get('path')
+    if (not isinstance(asset_path, str) or
+            Path(asset_path).suffix.lower() not in ASSET_SOURCE_SUFFIXES):
+        raise ValueError('Loadable asset or Native implementation source required')
     source_root = Path(source_root).resolve()
     bound = {}
     for ref in refs:
@@ -55,8 +65,11 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
         if digest != ref.get('sha256') or relative in bound:
             raise ValueError('Asset source hash changed or duplicated')
         bound[relative] = digest
+    if bound.get(asset_path) != asset_ref.get('sha256'):
+        raise ValueError('Loadable asset source is not bound to reviewed sources')
     return {'machine_class': machine_class, 'blueprint_id': blueprint_id,
             'review_source_sha256': bound, 'review_sha256': review_digest(review),
+            'loadable_asset_source_ref': dict(asset_ref),
             'classification_review_bound': True,
             'live_blueprint_verified': False,
             'original_class_pixels_verified': False,

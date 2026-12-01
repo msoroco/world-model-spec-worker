@@ -82,6 +82,72 @@ def measured_halt(rows: list[dict], binding: dict, *, required_frames: int = 10)
             'physical_completion_claimed': False}
 
 
+def request_brake(row: dict, binding: dict, *, observed_cycles: int,
+                  conflict_present: bool, halt_verified: bool) -> dict:
+    """Request braking from source-shaped post-tick body and phase observations."""
+    if binding.get('branch') not in ('marked_reference', 'no_reference', 'sign_only'):
+        raise ValueError('Stop-reference binding missing')
+    frame = row.get('frame')
+    front = row.get('full_body_front_y_m')
+    speed = row.get('speed_mps')
+    limit = binding['front_limit_y_m']
+    junction = binding['junction_entry_y_m']
+    if (type(frame) is not int or frame < 0 or frame >= 600
+            or type(front) not in (int, float) or not math.isfinite(front)
+            or type(speed) not in (int, float) or not math.isfinite(speed) or speed < 0
+            or type(observed_cycles) is not int or observed_cycles < 0
+            or type(conflict_present) is not bool or type(halt_verified) is not bool):
+        raise ValueError('Original-shaped controller observation invalid')
+    if front >= junction and observed_cycles < 2:
+        raise ValueError('Original body entered junction before two measured cycles')
+    if front >= limit and observed_cycles < 2:
+        raise ValueError('Original body passed stop reference before two measured cycles')
+    hold = bool(conflict_present or
+                (front >= limit - 2.0 and (observed_cycles < 2 or not halt_verified)))
+    return {'frame': frame, 'request_brake': hold,
+            'reason': 'conflict_or_wait' if hold else 'approach_or_release',
+            'source_branch': binding['branch'], 'map_sha256': binding['map_sha256'],
+            'observed_cycles': observed_cycles, 'halt_verified': halt_verified,
+            'physical_completion_claimed': False}
+
+
+def observed_cycles_after_halt(phase_rows: list[dict], halt_frame: int) -> int:
+    """Recount complete signal cycles from sequential readback after the halt."""
+    if type(halt_frame) is not int or not phase_rows:
+        raise ValueError('Measured halt or signal readback missing')
+    phases = ('cross_green', 'cross_yellow', 'cross_red')
+    previous_frame = None
+    previous_phase = None
+    initial = None
+    visited = set()
+    count = 0
+    for row in phase_rows:
+        frame, phase = row.get('frame'), row.get('cross_phase_observed')
+        if (type(frame) is not int or (previous_frame is not None and frame != previous_frame + 1)
+                or phase not in phases):
+            raise ValueError('Original-shaped phase readback invalid')
+        previous_frame = frame
+        if frame < halt_frame:
+            continue
+        if initial is None:
+            initial = phase
+        elif phase != previous_phase:
+            if (previous_phase, phase) not in ((phases[0], phases[1]),
+                                                (phases[1], phases[2]),
+                                                (phases[2], phases[0])):
+                raise ValueError('Original phase transition order differs')
+            if phase == initial:
+                if visited == set(phases) - {initial}:
+                    count += 1
+                visited.clear()
+            else:
+                visited.add(phase)
+        previous_phase = phase
+    if initial is None:
+        raise ValueError('Signal readback after measured halt absent')
+    return count
+
+
 def proof() -> dict:
     marked_root, sources = source_check()
     maps = {
@@ -132,9 +198,56 @@ def proof() -> dict:
         reject(lambda b=binding, r=clean, l=limit: measured_halt([{**row, 'full_body_front_y_m': l + 0.01} for row in r], b))
         reject(lambda b=binding, r=clean: measured_halt([{**row, 'speed_mps': 0.1} for row in r], b))
         reject(lambda b=binding, r=clean: measured_halt([*r[:5], {**r[5], 'frame': 99}, *r[6:]], b))
+    control_positives = {}
+    phase_rows = [{'frame': frame, 'cross_phase_observed': phase}
+                  for frame, phase in enumerate(('cross_green', 'cross_yellow', 'cross_red',
+                                                  'cross_green', 'cross_yellow', 'cross_red',
+                                                  'cross_green'), start=100)]
+    if observed_cycles_after_halt(phase_rows, 100) != 2:
+        raise AssertionError('Original-shaped two-cycle recount differs')
+    reject(lambda: observed_cycles_after_halt([*phase_rows[:2],
+                                               {**phase_rows[2], 'cross_phase_observed': 'cross_green'},
+                                               *phase_rows[3:]], 100))
+    reject(lambda: observed_cycles_after_halt([*phase_rows[:3],
+                                               {**phase_rows[3], 'frame': 999},
+                                               *phase_rows[4:]], 100))
+    reject(lambda: observed_cycles_after_halt(phase_rows, 200))
+    for branch, binding in bindings.items():
+        limit = binding['front_limit_y_m']
+        row = {'frame': 100, 'full_body_front_y_m': limit - 1.0, 'speed_mps': 0.0}
+        approach = request_brake({**row, 'full_body_front_y_m': limit - 4.0}, binding,
+                                 observed_cycles=0, conflict_present=False, halt_verified=False)
+        wait = request_brake(row, binding, observed_cycles=1, conflict_present=False,
+                             halt_verified=True)
+        release = request_brake(row, binding,
+                                observed_cycles=observed_cycles_after_halt(phase_rows, 100),
+                                conflict_present=False,
+                                halt_verified=True)
+        conflict = request_brake(row, binding, observed_cycles=2, conflict_present=True,
+                                 halt_verified=True)
+        unverified = request_brake(row, binding, observed_cycles=2, conflict_present=False,
+                                   halt_verified=False)
+        if (approach['request_brake'] or not wait['request_brake']
+                or release['request_brake'] or not conflict['request_brake']
+                or not unverified['request_brake']):
+            raise AssertionError('Measured stop-reference brake request differs')
+        control_positives[branch] = {'approach': approach, 'wait': wait,
+                                     'release': release, 'conflict': conflict,
+                                     'unverified_halt': unverified}
+        reject(lambda b=binding, r=row, l=limit: request_brake(
+            {**r, 'full_body_front_y_m': l}, b, observed_cycles=1,
+            conflict_present=False, halt_verified=True))
+        reject(lambda b=binding, r=row: request_brake(
+            r, b, observed_cycles=-1, conflict_present=False, halt_verified=True))
+        reject(lambda b=binding, r=row: request_brake(
+            r, b, observed_cycles=1, conflict_present=None, halt_verified=True))
+        reject(lambda b=binding, r=row: request_brake(
+            r, b, observed_cycles=1, conflict_present=False, halt_verified=None))
     return {'format': 'c111071-conditional-stop-controller-proof-v1',
             'selected': False, 'source': sources, 'bindings': bindings,
-            'measured_positive': positives, 'negative_mutations_rejected': negatives,
+            'measured_positive': positives, 'control_positive': control_positives,
+            'phase_recount_positive': {'halt_frame': 100, 'complete_cycles': 2},
+            'negative_mutations_rejected': negatives,
             'original_native_observed': False, 'sign_review_fixture_only': True,
             'physical_completion_claimed': False}
 

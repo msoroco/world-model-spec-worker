@@ -103,10 +103,22 @@ def measure(poses_raw, frames_raw, context_raw, road_raw):
             require(math.hypot(x - previous_center[0], y - previous_center[1]) <= 5,
                     'Exit vehicle pose discontinuity')
         previous_center = (x, y)
+        footprint = pose.get('footprint_m')
+        require(isinstance(footprint, dict), 'Exit vehicle footprint missing')
+        min_x, max_x, min_y, max_y = (
+            finite(footprint.get(key), 'Exit vehicle footprint missing')
+            for key in ('min_x', 'max_x', 'min_y', 'max_y'))
+        require(min_x < max_x and min_y < max_y and
+                min_x <= x <= max_x and min_y <= y <= max_y,
+                'Exit vehicle footprint differs from center')
         half_width = finite(pose.get('footprint_half_width_m'),
                             'Exit vehicle footprint missing')
-        require(half_width > 0, 'Exit vehicle footprint missing')
-        inside = y - half_width >= edge
+        half_length = finite(pose.get('footprint_half_length_m'),
+                             'Exit vehicle footprint missing')
+        require(abs(half_width - (max_y - min_y) / 2) < 1e-6 and
+                abs(half_length - (max_x - min_x) / 2) < 1e-6,
+                'Exit vehicle footprint dimensions differ')
+        inside = min_y >= edge
         if previous_inside is True and inside is False:
             events.append({'video_frame': index, 'native_frame': native,
                            'time_s': time_s, 'measured_center_x_m': x,

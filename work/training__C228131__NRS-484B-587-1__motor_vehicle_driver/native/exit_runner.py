@@ -94,10 +94,13 @@ def execute(config, output_dir, host, port):
                                       project_to_road=True, lane_type=carla.LaneType.Driving)
             if wp is None:
                 raise RuntimeError('Native exit-point road survey failed')
+            distance = math.hypot(wp.transform.location.x-x,
+                                  wp.transform.location.y-y)
+            if distance > 3.0:
+                raise RuntimeError('Native exit-point road survey projected too far')
             survey.append({'x_m': x, 'y_m': y, 'road_id': wp.road_id,
                            'lane_id': wp.lane_id,
-                           'waypoint_distance_m': math.hypot(wp.transform.location.x-x,
-                                                               wp.transform.location.y-y)})
+                           'waypoint_distance_m': distance})
         (output / 'road.xodr').write_text(mapping.to_opendrive())
         (output / 'acquisition-provenance.json').write_text(json.dumps({
             'provenance_kind': 'native', 'diagnostic_fixture': False,
@@ -127,6 +130,7 @@ def execute(config, output_dir, host, port):
             'device_actor_id': sign.id, 'device_blueprint_id': sign.type_id,
             'road_survey': survey, 'highway_road_id_candidate': 1,
             'frontage_road_id_candidate': 2, 'paved_exit_road_id_candidate': 4,
+            'outside_exit_road_id_candidate': 5,
             'official_status_reviewed': False, 'lane_connectivity_reviewed': False}, indent=2) + '\n')
         mounts = {'overview': (30, -20, 38, -45), 'approach': (-15, -13, 10, -18),
                   'reference_corner': (0, -12, 12, -30), 'driver_reference': (35, 10, 22, -35)}

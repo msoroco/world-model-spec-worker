@@ -23,6 +23,9 @@ def preflight(review_paths: dict, source_root: Path) -> dict:
         bindings[kind] = validate_review_sources(kind, review, source_root)
     if bindings[classes[0]]['blueprint_id'] == bindings[classes[1]]['blueprint_id']:
         raise ValueError('Distinct electric device class assets required')
+    if (bindings[classes[0]]['loadable_asset_source_ref']['sha256'] ==
+            bindings[classes[1]]['loadable_asset_source_ref']['sha256']):
+        raise ValueError('Distinct electric classes require distinct loadable asset source bytes')
     return {'format': 'worker-c230207-electric-source-preflight-v1',
             'source_material_validated': True,
             'live_blueprints_verified': False,

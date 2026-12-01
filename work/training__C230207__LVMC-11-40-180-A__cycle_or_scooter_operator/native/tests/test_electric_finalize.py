@@ -122,3 +122,17 @@ class ElectricFinalizeTests(unittest.TestCase):
         self.write_sources()
         with self.assertRaisesRegex(ValueError, 'Native electric class review missing'):
             validate_electric_recording(self.root)
+
+    def test_native_claim_with_review_note_but_no_asset_source_rejected(self):
+        review = self.config['electric_asset_review']
+        review.update(source_kind='reviewed_native_asset',
+                      reviewer='synthetic test reviewer', review_date='2026-11-30',
+                      classification_conclusion='electric_scooter',
+                      power_source_evidence='asset-source.txt: test power',
+                      device_geometry_evidence='asset-source.txt: test deck')
+        binding = self.context['electric_asset_binding']
+        binding['review_sha256'] = review_digest(review)
+        self.provenance.update(diagnostic_fixture=False, provenance_kind='native')
+        self.write_sources()
+        with self.assertRaisesRegex(ValueError, 'loadable asset source reference'):
+            validate_electric_recording(self.root)

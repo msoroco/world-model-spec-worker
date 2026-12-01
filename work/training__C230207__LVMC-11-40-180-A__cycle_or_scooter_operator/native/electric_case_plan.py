@@ -22,6 +22,9 @@ def build(library, reviews: dict, source_root: Path) -> dict:
                 for kind in CLASSES}
     if bindings[CLASSES[0]]['blueprint_id'] == bindings[CLASSES[1]]['blueprint_id']:
         raise ValueError('Distinct electric device class assets required')
+    if (bindings[CLASSES[0]]['loadable_asset_source_ref']['sha256'] ==
+            bindings[CLASSES[1]]['loadable_asset_source_ref']['sha256']):
+        raise ValueError('Distinct electric classes require distinct loadable asset source bytes')
     cases = []
     for kind in CLASSES:
         for behavior in BEHAVIORS:

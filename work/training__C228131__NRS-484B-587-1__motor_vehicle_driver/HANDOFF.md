@@ -168,3 +168,33 @@ rejections. `native/exit_comparison.py` SHA-256 is
 This proves the unselected exit camera source audit path, not actual exit
 pixels or original Native coverage. The source-bound saved meter, candidate
 runner, selected entry receipts and truthful partial status remain as above.
+
+## 2026-11-30 exit visual review and footprint joins
+
+The unselected saved exit finalizer now requires an independently reviewed device
+observation in the source-hashed overview stream. Its Native frame and time must
+join the original 600-row frame map, and the observation must precede the measured
+footprint leave event. The independent comparison rejects a missing review, a
+post-exit review, or a review bound to another overview source. The saved meter
+now derives the exit from the captured `footprint_m.min_y` and checks the
+captured bounding box against the center and both half-dimensions. This removes
+a route where a changed half-width could create a false crossing.
+
+The 11 package CPU tests pass. `exit-candidate-tests.log` SHA-256 is
+`3dc80f68bccde0d585fdec79c9bf7d3adcce130207af2f7390b8bb4873b8debe`.
+The updated route/meter SHA-256 is
+`1acd6871fea9caeb1707cbfca2f6c58a45f344beba15d08cfedfb1acd4acac8d`;
+saved finalizer `dc3506073a5e31b1275f5810d883eeb9e5a41a6434cabf9992349c23c1ec5786`;
+comparison `855567ba26a1895031e1562f4c15d4792b7deafed6d7245c3921894ebab76877`.
+The updated unselected proposal SHA-256 is
+`b25e32514eb0927665b5adc5ee6c0c790ff67ee771724e1e91e0fa856aebf008`.
+
+`worker_check.py --assignment training__C228131__NRS-484B-587-1__motor_vehicle_driver
+--complete` passes. The exact `--complete --require-delivery-ready` command exits
+1 because this assignment remains truthfully partial. Frozen C228131 is an
+entry-road cell and exported exit-road cells C62472/C62507 have no eligible
+motor-vehicle actor. The current exit path is a CPU-tested unselected candidate;
+original device pixels, authority and physical completion remain unverified.
+Resume from a source-validated motor-vehicle exit binding, then select and run
+the exact exit cases and comparison through offline, compatibility, recorded-only
+and independent delivery audits before a strict ready claim.

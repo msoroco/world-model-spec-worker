@@ -28,6 +28,10 @@ class ElectricCasePlanTests(unittest.TestCase):
                                    ('electric_scooter', 'vehicle.reviewed.escooter')):
             source = self.root / (kind + '.txt')
             source.write_text('Synthetic test review only; no real asset.\n')
+            asset = self.root / (kind + '.uasset')
+            asset.write_bytes(('Synthetic ' + kind + ' asset only.').encode())
+            asset_ref = {'path': asset.name,
+                         'sha256': hashlib.sha256(asset.read_bytes()).hexdigest()}
             self.reviews[kind] = {
                 'machine_class': kind, 'blueprint_id': blueprint_id,
                 'source_kind': 'reviewed_native_asset', 'reviewer': 'test fixture',
@@ -35,7 +39,9 @@ class ElectricCasePlanTests(unittest.TestCase):
                 'power_source_evidence': source.name + ': synthetic power fixture',
                 'device_geometry_evidence': source.name + ': synthetic geometry fixture',
                 'source_refs': [{'path': source.name,
-                                 'sha256': hashlib.sha256(source.read_bytes()).hexdigest()}],
+                                 'sha256': hashlib.sha256(source.read_bytes()).hexdigest()},
+                                asset_ref],
+                'loadable_asset_source_ref': asset_ref,
             }
         self.library = BothLibrary([row['blueprint_id'] for row in self.reviews.values()])
 
@@ -71,4 +77,11 @@ class ElectricCasePlanTests(unittest.TestCase):
         bad = dict(self.reviews['electric_scooter'],
                    blueprint_id=self.reviews['electric_bicycle']['blueprint_id'])
         with self.assertRaisesRegex(ValueError, 'Distinct electric device'):
+            build(self.library, {**self.reviews, 'electric_scooter': bad}, self.root)
+
+    def test_distinct_blueprints_cannot_claim_same_asset_bytes(self):
+        bad = dict(self.reviews['electric_scooter'],
+                   loadable_asset_source_ref=self.reviews['electric_bicycle']['loadable_asset_source_ref'],
+                   source_refs=self.reviews['electric_bicycle']['source_refs'])
+        with self.assertRaisesRegex(ValueError, 'distinct loadable asset source bytes'):
             build(self.library, {**self.reviews, 'electric_scooter': bad}, self.root)

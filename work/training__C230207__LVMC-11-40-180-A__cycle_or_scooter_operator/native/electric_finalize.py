@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 from finalize import finalize as finalize_sidewalk
-from electric_asset import review_digest
+from electric_asset import review_digest, validate_review_sources
 
 
 def validate_electric_recording(attempt):
@@ -74,6 +74,10 @@ def validate_electric_recording(attempt):
                 not review.get('power_source_evidence') or
                 not review.get('device_geometry_evidence')):
             raise ValueError('Original Native electric class review missing')
+        source_bound = validate_review_sources(kind, review, root)
+        if (bound.get('loadable_asset_source_ref') !=
+                source_bound['loadable_asset_source_ref']):
+            raise ValueError('Original Native loadable asset source binding differs')
     elif provenance.get('diagnostic_fixture') is not True or provenance.get('source') != 'synthetic_native_sample':
         raise ValueError('Electric acquisition source kind unknown')
     poses_path = attempt / 'bicycle-poses.jsonl'

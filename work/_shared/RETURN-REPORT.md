@@ -2,6 +2,12 @@
 
 Current checkpoint: 2026-11-30. Earlier detailed progress is preserved in [the dated archive](RETURN-REPORT-archive-2026-11-27-1052.md), SHA-256 `bd1dd58fa04057ec71a3a9db827e55e44394edd373cc3944f0d6b496f1c36f86`. Dated sections below retain prior evidence; this section is authoritative for current counts.
 
+## 2026-11-30 current continuation
+
+CPU runtime verify, preflight and worker updates passed. C150142 now has 42,451-byte actor, 280,844-byte capture and 279-byte Native frame-index archives for the 36,122-row synthetic Native sources. Scratch expansion reproduced all four original source hashes; nine damaged archives were rejected. This is source transport; the pinned public fixture has no pre-analysis expansion for it, so the 64 official long public chains remain incomplete and C150142 stays partial. Its scoped `--complete` passed; scoped strict rejects partial status.
+
+C104538 rebuilt four staged left/right offline bundles, passed all four pinned offline checks and 17 assignment tests; frozen actor/set allocation keeps those cases unselected. C230266 added a source-bound auditor for four pending electric comparison pairs and passed 12 CPU tests; verified electric asset/class sources remain absent. C227853 strengthened an off-highway entry auditor to bind pre-movement safety review; one synthetic positive and 19 negatives passed, with no actor-eligible entry cell in the frozen registry. Their scoped complete checks pass, strict checks reject their truthful partial status, and each owner updated its HANDOFF/result. The independent count remains 246 ready and 7 partial. No batch-wide strict gate pass is claimed.
+
 ## Current result
 
 The independent return audit passes at **246 ready and 7 partial of 253 assignments**. The deterministic GPU planning queue and independent queue audit pass with 1,218 planned cases, 1,216 selected cases, 672 comparisons, 1,404 proven candidate constructions, zero proven reuses and zero dispatchable cases. Queue SHA-256: `a96a2be2c0b02eb44ad015fca2871783f1b84a5263d56d39ae5ff0982fb46628`. The batch-wide strict delivery gate remains unpassed while seven assignments remain partial. No physical or legal acceptance is claimed.

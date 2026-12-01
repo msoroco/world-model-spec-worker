@@ -73,6 +73,10 @@ class ElectricAssetTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         source = self.root / 'review.txt'
         source.write_text('Reviewed electric motor and geometry evidence.\n')
+        asset = self.root / 'bicycle.uasset'
+        asset.write_bytes(b'Synthetic electric bicycle asset fixture only.')
+        asset_ref = {'path': asset.name,
+                     'sha256': hashlib.sha256(asset.read_bytes()).hexdigest()}
         self.review = {
             'machine_class': 'electric_bicycle',
             'blueprint_id': 'vehicle.reviewed.ebike',
@@ -83,7 +87,9 @@ class ElectricAssetTests(unittest.TestCase):
             'power_source_evidence': 'review.txt: motor and battery',
             'device_geometry_evidence': 'review.txt: cycle frame and pedals',
             'source_refs': [{'path': 'review.txt',
-                             'sha256': hashlib.sha256(source.read_bytes()).hexdigest()}],
+                             'sha256': hashlib.sha256(source.read_bytes()).hexdigest()},
+                            asset_ref],
+            'loadable_asset_source_ref': asset_ref,
         }
 
     def test_exact_reviewed_asset_binds_without_claiming_pixels(self):
@@ -123,12 +129,13 @@ class ElectricAssetTests(unittest.TestCase):
 
     def test_unreviewed_or_unclassified_asset_fails_before_spawn(self):
         for missing in ('reviewer', 'review_date', 'power_source_evidence',
-                        'device_geometry_evidence', 'source_refs'):
+                        'device_geometry_evidence', 'source_refs',
+                        'loadable_asset_source_ref'):
             with self.subTest(missing=missing):
                 review = dict(self.review)
                 review.pop(missing)
                 world = World(review['blueprint_id'])
-                with self.assertRaisesRegex(ValueError, 'review|evidence|references'):
+                with self.assertRaisesRegex(ValueError, 'review|evidence|reference'):
                     electric_asset.spawn_asset(world, 'electric_bicycle', review,
                                                self.root, object())
                 self.assertIsNone(world.spawned)
@@ -144,6 +151,10 @@ class ElectricAssetTests(unittest.TestCase):
     def test_both_class_source_preflight_is_read_only_and_not_live_proof(self):
         scooter_source = self.root / 'scooter-review.txt'
         scooter_source.write_text('Synthetic scooter motor and standing deck evidence.\n')
+        scooter_asset = self.root / 'scooter.uasset'
+        scooter_asset.write_bytes(b'Synthetic electric scooter asset fixture only.')
+        scooter_asset_ref = {'path': scooter_asset.name,
+                             'sha256': hashlib.sha256(scooter_asset.read_bytes()).hexdigest()}
         scooter = dict(self.review,
                        machine_class='electric_scooter',
                        blueprint_id='vehicle.reviewed.escooter',
@@ -151,7 +162,9 @@ class ElectricAssetTests(unittest.TestCase):
                        power_source_evidence='scooter-review.txt: motor',
                        device_geometry_evidence='scooter-review.txt: standing deck',
                        source_refs=[{'path': scooter_source.name,
-                                     'sha256': hashlib.sha256(scooter_source.read_bytes()).hexdigest()}])
+                                     'sha256': hashlib.sha256(scooter_source.read_bytes()).hexdigest()},
+                                    scooter_asset_ref],
+                       loadable_asset_source_ref=scooter_asset_ref)
         bicycle_path = self.root / 'bicycle.json'
         scooter_path = self.root / 'scooter.json'
         bicycle_path.write_text(json.dumps(self.review) + '\n')
@@ -172,6 +185,15 @@ class ElectricAssetTests(unittest.TestCase):
             preflight(paths, self.root)
         with self.assertRaisesRegex(ValueError, 'Both exact electric class'):
             preflight({'electric_bicycle': bicycle_path}, self.root)
+
+    def test_review_note_alone_and_unbound_asset_source_fail(self):
+        note_only = dict(self.review, source_refs=self.review['source_refs'][:1],
+                         loadable_asset_source_ref=self.review['source_refs'][0])
+        with self.assertRaisesRegex(ValueError, 'Loadable asset or Native implementation'):
+            electric_asset.validate_review_sources('electric_bicycle', note_only, self.root)
+        unbound = dict(self.review, source_refs=self.review['source_refs'][:1])
+        with self.assertRaisesRegex(ValueError, 'not bound'):
+            electric_asset.validate_review_sources('electric_bicycle', unbound, self.root)
 
 
 if __name__ == '__main__':

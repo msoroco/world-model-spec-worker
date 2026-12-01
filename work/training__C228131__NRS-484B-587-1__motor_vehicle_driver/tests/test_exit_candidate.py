@@ -35,6 +35,11 @@ def make_sources(mode):
                       'time_s': index / 20, 'vehicle_id': 77,
                       'center_xy_m': [request['x_m'], request['y_m']],
                       'footprint_half_width_m': 1,
+                      'footprint_half_length_m': 2,
+                      'footprint_m': {'min_x': request['x_m'] - 2,
+                                      'max_x': request['x_m'] + 2,
+                                      'min_y': request['y_m'] - 1,
+                                      'max_y': request['y_m'] + 1},
                       'camera_native_frames': cameras})
         frames.append({'video_frame': index, 'native_frame': native,
                        'time_s': index / 20, 'camera_native_frames': cameras})
@@ -50,14 +55,27 @@ class ExitCandidate(unittest.TestCase):
         for facts in (indicated, outside):
             facts['source_sha256'] = {name: hashlib.sha256(name.encode()).hexdigest()
                                       for name in fixed}
+            facts['source_sha256']['overview.mkv'] = hashlib.sha256(b'overview').hexdigest()
             facts['access_review_status'] = 'synthetic_diagnostic'
             facts['device_review_status'] = 'synthetic_diagnostic'
+            facts['device_visual_review'] = {
+                'video_frame': 100, 'native_frame': 200, 'time_s': 5,
+                'overview_sha256': facts['source_sha256']['overview.mkv'],
+                'device_visible': True, 'exit_indication_visible': True}
         comparison = compare_facts(indicated, outside)
         self.assertFalse(comparison['selected_for_delivery'])
         self.assertEqual(comparison['fixed_source_paths'], list(fixed))
         altered = json.loads(json.dumps(outside))
         altered['source_sha256']['device-content.txt'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'fixed source differs'):
+            compare_facts(indicated, altered)
+        altered = json.loads(json.dumps(outside))
+        altered['device_visual_review']['video_frame'] = altered['exit_events'][0]['video_frame']
+        with self.assertRaisesRegex(ValueError, 'device visual review missing'):
+            compare_facts(indicated, altered)
+        altered = json.loads(json.dumps(outside))
+        altered['device_visual_review']['overview_sha256'] = '0' * 64
+        with self.assertRaisesRegex(ValueError, 'device visual review missing'):
             compare_facts(indicated, altered)
         with self.assertRaisesRegex(ValueError, 'lacks indicated/outside contrast'):
             compare_facts(outside, indicated)
@@ -118,6 +136,9 @@ class ExitCandidate(unittest.TestCase):
     def test_mirrored_indicated_and_outside_exit(self):
         geometry = geometry_check()
         self.assertTrue(geometry['exit_paving_crosses_edge'])
+        self.assertTrue(geometry['outside_paving_crosses_edge'])
+        self.assertAlmostEqual(geometry['indicated_exit_footprint_crossing_x_m'], 0)
+        self.assertAlmostEqual(geometry['outside_exit_footprint_crossing_x_m'], 60)
         self.assertFalse(geometry['native_lane_connectivity_verified'])
         for mode, expected in (('indicated_exit', True), ('outside_exit', False)):
             with self.subTest(mode=mode):
@@ -149,6 +170,8 @@ class ExitCandidate(unittest.TestCase):
         values = [json.loads(line) for line in pose.splitlines()]
         for value in values:
             value['center_xy_m'][1] = -9 - value['center_xy_m'][1]
+            value['footprint_m']['min_y'] = value['center_xy_m'][1] - 1
+            value['footprint_m']['max_y'] = value['center_xy_m'][1] + 1
         reversed_pose = ''.join(json.dumps(row) + '\n' for row in values).encode()
         with self.assertRaisesRegex(ValueError, 'Exactly one measured exit event'):
             measure(reversed_pose, frame, context, road)
@@ -163,6 +186,8 @@ class ExitCandidate(unittest.TestCase):
                 value['center_xy_m'][1] = -9 * (frame_index - 500) / 50
             else:
                 value['center_xy_m'][1] = -9
+            value['footprint_m']['min_y'] = value['center_xy_m'][1] - 1
+            value['footprint_m']['max_y'] = value['center_xy_m'][1] + 1
         repeated = ''.join(json.dumps(row) + '\n' for row in values).encode()
         with self.assertRaisesRegex(ValueError, 'Exactly one measured exit event'):
             measure(repeated, frame, context, road)
@@ -171,6 +196,8 @@ class ExitCandidate(unittest.TestCase):
         pose, frame, context, road = make_sources('indicated_exit')
         values = [json.loads(line) for line in pose.splitlines()]
         values[300]['center_xy_m'][0] += 60
+        values[300]['footprint_m']['min_x'] += 60
+        values[300]['footprint_m']['max_x'] += 60
         altered = ''.join(json.dumps(row) + '\n' for row in values).encode()
         with self.assertRaisesRegex(ValueError, 'pose discontinuity'):
             measure(altered, frame, context, road)
@@ -182,10 +209,25 @@ class ExitCandidate(unittest.TestCase):
             row['native_frame'] += 1
             row['camera_native_frames'] = {name: row['native_frame'] for name in CAMERAS}
         values[300]['center_xy_m'][0] -= 60
+        values[300]['footprint_m']['min_x'] -= 60
+        values[300]['footprint_m']['max_x'] -= 60
         altered_pose = ''.join(json.dumps(row) + '\n' for row in values).encode()
         altered_frames = ''.join(json.dumps(row) + '\n' for row in frames).encode()
         with self.assertRaisesRegex(ValueError, 'pose/frame join differs'):
             measure(altered_pose, altered_frames, context, road)
+
+    def test_original_footprint_geometry_rejects_false_crossing(self):
+        pose, frame, context, road = make_sources('indicated_exit')
+        values = [json.loads(line) for line in pose.splitlines()]
+        values[200]['footprint_half_width_m'] = 0.01
+        altered = ''.join(json.dumps(row) + '\n' for row in values).encode()
+        with self.assertRaisesRegex(ValueError, 'footprint dimensions differ'):
+            measure(altered, frame, context, road)
+        values[200]['footprint_half_width_m'] = 1
+        values[200]['footprint_m']['min_y'] = values[200]['center_xy_m'][1] - 4
+        altered = ''.join(json.dumps(row) + '\n' for row in values).encode()
+        with self.assertRaisesRegex(ValueError, 'footprint dimensions differ'):
+            measure(altered, frame, context, road)
 
     def test_separately_reviewed_exit_source_joins(self):
         scratch = Path(__file__).resolve().parents[3] / '.runtime-work' / 'c228131-exit-tests'
@@ -216,7 +258,10 @@ class ExitCandidate(unittest.TestCase):
                           'overview_sha256': digest('overview.mkv'),
                           'source_sha256': {name: digest(name) for name in AUTHORITY[1:]},
                           'device_official': True, 'device_erected': True,
-                          'device_indicates_exit': True, 'indicated_exit_x_interval_m': [-1, 1]}
+                          'device_indicates_exit': True, 'indicated_exit_x_interval_m': [-1, 1],
+                          'visual_observation': {'video_frame': 100, 'native_frame': 200,
+                                                 'time_s': 5, 'device_visible': True,
+                                                 'exit_indication_visible': True}}
                 (root / 'access-review.json').write_text(json.dumps(access) + '\n')
                 (root / 'device-review.json').write_text(json.dumps(device) + '\n')
                 facts = observation(root)
@@ -224,6 +269,18 @@ class ExitCandidate(unittest.TestCase):
                 self.assertFalse(facts['video_decode_verified'])
                 self.assertFalse(facts['original_device_pixels_verified'])
                 self.assertEqual(facts['source_sha256']['overview.mkv'], digest('overview.mkv'))
+                self.assertEqual(facts['device_visual_review']['video_frame'], 100)
+                damaged = json.loads(json.dumps(device))
+                damaged['visual_observation']['video_frame'] = facts['exit_events'][0]['video_frame']
+                (root / 'device-review.json').write_text(json.dumps(damaged) + '\n')
+                with self.assertRaisesRegex(ValueError, 'must precede exit'):
+                    observation(root)
+                damaged = json.loads(json.dumps(device))
+                damaged['visual_observation']['native_frame'] = 999
+                (root / 'device-review.json').write_text(json.dumps(damaged) + '\n')
+                with self.assertRaisesRegex(ValueError, 'source frame differs'):
+                    observation(root)
+                (root / 'device-review.json').write_text(json.dumps(device) + '\n')
                 (root / 'overview.mkv').write_bytes(b'altered diagnostic camera')
                 with self.assertRaisesRegex(ValueError, 'pixel source differs'):
                     observation(root)

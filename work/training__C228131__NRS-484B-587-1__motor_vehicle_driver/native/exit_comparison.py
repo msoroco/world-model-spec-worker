@@ -20,6 +20,13 @@ def compare_facts(indicated, outside):
             raise ValueError(label + ' access/device review mismatch')
         if facts.get('physical_completion_verified') is not False or facts.get('legal_result') is not None:
             raise ValueError(label + ' exit facts claim unverified acceptance')
+        review = facts.get('device_visual_review')
+        if (not isinstance(review, dict) or review.get('device_visible') is not True
+                or review.get('exit_indication_visible') is not True
+                or type(review.get('video_frame')) is not int
+                or not 0 <= review['video_frame'] < facts['exit_events'][0]['video_frame']
+                or review.get('overview_sha256') != facts.get('source_sha256', {}).get('overview.mkv')):
+            raise ValueError(label + ' source-bound exit device visual review missing')
         if facts.get('source_kind') == 'original_native':
             decoded = facts.get('source_decode_receipts')
             if (facts.get('video_decode_verified') is not True

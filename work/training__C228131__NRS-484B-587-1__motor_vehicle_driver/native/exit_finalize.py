@@ -5,6 +5,7 @@ change the frozen C228131 enter-road selection or certify original authority.
 """
 import hashlib
 import json
+import math
 from pathlib import Path
 
 from exit_candidate import CAMERAS, measure
@@ -53,6 +54,32 @@ def _decode_original_sources(paths, frame_map_sha256):
     return decoded
 
 
+def _reviewed_device_frame(device, frame_map_raw, exit_event):
+    """Bind the reviewed sign observation to source video before the exit."""
+    review = device.get('visual_observation')
+    if not isinstance(review, dict) or review.get('device_visible') is not True or \
+            review.get('exit_indication_visible') is not True:
+        raise ValueError('Exit device visual review missing')
+    index = review.get('video_frame')
+    if type(index) is not int or not 0 <= index < exit_event['video_frame']:
+        raise ValueError('Exit device visual review must precede exit')
+    frame_rows = [json.loads(line) for line in frame_map_raw.splitlines() if line.strip()]
+    if len(frame_rows) != 600:
+        raise ValueError('Exit device visual review frame map incomplete')
+    row = frame_rows[index]
+    review_time, source_time = review.get('time_s'), row.get('time_s')
+    if (type(review_time) not in (int, float) or type(source_time) not in (int, float)
+            or not math.isfinite(review_time) or not math.isfinite(source_time)):
+        raise ValueError('Exit device visual review source time differs')
+    if row.get('video_frame') != index or review.get('native_frame') != row.get('native_frame') or \
+            abs(review_time - source_time) > 1e-8 or \
+            row.get('camera_native_frames', {}).get('overview') != row.get('native_frame'):
+        raise ValueError('Exit device visual review source frame differs')
+    return {'video_frame': index, 'native_frame': row['native_frame'],
+            'time_s': row['time_s'], 'overview_sha256': device['overview_sha256'],
+            'device_visible': True, 'exit_indication_visible': True}
+
+
 def observation(root):
     """Measure an exit only after separate access/device source hash joins."""
     root = Path(root)
@@ -99,6 +126,8 @@ def observation(root):
     }
     facts = measure(raw['actor-poses.jsonl'], raw['video_frames.jsonl'],
                     json.dumps(context, sort_keys=True).encode(), raw['road.xodr'])
+    facts['device_visual_review'] = _reviewed_device_frame(
+        device, raw['video_frames.jsonl'], facts['exit_events'][0])
     facts['source_sha256'] = source_sha256
     facts['access_review_status'] = access['review_status']
     facts['device_review_status'] = device['review_status']
