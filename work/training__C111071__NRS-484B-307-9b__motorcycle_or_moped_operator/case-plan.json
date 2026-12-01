@@ -31,7 +31,9 @@
         "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1",
         "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2",
         "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance",
-        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy"
+        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy",
+        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference",
+        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only"
       ],
       "evidence_or_gap": "Four exact selected straight cases have current-runtime offline, public positive/missing-source negative and recorded-only saved CPU proofs. Original Native motion, detector causation, pixels, lawful status and local acceptance remain unverified."
     },
@@ -44,7 +46,9 @@
         "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1",
         "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2",
         "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance",
-        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy"
+        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy",
+        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference",
+        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only"
       ],
       "evidence_or_gap": "All four exact straight source-shaped cases measure the detector request and unserviced readback before entry. The diagnostic cannot establish physical malfunction or nondetection causation; original Native signal and detector source review remains required."
     },
@@ -57,7 +61,9 @@
         "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1",
         "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2",
         "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance",
-        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy"
+        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy",
+        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference",
+        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only"
       ],
       "evidence_or_gap": "All four same-cell straight diagnostics require an original source-located survey of other applicable devices. Current synthetic road_geometry.json says no prohibiting device, but original Native map import and physical/display review have not established it; no legal verdict is claimed."
     },
@@ -84,17 +90,21 @@
       "requirement": "NRS-484B-307-9b",
       "source": "NRS 484B.307(9)(b)",
       "branch": "no crosswalk, sign or marking stop-reference fallback",
-      "status": "alternative_pending",
-      "case_ids": [],
-      "evidence_or_gap": "A source-derived no-reference OpenDRIVE construction and front-body before-junction plan pass CPU geometry checks, but this variant is unselected and has no exact Native acquisition, offline/public/saved/delivery proof or physical review."
+      "status": "selected_required",
+      "case_ids": [
+        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference"
+      ],
+      "evidence_or_gap": "Source-derived exact Native variant has an authored map, offline construction and synthetic saved diagnostics; original physical stop and applicable reference review remain unverified."
     },
     {
       "requirement": "NRS-484B-307-9b",
       "source": "NRS 484B.307(9)(b)",
       "branch": "sign-only stop-reference location",
-      "status": "alternative_pending",
-      "case_ids": [],
-      "evidence_or_gap": "An unselected sign-only OpenDRIVE proposal and source-hash gate pass synthetic CPU checks. No original applicable sign source/review, Native import, exact case or public/delivery proof is claimed."
+      "status": "selected_required",
+      "case_ids": [
+        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only"
+      ],
+      "evidence_or_gap": "Source-derived exact Native variant has an authored map, offline construction and synthetic saved diagnostics; original physical stop and applicable reference review remain unverified."
     }
   ],
   "neutral_baseline": {
@@ -159,6 +169,34 @@
       ],
       "native_construction": "native/yield_request.py",
       "construction_manifest": "execution-manifest.json"
+    },
+    {
+      "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference",
+      "target_law_id": "NRS-484B-307-9b",
+      "kind": "selected_delivery",
+      "target_type": "branch_variant",
+      "physical_target": "stop before entering the intersection where no crosswalk, sign or marking exists",
+      "comparison_variable": "source_reviewed_stop_reference",
+      "source_branch": "no crosswalk, sign or marking stop-reference fallback",
+      "requested_not_measured": true,
+      "selection_targets": [
+        "full-train"
+      ],
+      "construction_manifest": "execution-manifest.json"
+    },
+    {
+      "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only",
+      "target_law_id": "NRS-484B-307-9b",
+      "kind": "selected_delivery",
+      "target_type": "branch_variant",
+      "physical_target": "stop before the source-reviewed sign reference",
+      "comparison_variable": "source_reviewed_stop_reference",
+      "source_branch": "sign-only stop-reference location",
+      "requested_not_measured": true,
+      "selection_targets": [
+        "full-train"
+      ],
+      "construction_manifest": "execution-manifest.json"
     }
   ],
   "comparisons": [
@@ -194,6 +232,23 @@
       "source_audit_command_template": ".venv-cpu/bin/python work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/audit-selected-comparisons.py --first-case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance --first-attempt $FIRST_ATTEMPT --first-processing $FIRST_PROCESSING --second-case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy --second-attempt $SECOND_ATTEMPT --second-processing $SECOND_PROCESSING --kind yield_clearance --output $COMPARISON_AUDIT_OUTPUT",
       "source_audit_requires_original_native": true,
       "cpu_diagnostic_proof": "selected-comparison-cpu-proof.json"
+    },
+    {
+      "comparison_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_reference_comparison",
+      "case_ids": [
+        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference",
+        "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only"
+      ],
+      "deliberate_differences": [
+        "source_reviewed_stop_reference"
+      ],
+      "fixed_conditions": [
+        "frozen intersection, straight route, actor and inoperative signal",
+        "governing face, detector, participants, 20 Hz timing and four cameras"
+      ],
+      "source_audit_command_template": ".venv-cpu/bin/python work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/native/conditional_stop_comparison.py --no-reference $NO_REFERENCE_ATTEMPT --sign-only $SIGN_ONLY_ATTEMPT --output $COMPARISON_AUDIT_OUTPUT",
+      "source_audit_requires_original_native": true,
+      "cpu_diagnostic_proof": "conditional-stop/variant-comparison-proof.json"
     }
   ],
   "mandatory_observation_terms": [

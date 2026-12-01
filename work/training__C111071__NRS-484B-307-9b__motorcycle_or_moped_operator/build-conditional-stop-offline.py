@@ -11,6 +11,16 @@ SUFFIXES = {'stop_no_reference': 'conditional-stop/authored-no-reference.xodr',
             'stop_sign_only': 'conditional-sign/authored-sign-only.xodr'}
 
 
+STOP_MEASUREMENT = '''\n\ndef measure_stop_reference(analysis: dict) -> dict:
+    """Expose the imported-map stop reference as measured context, not law."""
+    sources = analysis["sources"]
+    return {"value": analysis["stop_reference_observation"],
+            "method": "measure_stop_reference",
+            "sources": {name: sources[name] for name in
+                        ("native_samples.jsonl", "road_geometry.json")}}
+'''
+
+
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -37,7 +47,8 @@ def main():
                 path = HERE / road_path
                 files.append({'path': name, 'source': str(path.relative_to(REPO)),
                               'content': path.read_text()})
-            elif name in ('runner.py', 'live_capture.py', 'source_bridge.py'):
+            elif name in ('runner.py', 'live_capture.py', 'source_bridge.py',
+                          'saved_measurement.py', 'finalize.py'):
                 path = HERE / 'native' / name
                 content = path.read_text()
                 if name == 'live_capture.py':
@@ -60,7 +71,29 @@ def main():
                         raise ValueError('Selected Native control receipt insertion point differs')
                     content = content.replace(anchor, anchor +
                         '                row["conditional_stop_source_gate"] = motion["source_gate"]\n')
-                if name == 'live_capture.py':
+                if name == 'saved_measurement.py':
+                    anchor = '        "case_observation": result,\n'
+                    replacement = anchor + '''        "stop_reference_observation": {
+            "kind": geometry["stop_reference_kind"],
+            "coordinate_m": boundary,
+            "map_source_sha256": geometry["original_source_sha256"]},
+'''
+                    if content.count(anchor) != 1:
+                        raise ValueError('Saved measurement insertion point differs')
+                    content = content.replace(anchor, replacement)
+                if name == 'finalize.py':
+                    anchor = '\ndef finalize(attempt: Path, output: Path) -> dict:\n'
+                    if content.count(anchor) != 1:
+                        raise ValueError('Finalizer measurement insertion point differs')
+                    content = content.replace(anchor, STOP_MEASUREMENT + anchor)
+                    anchor = '    if config["case_id"].endswith(("yield_wait_for_clearance",\n'
+                    replacement = '''    if config["case_id"].endswith(("stop_no_reference", "stop_sign_only")):
+        measurements["stop_reference"] = measure_stop_reference(analysis)
+''' + anchor
+                    if content.count(anchor) != 1:
+                        raise ValueError('Finalizer output insertion point differs')
+                    content = content.replace(anchor, replacement)
+                if name in ('live_capture.py', 'saved_measurement.py', 'finalize.py'):
                     files.append({'path': name, 'content': content,
                                   'derived_from': str(path.relative_to(REPO)),
                                   'derived_from_sha256': sha(path)})

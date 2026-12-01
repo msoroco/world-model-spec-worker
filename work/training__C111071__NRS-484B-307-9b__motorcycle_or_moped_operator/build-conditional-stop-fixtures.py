@@ -35,6 +35,16 @@ def build(suffix, branch):
         convert(attempt, review_path)
         for name in ('native_samples.jsonl', 'road_geometry.json', 'video_frames.jsonl'):
             shutil.copyfile(attempt / name, files / name)
+        # The public Native validator joins the saved trace to its canonical
+        # CARLA frame field. The source bridge retains native_frame separately.
+        mapped = [json.loads(line) for line in (files / 'video_frames.jsonl').read_text().splitlines()]
+        for row in mapped:
+            row['carla_frame'] = row['native_frame']
+        write_lines(files / 'video_frames.jsonl', mapped)
+        geometry_path = files / 'road_geometry.json'
+        geometry = json.loads(geometry_path.read_text())
+        geometry['original_source_sha256']['video_frames.jsonl'] = sha(files / 'video_frames.jsonl')
+        geometry_path.write_text(json.dumps(geometry, indent=2) + '\n')
         shutil.copyfile(attempt / 'road.xodr', files / 'road.xodr')
         raw = [json.loads(line) for line in (attempt / 'native_raw_readback.jsonl').read_text().splitlines()]
         frames = [json.loads(line) for line in (attempt / 'video_frames.jsonl').read_text().splitlines()]

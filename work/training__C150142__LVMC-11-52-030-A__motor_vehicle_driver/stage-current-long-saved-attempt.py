@@ -25,12 +25,51 @@ def sha(path):
     return digest.hexdigest()
 
 
+def expand_trace(staged, output):
+    """Restore the exact full Native trace from compact rows and actor motion."""
+    count = 0
+    with (staged / 'native-raw-actors.jsonl').open() as actors, \
+         (staged / 'trace.jsonl').open() as compact, output.open('w') as full:
+        for actor_line, compact_line in zip(actors, compact, strict=True):
+            actor, row = json.loads(actor_line), json.loads(compact_line)
+            x, y = actor['ego_center_native_xy_m']
+            speed = abs(actor['velocity_native_xyz_mps'][0])
+            if (row['frame'] != actor['frame'] or
+                    row['time_s'] != actor['time_s'] or
+                    row['position_m'] != [x, y]):
+                raise ValueError('Compact trace and Native actor differ')
+            restored = {'frame': actor['frame'], 'time_s': actor['time_s'],
+                        'position': {'x': x, 'y': y, 'z': 0},
+                        'position_m': [x, y, 0], 'heading_deg': actor['yaw_deg'],
+                        'speed_mps': speed, 'speed_mph': speed / 0.44704,
+                        'velocity_mps': actor['velocity_native_xyz_mps'],
+                        'control': {}}
+            full.write(json.dumps(restored) + '\n')
+            count += 1
+    expected = json.loads((HERE / 'current-compact-long-trace-motion-proof.json').read_text())
+    if count != expected['frames'] or sha(output) != expected['full_trace_sha256']:
+        raise ValueError('Restored full Native trace differs from retained source')
+    return count
+
+
 def stage(staged, full_map, attempt):
     staged, full_map, attempt = map(lambda p: Path(p).resolve(),
                                     (staged, full_map, attempt))
     private = REPO / '.runtime-work'
     if private not in attempt.parents or attempt.exists():
         raise ValueError('Use a fresh attempt under .runtime-work')
+    source_proof = json.loads((HERE / 'current-staged-long-public-source-proof.json').read_text())
+    expected = source_proof['native_join']['expanded_sha256']
+    expected['trace.jsonl'] = source_proof['materialized_trace_sha256']
+    expected['video_frames.jsonl'] = source_proof['materialized_map_sha256']
+    for name, digest in expected.items():
+        if name.startswith('capture/native/'):
+            continue
+        if sha(staged / name) != digest:
+            raise ValueError('Staged source differs: ' + name)
+    frame_proof = json.loads((HERE / 'current-staged-long-full-frame-map-proof.json').read_text())
+    if sha(full_map) != frame_proof['expanded_sha256']:
+        raise ValueError('Full frame map differs from reconstructed source')
     manifest = HERE / 'execution-manifest.json'
     command = [sys.executable, str(REPO / 'runtime.py'), 'materialize',
                '--manifest', str(manifest), '--case', CASE,
@@ -41,6 +80,9 @@ def stage(staged, full_map, attempt):
         target = attempt / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
+    compact_trace_sha = sha(attempt / 'trace.jsonl')
+    expand_trace(staged, attempt / 'full-trace.jsonl')
+    (attempt / 'full-trace.jsonl').replace(attempt / 'trace.jsonl')
     for name in ('statutory-context.json', 'native-map-readback.json'):
         shutil.copyfile(HERE / 'current-staged-long-static-source' / name,
                         attempt / name)
@@ -65,6 +107,8 @@ def stage(staged, full_map, attempt):
             'source_kind': 'synthetic_native_sample', 'frames': rows,
             'manifest_sha256': sha(manifest),
             'full_frame_map_sha256': sha(full_map),
+            'compact_trace_sha256': compact_trace_sha,
+            'full_trace_sha256': sha(attempt / 'trace.jsonl'),
             'staged_source_sha256': {name: sha(staged / name) for name in SOURCES},
             'camera_playlist_sha256': {view: sha(staged / (view + '.mkv'))
                                        for view in VIEWS},
