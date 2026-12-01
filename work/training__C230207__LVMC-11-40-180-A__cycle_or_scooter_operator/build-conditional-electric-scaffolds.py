@@ -1,0 +1,143 @@
+"""Materialize four unselected electric-device Native CPU construction bundles.
+
+These bundles contain no real electric asset or review. Their offline proof checks
+code closure and missing-source rejection; it cannot establish delivery readiness.
+"""
+import hashlib
+import json
+from pathlib import Path
+
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+ASSIGNMENT = HERE.name
+TEMPLATE = HERE / 'draft-mounted-sidewalk/walk_cycle/primary/construction.json'
+OUT = HERE / 'conditional-electric-scaffolds'
+CLASSES = ('electric_bicycle', 'electric_scooter')
+BEHAVIORS = ('walk_cycle', 'mounted_sidewalk')
+SOURCES = ('geometry.py', 'electric_asset.py', 'electric_runner.py',
+           'electric_source_preflight.py', 'electric_case_plan.py',
+           'measure.py', 'finalize.py', 'electric_finalize.py',
+           'delivery_audit.py', 'electric_delivery_audit.py')
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+TEST_SOURCE = '''"""Offline closure and missing reviewed electric source checks."""
+import json
+from pathlib import Path
+import unittest
+
+from electric_asset import validate_review_sources
+from runner import check, electric_config
+
+
+class ConditionalScaffold(unittest.TestCase):
+    def test_native_geometry_and_source_gate(self):
+        config = json.loads(Path('config.json').read_text())
+        self.assertEqual(check()['frames'], 600)
+        self.assertEqual(len(check()['cameras']), 4)
+        self.assertFalse(config['selected_for_delivery'])
+        with self.assertRaisesRegex(ValueError, 'Exact electric asset review required'):
+            electric_config(config)
+        partial = {'machine_class': config['machine_class'],
+                   'blueprint_id': 'vehicle.reviewed.missing',
+                   'source_kind': 'reviewed_native_asset',
+                   'reviewer': 'fixture', 'review_date': '2026-11-30',
+                   'classification_conclusion': config['machine_class'],
+                   'power_source_evidence': 'missing review',
+                   'device_geometry_evidence': 'missing review',
+                   'source_refs': []}
+        with self.assertRaisesRegex(ValueError, 'Source-hashed asset references required'):
+            validate_review_sources(config['machine_class'], partial, Path('.'))
+'''
+
+
+def build():
+    template = json.loads(TEMPLATE.read_text())
+    config_template = json.loads(next(item['content'] for item in template['files']
+                                      if item['path'] == 'config.json'))
+    cases = []
+    for kind in CLASSES:
+        for behavior in BEHAVIORS:
+            case_id = f'{ASSIGNMENT}__{kind}_{behavior}'
+            folder = OUT / kind / behavior
+            folder.mkdir(parents=True, exist_ok=True)
+            config = dict(config_template)
+            config.update(case_id=case_id, selected_case_id=case_id,
+                          supported_case_ids=[case_id], case={'case_id': case_id},
+                          candidate_id='primary', controlled_behavior=behavior,
+                          machine_class=kind, rider_class=kind,
+                          electric_asset_review=None,
+                          electric_asset_source_root=None,
+                          selected_for_delivery=False,
+                          status='conditional_missing_reviewed_electric_asset')
+            config.pop('bicycle_blueprint_id', None)
+            contract = {
+                'format': 'worker-conditional-electric-measurement-contract-v1',
+                'case_id': case_id, 'law_id': 'LVMC-11-40-180-A',
+                'machine_class': kind, 'controlled_behavior': behavior,
+                'entrypoint': 'electric_finalize.py',
+                'required_sources': ['config.json', 'restriction-context.json',
+                                     'acquisition-provenance.json', 'bicycle-poses.jsonl',
+                                     'video_frames.jsonl', 'road.xodr', 'trace.jsonl'],
+                'original_asset_review_required': True,
+                'original_pixel_review_required': True,
+                'selected_for_delivery': False,
+            }
+            contract_path = folder / 'measurement-contract.json'
+            contract_path.write_text(json.dumps(contract, indent=2) + '\n')
+            proposal = dict(template)
+            proposal.update(case_id=case_id, entrypoint='runner.py',
+                            run_arguments=['--behavior', behavior],
+                            status='conditional_cpu_scaffold_missing_reviewed_asset',
+                            selected_for_delivery=False)
+            proposal['files'] = [
+                {'path': name, 'content': (HERE / 'native' / name).read_text()}
+                for name in SOURCES]
+            proposal['files'].append({'path': 'runner.py',
+                'content': (HERE / 'native/electric_runner.py').read_text()})
+            proposal['files'].append({'path': 'tests/test_scaffold.py',
+                                      'content': TEST_SOURCE})
+            proposal['files'].append({'path': 'config.json',
+                                      'content': json.dumps(config, indent=2) + '\n'})
+            proposal['files'].append({'path': 'measurement-contract.json',
+                                      'content': json.dumps(contract, indent=2) + '\n'})
+            proposal['measurement_plan'] = {
+                'entrypoint': 'electric_finalize.py',
+                'required_sources': contract['required_sources'],
+                'status': 'conditional_source_gated_unselected',
+            }
+            proposal['mechanisms'] = [
+                'source-reviewed live electric device blueprint required before spawn',
+                'original Native actor pose, operator association and four cameras',
+                'named sidewalk/sign survey and physical pixels require local review',
+            ]
+            proposal['candidate_risk'] = {
+                'status': 'missing_reviewed_asset',
+                'reason': 'Exact loadable electric class source and live Native blueprint absent',
+            }
+            path = folder / 'construction.json'
+            path.write_text(json.dumps(proposal, indent=2) + '\n')
+            cases.append({'case_id': case_id,
+                          'construction': str(path.relative_to(OUT)),
+                          'construction_sha256': digest(path),
+                          'measurement_contract': str(contract_path.relative_to(OUT)),
+                          'status': 'conditional_unselected_missing_reviewed_asset'})
+    manifest = {
+        'format': 'worker-conditional-electric-cpu-scaffold-v1',
+        'assignment_id': ASSIGNMENT,
+        'runtime_manifest_sha256': json.loads((ROOT / 'batch.json').read_text())
+                                  ['runtime']['source_manifest_sha256'],
+        'status': 'partial', 'selected_for_delivery': False,
+        'physical_acceptance_claimed': False, 'cases': cases,
+    }
+    manifest_path = OUT / 'manifest.json'
+    manifest_path.write_text(json.dumps(manifest, indent=2) + '\n')
+    return manifest
+
+
+if __name__ == '__main__':
+    print(json.dumps(build(), sort_keys=True))

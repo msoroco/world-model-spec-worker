@@ -174,6 +174,47 @@ def check_map_source_join(root, config, survey):
         raise ValueError('Staged authored/live map or requested route source hash differs')
 
 
+def check_original_timebase(native, frame_map):
+    """Require one ordered Native tick and one 20 Hz video frame per sample."""
+    if len(native) != FRAMES or len(frame_map) != FRAMES:
+        raise ValueError('Staged original timebase frame count differs')
+    prior_frame = prior_time = None
+    for index, (sample, video) in enumerate(zip(native, frame_map)):
+        frame, time = sample.get('native_frame'), sample.get('time_s')
+        video_frame, video_time = video.get('native_frame'), video.get('time_s')
+        if (type(frame) is not int or type(video_frame) is not int or
+                type(video.get('video_frame')) is not int or
+                video['video_frame'] != index or video_frame != frame or
+                not isinstance(time, (int, float)) or not math.isfinite(time) or
+                not isinstance(video_time, (int, float)) or
+                not math.isfinite(video_time) or abs(video_time - time) > 1e-6):
+            raise ValueError('Staged original timebase source join differs')
+        if prior_frame is not None and (frame != prior_frame + 1 or
+                abs((time - prior_time) - .05) > 1e-3):
+            raise ValueError('Staged original Native tick/time sequence differs')
+        prior_frame, prior_time = frame, time
+
+
+def check_original_sample_join(index, native, frame_map, rider, trace, body, evidence):
+    """Require each auxiliary source to name the same original tick and time."""
+    frame, time = native['native_frame'], native['time_s']
+    sources = (frame_map, rider, trace, body)
+    if (frame_map.get('video_frame') != index or
+            frame_map.get('native_frame') != frame or
+            frame_map.get('carla_frame') != frame or
+            rider.get('frame') != index or trace.get('frame') != frame or
+            body.get('frame') != frame or evidence.get('original_frame') != frame or
+            not isinstance(evidence.get('recording_time_s'), (int, float)) or
+            not math.isfinite(evidence['recording_time_s']) or
+            abs(evidence['recording_time_s'] - time) > 1e-6):
+        raise ValueError('Staged original frame/time source join differs')
+    for source in sources:
+        source_time = source.get('time_s')
+        if (not isinstance(source_time, (int, float)) or
+                not math.isfinite(source_time) or abs(source_time - time) > 1e-6):
+            raise ValueError('Staged original frame/time source join differs')
+
+
 SEALED_SOURCES = (
     'construction.json', 'runner.py', 'config.json', 'road.xodr',
     'authored-road.xodr', 'native-map.xodr', 'source.jsonl',
@@ -222,16 +263,9 @@ def audit_attempt(attempt):
     evidence = rows(root / 'capture/evidence.jsonl')
     if any(len(values) != FRAMES for values in (native, frame_map, rider, trace, body, evidence)):
         raise ValueError('Staged saved-source frame inventory differs')
+    check_original_timebase(native, frame_map)
     for index, (n, f, r, t, b, e) in enumerate(zip(native, frame_map, rider, trace, body, evidence)):
-        frame = n['native_frame']
-        time = n['time_s']
-        if (f['video_frame'] != index or f['native_frame'] != frame or
-                f['carla_frame'] != frame or r['frame'] != index or
-                t['frame'] != frame or b['frame'] != frame or
-                e['original_frame'] != frame or
-                abs(e['recording_time_s'] - time) > 1e-6 or
-                any(abs(source['time_s'] - time) > 1e-6 for source in (f, r, t))):
-            raise ValueError('Staged original frame/time source join differs')
+        check_original_sample_join(index, n, f, r, t, b, e)
         if r['sign_id'] != ('11400803' if config['direction'] == 'right' else '11400804'):
             raise ValueError('Staged rider/sign source join differs')
         if r['machine_class'] != 'bicycle' or r['mounted'] is not None:

@@ -13,7 +13,7 @@ from exit_candidate import CAMERAS, measure
 AUTHORITY = ('access-authority.txt', 'device-authority.txt', 'device-content.txt',
              'device-erection.txt', 'exit-extent.txt')
 SOURCES = ('road.xodr', 'access-review.json', 'device-review.json',
-           'actor-poses.jsonl', 'video_frames.jsonl', *AUTHORITY,
+           'access-inventory.json', 'actor-poses.jsonl', 'video_frames.jsonl', *AUTHORITY,
            *(name + '.mkv' for name in CAMERAS))
 
 
@@ -90,6 +90,7 @@ def observation(root):
                      for name, path in paths.items()}
     access = json.loads(raw['access-review.json'])
     device = json.loads(raw['device-review.json'])
+    inventory = json.loads(raw['access-inventory.json'])
     diagnostic = (root / 'fixture-provenance.json').is_file()
     required_status = 'synthetic_diagnostic' if diagnostic else 'independently_reviewed'
     if access.get('review_status') != required_status or device.get('review_status') != required_status:
@@ -101,6 +102,23 @@ def observation(root):
         raise ValueError('Exit road/review source differs')
     if access.get('pose_sha256') != _sha(raw['actor-poses.jsonl']):
         raise ValueError('Exit pose/access review source differs')
+    inventory_sha = _sha(raw['access-inventory.json'])
+    if (access.get('inventory_sha256') != inventory_sha or
+            device.get('inventory_sha256') != inventory_sha or
+            inventory.get('cell_id') != 'C62507' or
+            type(inventory.get('subject_id')) is not int or inventory['subject_id'] <= 0 or
+            type(inventory.get('device_actor_id')) is not int or
+            inventory['device_actor_id'] <= 0 or
+            inventory['device_actor_id'] == inventory['subject_id'] or
+            access.get('subject_id') != inventory['subject_id'] or
+            device.get('device_actor_id') != inventory['device_actor_id']):
+        raise ValueError('Exit access/device acquisition inventory differs')
+    pose_lines = raw['actor-poses.jsonl'].splitlines()
+    if not pose_lines:
+        raise ValueError('Exit subject/acquisition inventory differs')
+    first_pose = json.loads(pose_lines[0])
+    if first_pose.get('vehicle_id') != inventory['subject_id']:
+        raise ValueError('Exit subject/acquisition inventory differs')
     if device.get('frame_map_sha256') != _sha(raw['video_frames.jsonl']):
         raise ValueError('Exit frame/device review source differs')
     if device.get('overview_sha256') != source_sha256['overview.mkv']:
@@ -129,6 +147,8 @@ def observation(root):
     facts['device_visual_review'] = _reviewed_device_frame(
         device, raw['video_frames.jsonl'], facts['exit_events'][0])
     facts['source_sha256'] = source_sha256
+    facts['subject_actor_id'] = inventory['subject_id']
+    facts['device_actor_id'] = inventory['device_actor_id']
     facts['access_review_status'] = access['review_status']
     facts['device_review_status'] = device['review_status']
     if diagnostic:

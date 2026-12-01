@@ -1,0 +1,127 @@
+"""CPU proof that original C177626-shaped rows join the separate entry audit."""
+import copy
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'native'))
+from bridge_entry_source import derive, verify_review
+from entry_boundary import audit
+
+
+def lines(rows):
+    return ''.join(json.dumps(row, sort_keys=True) + '\n' for row in rows).encode()
+
+
+def actor(identifier, x, y, speed, heading):
+    vx, vy = (speed, 0) if heading == 'east' else (0, speed)
+    return {'actor_id': identifier, 'blueprint_id': 'vehicle.tesla.model3',
+            'center_xy_m': [x, y],
+            'body_xy_m': [[x + dx, y + dy] for dx in (-.2, .2) for dy in (-.2, .2)],
+            'velocity_xy_mps': [vx, vy], 'speed_mps': speed}
+
+
+def source(root, name, data):
+    path = root / name
+    path.write_bytes(data)
+    return {'path': name, 'citation': 'synthetic CPU source ' + name,
+            'sha256': hashlib.sha256(data).hexdigest()}
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix='c227853-bridge-',
+                                     dir=Path(os.environ['TMPDIR']).resolve()) as name:
+        root = Path(name)
+        boundary = {'state': 'Nevada', 'boundary_kind': 'private_to_public_highway',
+                    'point_xy_m': [0, 0], 'toward_public_highway_unit_xy': [0, 1]}
+        sources = {'boundary': source(root, 'boundary.json', lines([boundary]))}
+        for label in ('private_origin', 'public_highway'):
+            sources[label] = source(root, label + '.txt',
+                                   ('synthetic ' + label + '\n').encode())
+        sources['pre_movement_review'] = source(root, 'review.json', lines([{
+            'conclusion': 'undetermined', 'completed_native_frame': 101,
+            'completed_time_s': 0, 'reviewer': 'synthetic CPU reviewer'}]))
+        manifest = {'format': 'nrs-484b-410-entry-boundary-v1', 'state': 'Nevada',
+                    'boundary_coordinate_system': 'local_xy_m', 'sources': sources,
+                    'review_conclusion': 'undetermined',
+                    'review_completed_before_movement': True}
+        (root / 'manifest.json').write_text(json.dumps(manifest) + '\n')
+        actors, frames = [], []
+        for index in range(600):
+            y = -4 if index < 150 else min(1, -4 + (index - 149) * .1)
+            native = 101 + index
+            selected = {'ego': actor(1, 0, y, 0 if index < 150 else 2, 'north'),
+                        'approach_1': actor(2, -5 + index, 2, 2, 'east'),
+                        'approach_2': actor(3, -9 + index, 2, 2, 'east')}
+            actors.append({'video_frame': index, 'native_frame': native,
+                           'time_s': index / 20, 'actors': selected,
+                           'all_vehicle_bodies': {str(a['actor_id']): a
+                                                  for a in selected.values()}})
+            frames.append({'video_frame': index, 'native_frame': native,
+                           'time_s': index / 20,
+                           'camera_native_frames': dict.fromkeys((
+                               'overview', 'approach', 'reference_corner',
+                               'driver_reference'), native)})
+        def bridge(a, f):
+            return derive(lines(a), lines(f), boundary['point_xy_m'],
+                          boundary['toward_public_highway_unit_xy'])
+        positive = bridge(actors, frames)
+        assert positive['frame_count'] == 600 and positive['actor_ids'] == [1, 2, 3]
+        review = {'case_id': 'training__C177626__NRS-484B-260__motor_vehicle_driver__probe_a',
+                  'source_sha256': {'private-entry-actors.jsonl': positive['actor_source_sha256'],
+                                    'video_frames.jsonl': positive['frame_map_source_sha256']}}
+        source_binding = verify_review(lines([review]), positive)
+        assert source_binding['source_case_id'] == review['case_id']
+        assert positive['rows'][0]['ego_body_vertices_m'] == actors[0]['actors']['ego']['body_xy_m']
+        (root / 'trace.jsonl').write_bytes(lines(positive['rows']))
+        audited = audit(root / 'manifest.json', root / 'trace.jsonl')
+        assert audited['passed'] and 150 < audited['first_highway_frame'] < 250
+        mutations = {
+            'missing_actor': lambda a, f: a[1]['actors'].pop('approach_2'),
+            'missing_inventory': lambda a, f: a[1]['all_vehicle_bodies'].pop('3'),
+            'changed_inventory': lambda a, f: a[1]['all_vehicle_bodies']['2'].update(speed_mps=9),
+            'missing_body': lambda a, f: a[1]['actors']['ego'].pop('body_xy_m'),
+            'changed_identity': lambda a, f: a[1]['actors']['ego'].update(actor_id=8),
+            'speed_mismatch': lambda a, f: a[1]['actors']['ego'].update(speed_mps=8),
+            'frame_map_changed': lambda a, f: f[1].update(native_frame=999),
+            'camera_frame_changed': lambda a, f: f[1]['camera_native_frames'].update(overview=999),
+            'time_changed': lambda a, f: f[1].update(time_s=9),
+            'cadence_changed': lambda a, f: (a[1].update(time_s=9), f[1].update(time_s=9)),
+            'row_missing': lambda a, f: a.pop(),
+            'nonfinite_velocity': lambda a, f: a[1]['actors']['ego']['velocity_xy_mps'].__setitem__(0, float('nan')),
+        }
+        rejected = {}
+        for label, mutate in mutations.items():
+            a, f = copy.deepcopy(actors), copy.deepcopy(frames)
+            mutate(a, f)
+            try:
+                bridge(a, f)
+            except ValueError as error:
+                rejected[label] = str(error)
+            else:
+                raise AssertionError(label + ' unexpectedly passed')
+        for label, altered in (
+                ('wrong_source_case', {**review, 'case_id': 'another-case'}),
+                ('wrong_actor_hash', {**review, 'source_sha256': {
+                    **review['source_sha256'], 'private-entry-actors.jsonl': '0' * 64}}),
+                ('wrong_frame_hash', {**review, 'source_sha256': {
+                    **review['source_sha256'], 'video_frames.jsonl': '0' * 64}})):
+            try:
+                verify_review(lines([altered]), positive)
+            except ValueError as error:
+                rejected[label] = str(error)
+            else:
+                raise AssertionError(label + ' unexpectedly passed')
+        print(json.dumps({'bridge_passed': True, 'entry_audit_passed': audited['passed'],
+                          'source_review_bound': source_binding['source_case_id'],
+                          'bridge_source_hashes': {key: positive[key] for key in
+                                                  ('actor_source_sha256', 'frame_map_source_sha256')},
+                          'negative_rejections': rejected,
+                          'synthetic_software_proof_only': True}, sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()

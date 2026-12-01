@@ -84,8 +84,12 @@ class ElectricAssetTests(unittest.TestCase):
             'reviewer': 'independent asset reviewer',
             'review_date': '2026-11-27',
             'classification_conclusion': 'electric_bicycle',
-            'power_source_evidence': 'review.txt: motor and battery',
-            'device_geometry_evidence': 'review.txt: cycle frame and pedals',
+            'power_source_evidence': {'source_path': 'review.txt',
+                                      'source_sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
+                                      'locator': 'motor review', 'finding': 'motor and battery'},
+            'device_geometry_evidence': {'source_path': 'review.txt',
+                                         'source_sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
+                                         'locator': 'frame review', 'finding': 'cycle frame and pedals'},
             'source_refs': [{'path': 'review.txt',
                              'sha256': hashlib.sha256(source.read_bytes()).hexdigest()},
                             asset_ref],
@@ -159,8 +163,12 @@ class ElectricAssetTests(unittest.TestCase):
                        machine_class='electric_scooter',
                        blueprint_id='vehicle.reviewed.escooter',
                        classification_conclusion='electric_scooter',
-                       power_source_evidence='scooter-review.txt: motor',
-                       device_geometry_evidence='scooter-review.txt: standing deck',
+                       power_source_evidence={'source_path': scooter_source.name,
+                                              'source_sha256': hashlib.sha256(scooter_source.read_bytes()).hexdigest(),
+                                              'locator': 'motor review', 'finding': 'motor'},
+                       device_geometry_evidence={'source_path': scooter_source.name,
+                                                 'source_sha256': hashlib.sha256(scooter_source.read_bytes()).hexdigest(),
+                                                 'locator': 'deck review', 'finding': 'standing deck'},
                        source_refs=[{'path': scooter_source.name,
                                      'sha256': hashlib.sha256(scooter_source.read_bytes()).hexdigest()},
                                     scooter_asset_ref],
@@ -194,6 +202,19 @@ class ElectricAssetTests(unittest.TestCase):
         unbound = dict(self.review, source_refs=self.review['source_refs'][:1])
         with self.assertRaisesRegex(ValueError, 'not bound'):
             electric_asset.validate_review_sources('electric_bicycle', unbound, self.root)
+
+    def test_power_and_geometry_findings_must_bind_exact_hashed_source(self):
+        for field in ('power_source_evidence', 'device_geometry_evidence'):
+            with self.subTest(field=field):
+                bad = dict(self.review, **{field: 'unstructured claim'})
+                with self.assertRaisesRegex(ValueError, 'Structured source-backed'):
+                    electric_asset.validate_review_sources('electric_bicycle', bad, self.root)
+                for alteration in ({'source_sha256': '0' * 64},
+                                   {'source_path': 'missing.txt'},
+                                   {'locator': ''}, {'finding': ''}):
+                    bad = dict(self.review, **{field: {**self.review[field], **alteration}})
+                    with self.assertRaisesRegex(ValueError, 'Unbound or empty'):
+                        electric_asset.validate_review_sources('electric_bicycle', bad, self.root)
 
 
 if __name__ == '__main__':

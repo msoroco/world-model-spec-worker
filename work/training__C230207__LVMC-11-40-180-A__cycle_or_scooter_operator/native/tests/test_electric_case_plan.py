@@ -36,8 +36,12 @@ class ElectricCasePlanTests(unittest.TestCase):
                 'machine_class': kind, 'blueprint_id': blueprint_id,
                 'source_kind': 'reviewed_native_asset', 'reviewer': 'test fixture',
                 'review_date': '2026-11-27', 'classification_conclusion': kind,
-                'power_source_evidence': source.name + ': synthetic power fixture',
-                'device_geometry_evidence': source.name + ': synthetic geometry fixture',
+                'power_source_evidence': {'source_path': source.name,
+                                          'source_sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
+                                          'locator': 'power fixture', 'finding': 'synthetic motor'},
+                'device_geometry_evidence': {'source_path': source.name,
+                                             'source_sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
+                                             'locator': 'geometry fixture', 'finding': 'synthetic frame'},
                 'source_refs': [{'path': source.name,
                                  'sha256': hashlib.sha256(source.read_bytes()).hexdigest()},
                                 asset_ref],
@@ -82,6 +86,7 @@ class ElectricCasePlanTests(unittest.TestCase):
     def test_distinct_blueprints_cannot_claim_same_asset_bytes(self):
         bad = dict(self.reviews['electric_scooter'],
                    loadable_asset_source_ref=self.reviews['electric_bicycle']['loadable_asset_source_ref'],
-                   source_refs=self.reviews['electric_bicycle']['source_refs'])
+                   source_refs=[self.reviews['electric_scooter']['source_refs'][0],
+                                self.reviews['electric_bicycle']['source_refs'][1]])
         with self.assertRaisesRegex(ValueError, 'distinct loadable asset source bytes'):
             build(self.library, {**self.reviews, 'electric_scooter': bad}, self.root)

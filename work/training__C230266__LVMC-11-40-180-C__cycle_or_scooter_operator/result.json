@@ -38,7 +38,10 @@
     "conditional_electric_finalizer_sha256": "9d98a77d119ed59eeb10c82e497f4a586cb6dac2d36b4cd513e44b5d3b9c40a3",
     "conditional_electric_comparison_audit": "electric_original_comparison_audit.py",
     "conditional_electric_comparison_audit_sha256": "834efd2535b5287884decd358e8999266185b8dfdb94d2f08d3f8f83b9d95fc4",
-    "conditional_electric_comparison_test_sha256": "25433cf92d1ce6df2fc58f11813e548490b51ff9758258bf587611270dd37259"
+    "conditional_electric_comparison_test_sha256": "25433cf92d1ce6df2fc58f11813e548490b51ff9758258bf587611270dd37259",
+    "conditional_electric_delivery_audit": "electric_delivery_audit.py",
+    "conditional_electric_delivery_audit_sha256": "5fe5d3180aa9fd4b92b33552154bb276f1946f3d236c21b2cdadde3b10ebe966",
+    "conditional_electric_delivery_test_sha256": "886214c7fc3fccdab151ce3ebf84bdc6e528c7d9ae0c3c4b4ffb731be372a43e"
   },
   "tests": [
     {
@@ -76,6 +79,12 @@
       "exit_code": 1,
       "log": "scoped-strict-current.log",
       "sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba"
+    },
+    {
+      "command": "TMPDIR=$PWD/.runtime-work/c230266-owner-nov30b-tmp SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/c230266-owner-nov30b-output PYTHONPATH=$PWD/work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator .venv-cpu/bin/python -B -m unittest discover -s work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/tests",
+      "exit_code": 0,
+      "log": "electric-delivery-tests.log",
+      "sha256": "886214c7fc3fccdab151ce3ebf84bdc6e528c7d9ae0c3c4b4ffb731be372a43e"
     }
   ],
   "first_gpu_delivery_command": "PYTHONPATH=runtime/scenario_pipeline .venv-cpu/bin/python -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db $DB --assignment training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator --case training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator__probe_a --run $RUN --job $JOB_ID --python $CARLA_PYTHON --host $CARLA_HOST --port $CARLA_PORT",

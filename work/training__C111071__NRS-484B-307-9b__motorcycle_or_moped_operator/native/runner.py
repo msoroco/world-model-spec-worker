@@ -20,6 +20,8 @@ def check(config):
         ASSIGNMENT + '__probe_2': 'one_cycle',
         ASSIGNMENT + '__yield_wait_for_clearance': 'two_cycles',
         ASSIGNMENT + '__yield_enter_during_occupancy': 'two_cycles',
+        ASSIGNMENT + '__stop_no_reference': 'two_cycles',
+        ASSIGNMENT + '__stop_sign_only': 'two_cycles',
     }
     if config.get('case_id') not in variants:
         raise ValueError('Exact case identity differs')
@@ -44,7 +46,9 @@ def request(frame, case, observed):
         raise ValueError('Frame outside exact capture window')
     if case not in (ASSIGNMENT + '__probe_1', ASSIGNMENT + '__probe_2',
                     ASSIGNMENT + '__yield_wait_for_clearance',
-                    ASSIGNMENT + '__yield_enter_during_occupancy'):
+                    ASSIGNMENT + '__yield_enter_during_occupancy',
+                    ASSIGNMENT + '__stop_no_reference',
+                    ASSIGNMENT + '__stop_sign_only'):
         raise ValueError('Unknown exact case')
     if not isinstance(observed, dict) or observed.get('ego_face') != EGO_FACE:
         raise ValueError('Governing observed signal missing')

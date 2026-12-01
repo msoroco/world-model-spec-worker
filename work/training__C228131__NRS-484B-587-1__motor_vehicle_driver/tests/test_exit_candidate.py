@@ -237,7 +237,10 @@ class ExitCandidate(unittest.TestCase):
                 root = Path(temp)
                 poses, frames, _, road = make_sources(mode)
                 data = {'actor-poses.jsonl': poses, 'video_frames.jsonl': frames,
-                        'road.xodr': road}
+                        'road.xodr': road,
+                        'access-inventory.json': json.dumps({
+                            'cell_id': 'C62507', 'subject_id': 77,
+                            'device_actor_id': 88}).encode()}
                 data.update({name: name.encode() for name in AUTHORITY})
                 for name, raw in data.items():
                     (root / name).write_bytes(raw)
@@ -250,12 +253,16 @@ class ExitCandidate(unittest.TestCase):
                 access = {'review_status': 'synthetic_diagnostic', 'reviewer': 'diagnostic-access',
                           'source': 'diagnostic-access-source', 'road_sha256': digest('road.xodr'),
                           'pose_sha256': digest('actor-poses.jsonl'),
+                          'inventory_sha256': digest('access-inventory.json'),
+                          'subject_id': 77,
                           'source_sha256': {'access-authority.txt': digest('access-authority.txt')},
                           'controlled_access_highway': True, 'highway_edge_y_m': -3.5}
                 device = {'review_status': 'synthetic_diagnostic', 'reviewer': 'diagnostic-device',
                           'source': 'diagnostic-device-source', 'road_sha256': digest('road.xodr'),
                           'frame_map_sha256': digest('video_frames.jsonl'),
                           'overview_sha256': digest('overview.mkv'),
+                          'inventory_sha256': digest('access-inventory.json'),
+                          'device_actor_id': 88,
                           'source_sha256': {name: digest(name) for name in AUTHORITY[1:]},
                           'device_official': True, 'device_erected': True,
                           'device_indicates_exit': True, 'indicated_exit_x_interval_m': [-1, 1],
@@ -269,7 +276,21 @@ class ExitCandidate(unittest.TestCase):
                 self.assertFalse(facts['video_decode_verified'])
                 self.assertFalse(facts['original_device_pixels_verified'])
                 self.assertEqual(facts['source_sha256']['overview.mkv'], digest('overview.mkv'))
+                self.assertEqual(facts['subject_actor_id'], 77)
+                self.assertEqual(facts['device_actor_id'], 88)
                 self.assertEqual(facts['device_visual_review']['video_frame'], 100)
+                damaged = json.loads(json.dumps(device))
+                damaged['device_actor_id'] = 99
+                (root / 'device-review.json').write_text(json.dumps(damaged) + '\n')
+                with self.assertRaisesRegex(ValueError, 'acquisition inventory differs'):
+                    observation(root)
+                (root / 'device-review.json').write_text(json.dumps(device) + '\n')
+                (root / 'access-inventory.json').write_text(json.dumps({
+                    'cell_id': 'C62507', 'subject_id': 78,
+                    'device_actor_id': 88}) + '\n')
+                with self.assertRaisesRegex(ValueError, 'acquisition inventory differs'):
+                    observation(root)
+                (root / 'access-inventory.json').write_bytes(data['access-inventory.json'])
                 damaged = json.loads(json.dumps(device))
                 damaged['visual_observation']['video_frame'] = facts['exit_events'][0]['video_frame']
                 (root / 'device-review.json').write_text(json.dumps(damaged) + '\n')

@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 from cycle_controller import EGO_FACE, FRAMES
 from live_capture import conflict_occupancy_from_original_bodies
@@ -64,8 +65,53 @@ def convert(attempt: Path, review_path: Path):
             "Original source road reference absent")
     require(reference["map_sha256"] == survey.get("map_sha256"),
             "Original source road hash differs")
-    require(reference["stop_marking_y_m"] < reference["nearest_crosswalk_y_m"] <
-            reference["junction_entry_y_m"], "Original stop hierarchy geometry differs")
+    branch = reference.get("stop_reference_branch", "marked_reference")
+    stop_y = reference.get("stop_reference_y_m", reference.get("stop_marking_y_m"))
+    require(branch in ("marked_reference", "no_reference", "sign_only") and
+            type(stop_y) in (int, float) and math.isfinite(stop_y) and
+            stop_y <= reference["junction_entry_y_m"],
+            "Original stop hierarchy geometry differs")
+    if branch == "marked_reference":
+        require(reference["stop_marking_y_m"] < reference["nearest_crosswalk_y_m"] <
+                reference["junction_entry_y_m"], "Original stop hierarchy geometry differs")
+    else:
+        require(reference["stop_marking_y_m"] is None and
+                reference["nearest_crosswalk_y_m"] is None,
+                "Original absent-reference branch still has a marking or crosswalk")
+        map_path = attempt / "road.xodr"
+        require(map_path.is_file() and sha(map_path) == reference["map_sha256"],
+                "Original variant authored map missing or stale")
+        approach = ET.parse(map_path).getroot().find("road[@id='1']")
+        require(approach is not None and not any(
+            item.get("id") in ("501", "502") for item in approach.findall("objects/object")),
+            "Original variant map retains marked stop reference")
+        sign = approach.find("signals/signal[@id='505']")
+        if branch == "sign_only":
+            require(sign is not None and sign.get("name") == "stop-reference-proposal" and
+                    abs(stop_y - (float(approach.find("planView/geometry").get("y")) +
+                                  float(sign.get("s")))) <= 1e-6,
+                    "Original sign stop source differs")
+            require(review.get("stop_reference_sign_review") and
+                    review["stop_reference_sign_review"].get("sign_id") == "505" and
+                    review["stop_reference_sign_review"].get("indicates_stop_location") is True and
+                    review["stop_reference_sign_review"].get("source_refs"),
+                    "Original applicable stop sign review absent")
+            stop_refs = review["stop_reference_sign_review"]["source_refs"]
+        else:
+            require(sign is None and stop_y == reference["junction_entry_y_m"] and
+                    review.get("no_crosswalk_sign_or_marking_reviewed") is True and
+                    review.get("stop_reference_source_refs"),
+                    "Original absent-reference review missing")
+            stop_refs = review["stop_reference_source_refs"]
+        require(isinstance(stop_refs, list) and all(isinstance(ref, dict) and
+                isinstance(ref.get("path"), str) and ref.get("path") and
+                isinstance(ref.get("sha256"), str) for ref in stop_refs),
+                "Original stop-reference source hashes absent")
+        for ref in stop_refs:
+            source_path = (attempt / ref["path"]).resolve()
+            require(attempt.resolve() in source_path.parents and source_path.is_file() and
+                    sha(source_path) == ref["sha256"],
+                    "Original stop-reference review source changed")
     heads = {row["role"]: row for row in survey.get("signal_actors", [])}
     require(set(heads) == {"red", "arrow", "cross"} and
             len({row["id"] for row in heads.values()}) == 3,
@@ -156,10 +202,14 @@ def convert(attempt: Path, review_path: Path):
         require(relation["entered_intersection_by_body"] ==
                 (front >= reference["junction_entry_y_m"]) and
                 relation["detector_footprint_intersects_ego_body"] == detector_overlap and
-                abs(relation.get("front_to_stop_marking_m", math.inf) -
-                    (reference["stop_marking_y_m"] - front)) <= 1e-6 and
-                abs(relation.get("front_to_crosswalk_m", math.inf) -
-                    (reference["nearest_crosswalk_y_m"] - front)) <= 1e-6,
+                abs(relation.get("front_to_stop_reference_m",
+                                 relation.get("front_to_stop_marking_m", math.inf)) -
+                    (stop_y - front)) <= 1e-6 and
+                (branch != "marked_reference" or
+                 (abs(relation.get("front_to_stop_marking_m", math.inf) -
+                      (reference["stop_marking_y_m"] - front)) <= 1e-6 and
+                  abs(relation.get("front_to_crosswalk_m", math.inf) -
+                      (reference["nearest_crosswalk_y_m"] - front)) <= 1e-6)),
                 "Original body road relation differs from retained vertices and map")
         rows.append({"native_frame": frame, "time_s": time,
                      "signal_actor_id": heads["red"]["id"],
@@ -185,9 +235,10 @@ def convert(attempt: Path, review_path: Path):
     geometry = {"signal_actor_id": heads["red"]["id"],
                 "cross_signal_actor_id": heads["cross"]["id"],
                 "governing_face": EGO_FACE, "approach_enters_intersection": True,
-                "stop_reference_kind": "stop_sign_or_marking",
+                "stop_reference_kind": ("intersection_edge" if branch == "no_reference" else
+                                        "stop_sign_or_marking"),
                 "approach_axis": 1, "approach_sign": 1,
-                "stop_reference_coordinate_m": reference["stop_marking_y_m"],
+                "stop_reference_coordinate_m": stop_y,
                 "other_device_prohibition_survey": False,
                 "original_source_sha256": source_hashes,
                 "review_sha256": sha(review_path),

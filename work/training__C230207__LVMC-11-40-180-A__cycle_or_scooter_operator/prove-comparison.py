@@ -25,11 +25,40 @@ def reject(audit, walk, ride, expected):
 
 def main():
     source = load('source_fixtures', 'prove-measure.py')
-    audit = load('comparison_audit', 'comparison-audit.py').audit
+    module = load('comparison_audit', 'comparison-audit.py')
+    audit = module.audit
     walk = source.fixture('comparison_walk', 'unverified', behavior='walk_cycle')
     ride = source.fixture('comparison_ride', 'unverified', behavior='mounted_sidewalk')
+    for paths, stem in ((walk, 'walk_cycle'), (ride, 'mounted_sidewalk')):
+        construction = json.loads((HERE / 'draft-mounted-sidewalk' / stem /
+                                   'primary/construction.json').read_text())
+        config = next(json.loads(row['content']) for row in construction['files']
+                      if row['path'] == 'config.json')
+        (paths[0].parent / 'config.json').write_text(json.dumps(config) + '\n')
+        context = json.loads(paths[1].read_text())
+        context.update(sign_orientation='positive_s', sign_x_m=-55)
+        paths[1].write_text(json.dumps(context) + '\n')
     passed = audit(walk, ride)
     assert passed['passed'] and not passed['physical_acceptance_claimed']
+    policy = module.audit_pair_policy(walk[0].parent, ride[0].parent)
+    assert policy['fixed_capture_policy_checked'] and not policy['physical_acceptance_claimed']
+    ride_config_path = ride[0].parent / 'config.json'
+    ride_config = json.loads(ride_config_path.read_text())
+    ride_config['duration_s'] = 31
+    ride_config_path.write_text(json.dumps(ride_config) + '\n')
+    changed_duration = reject(module.audit_pair_policy, walk[0].parent,
+                              ride[0].parent, 'full camera and duration plan differs')
+    ride_config['duration_s'] = 30
+    ride_config_path.write_text(json.dumps(ride_config) + '\n')
+    ride_context = json.loads(ride[1].read_text())
+    ride_context['native_sign_survey']['id'] = '101'
+    ride[1].write_text(json.dumps(ride_context) + '\n')
+    changed_native_sign = reject(module.audit_pair_policy, walk[0].parent,
+                                 ride[0].parent, 'fixed Native survey differs')
+    ride_context['native_sign_survey']['id'] = '100'
+    ride[1].write_text(json.dumps(ride_context) + '\n')
+    missing_original_delivery = reject(module.audit_reviewed, walk[0].parent,
+                                       ride[0].parent, 'Missing delivery source')
     context = json.loads(ride[1].read_text())
     context['sign_id'] = '101'
     bad_context = ride[1].parent / 'wrong-sign-context.json'
@@ -52,7 +81,11 @@ def main():
     return {'passed': True, 'fixture_kind': 'synthetic_native_sample',
             'source_pre_audit': passed, 'negative_wrong_sign': wrong_sign,
             'negative_wrong_behavior': wrong_behavior,
-            'negative_missing_operator': missing_operator}
+            'negative_missing_operator': missing_operator,
+            'pair_policy': policy,
+            'negative_changed_duration': changed_duration,
+            'negative_changed_native_sign': changed_native_sign,
+            'negative_missing_original_delivery': missing_original_delivery}
 
 
 if __name__ == '__main__':

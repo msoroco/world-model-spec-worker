@@ -6,8 +6,8 @@ from unittest import mock
 
 from runner import check
 from native_plan import command_from_observation, load_plan, make_controller, survey_governed_sign
-from native_capture import CAMERAS, _camera_pose
-from saved_native import assess_geometry, check_original_body_join, check_map_source_join, check_capture_seal, SEALED_SOURCES, _decode
+from native_capture import CAMERAS, _camera_pose, export_live_map
+from saved_native import assess_geometry, check_original_body_join, check_original_timebase, check_original_sample_join, check_map_source_join, check_capture_seal, SEALED_SOURCES, _decode
 from finalize import finalize, _channel
 from comparison import assess_pair
 from geometry import sampled_source
@@ -18,6 +18,64 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class SourcePreflightTest(unittest.TestCase):
+    def test_native_map_export_preserves_authored_source_and_binds_live_bytes(self):
+        scratch = next(parent for parent in ROOT.parents if parent.name == '.runtime-work')
+        with tempfile.TemporaryDirectory(dir=scratch) as temporary:
+            attempt = Path(temporary)
+            (attempt / 'road.xodr').write_text('authored road')
+            (attempt / 'authored-road.xodr').write_text('authored road')
+            (attempt / 'source.jsonl').write_text('requested route')
+            import hashlib
+            digest = lambda name: hashlib.sha256((attempt / name).read_bytes()).hexdigest()
+            config = {'road_sha256': digest('authored-road.xodr'),
+                      'source_sha256': digest('source.jsonl')}
+            mapping = SimpleNamespace(to_opendrive=lambda: 'CARLA exported road')
+            live_digest = export_live_map(mapping, attempt)
+            self.assertEqual((attempt / 'authored-road.xodr').read_text(), 'authored road')
+            self.assertEqual((attempt / 'road.xodr').read_text(), 'CARLA exported road')
+            self.assertEqual(live_digest, digest('native-map.xodr'))
+            survey = {'native_map_sha256': live_digest}
+            check_map_source_join(attempt, config, survey)
+            (attempt / 'road.xodr').write_text('authored road')
+            with self.assertRaisesRegex(ValueError, 'authored/live map'):
+                check_map_source_join(attempt, config, survey)
+            with self.assertRaisesRegex(ValueError, 'live map export missing'):
+                export_live_map(SimpleNamespace(to_opendrive=lambda: ''), attempt)
+
+    def test_original_auxiliary_body_time_is_bound(self):
+        native = {'native_frame': 151, 'time_s': 2.5}
+        frame_map = {'video_frame': 4, 'native_frame': 151,
+                     'carla_frame': 151, 'time_s': 2.5}
+        rider = {'frame': 4, 'time_s': 2.5}
+        trace = {'frame': 151, 'time_s': 2.5}
+        body = {'frame': 151, 'time_s': 2.5}
+        evidence = {'original_frame': 151, 'recording_time_s': 2.5}
+        check_original_sample_join(4, native, frame_map, rider, trace, body, evidence)
+        for changed in (2.55, float('nan'), None):
+            body['time_s'] = changed
+            with self.assertRaisesRegex(ValueError, 'frame/time source join'):
+                check_original_sample_join(4, native, frame_map, rider, trace, body, evidence)
+
+    def test_original_timebase_rejects_duplicate_tick_and_bad_interval(self):
+        native = [{'native_frame': 100 + i, 'time_s': i / 20} for i in range(600)]
+        mapping = [{'video_frame': i, 'native_frame': 100 + i,
+                    'time_s': i / 20} for i in range(600)]
+        check_original_timebase(native, mapping)
+        native[300]['native_frame'] = native[299]['native_frame']
+        mapping[300]['native_frame'] = native[300]['native_frame']
+        with self.assertRaisesRegex(ValueError, 'tick/time sequence'):
+            check_original_timebase(native, mapping)
+        native[300]['native_frame'] = 400
+        mapping[300]['native_frame'] = 400
+        native[300]['time_s'] += .02
+        mapping[300]['time_s'] += .02
+        with self.assertRaisesRegex(ValueError, 'tick/time sequence'):
+            check_original_timebase(native, mapping)
+        native[300]['time_s'] = 15
+        mapping[300]['time_s'] = float('nan')
+        with self.assertRaisesRegex(ValueError, 'timebase source join'):
+            check_original_timebase(native, mapping)
+
     def test_original_seal_rejects_missing_or_changed_source(self):
         scratch = next(parent for parent in ROOT.parents if parent.name == '.runtime-work')
         with tempfile.TemporaryDirectory(dir=scratch) as temporary:

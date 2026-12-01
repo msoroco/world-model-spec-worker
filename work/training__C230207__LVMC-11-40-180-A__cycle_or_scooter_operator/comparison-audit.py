@@ -7,9 +7,16 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'native'))
 from measure import measure
+from delivery_audit import audit as delivery_audit
 
 FIXED = ('street_name', 'west_boundary', 'east_boundary', 'sidewalk_xy_m',
          'sign_text', 'sign_id', 'rider_class', 'blueprint_id')
+CAPTURE_FIXED = ('law_id', 'cell_id', 'actor', 'rate_hz', 'duration_s',
+                 'cameras', 'requested_speed_mps', 'bicycle_blueprint_id')
+CAMERAS = ({'name': 'overview', 'width': 1920, 'height': 1080},
+           {'name': 'approach', 'width': 1280, 'height': 720},
+           {'name': 'reference_corner', 'width': 1280, 'height': 720},
+           {'name': 'driver_reference', 'width': 1280, 'height': 720})
 
 
 def audit(walk_sources, ride_sources):
@@ -39,15 +46,82 @@ def audit(walk_sources, ride_sources):
             'geographic_identity_source_required': True}
 
 
+def audit_pair_policy(walk_root, ride_root):
+    """Check the exact controlled plan before physical delivery review."""
+    roots = (Path(walk_root).resolve(), Path(ride_root).resolve())
+    if roots[0] == roots[1]:
+        raise ValueError('comparison requires independent original attempts')
+    configs = [json.loads((root / 'config.json').read_text()) for root in roots]
+    contexts = [json.loads((root / 'restriction-context.json').read_text()) for root in roots]
+    for i, config in enumerate(configs, start=1):
+        if (config.get('case_id') != HERE.name + f'__controlled_{i}' or
+                config.get('controlled_behavior') !=
+                ('walk_cycle' if i == 1 else 'mounted_sidewalk')):
+            raise ValueError('comparison exact controlled case differs')
+        if (config.get('law_id'), config.get('cell_id'), config.get('actor')) != (
+                'LVMC-11-40-180-A', 'C230207', 'cycle_or_scooter_operator'):
+            raise ValueError('comparison frozen assignment scope differs')
+        if (config.get('rate_hz') != 20 or config.get('duration_s') != 30 or
+                config.get('cameras') != list(CAMERAS)):
+            raise ValueError('comparison full camera and duration plan differs')
+        if config.get('bicycle_blueprint_id') != contexts[i-1].get('blueprint_id'):
+            raise ValueError('comparison selected bicycle and original actor differ')
+    if any(configs[0].get(key) != configs[1].get(key) for key in CAPTURE_FIXED):
+        raise ValueError('comparison fixed capture policy differs')
+    for key in ('native_sign_survey', 'native_sidewalk_survey',
+                'sign_orientation', 'sign_x_m'):
+        if (contexts[0].get(key) is None or contexts[1].get(key) is None or
+                contexts[0][key] != contexts[1][key]):
+            raise ValueError('comparison fixed Native survey differs: ' + key)
+    paths = [(root / 'bicycle-poses.jsonl', root / 'restriction-context.json',
+              root / 'video_frames.jsonl') for root in roots]
+    source_check = audit(*paths)
+    return {'source_comparison': source_check,
+            'fixed_capture_policy_checked': True,
+            'fixed_native_survey_checked': True,
+            'physical_acceptance_claimed': False}
+
+
+def audit_reviewed(walk_root, ride_root):
+    """Require both independent original delivery audits for final comparison."""
+    policy = audit_pair_policy(walk_root, ride_root)
+    roots = (Path(walk_root).resolve(), Path(ride_root).resolve())
+    receipts = [delivery_audit(root, HERE.name + f'__controlled_{i}')
+                for i, root in enumerate(roots, start=1)]
+    if not all(row.get('passed') is True and row.get('native_executed') is True
+               for row in receipts):
+        raise ValueError('comparison original delivery review not accepted')
+    return {'format': 'worker-c230207-reviewed-comparison-v1',
+            'passed': True, 'case_ids': [row['case_id'] for row in receipts],
+            'source_comparison': policy['source_comparison'],
+            'delivery_review_sha256': [row['review_sha256'] for row in receipts],
+            'original_video_sha256': [
+                {name: video['sha256'] for name, video in row['video_decode'].items()}
+                for row in receipts],
+            'legal_verdict_claimed': False}
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--walk-poses', required=True)
-    parser.add_argument('--walk-context', required=True)
-    parser.add_argument('--walk-frame-map', required=True)
-    parser.add_argument('--ride-poses', required=True)
-    parser.add_argument('--ride-context', required=True)
-    parser.add_argument('--ride-frame-map', required=True)
+    parser.add_argument('--walk-poses')
+    parser.add_argument('--walk-context')
+    parser.add_argument('--walk-frame-map')
+    parser.add_argument('--ride-poses')
+    parser.add_argument('--ride-context')
+    parser.add_argument('--ride-frame-map')
+    parser.add_argument('--walk-attempt')
+    parser.add_argument('--ride-attempt')
     args = parser.parse_args()
-    print(json.dumps(audit(
-        (args.walk_poses, args.walk_context, args.walk_frame_map),
-        (args.ride_poses, args.ride_context, args.ride_frame_map)), sort_keys=True))
+    if args.walk_attempt or args.ride_attempt:
+        if not args.walk_attempt or not args.ride_attempt:
+            raise ValueError('both original attempts required')
+        result = audit_reviewed(args.walk_attempt, args.ride_attempt)
+    else:
+        if any(value is None for value in (args.walk_poses, args.walk_context,
+                args.walk_frame_map, args.ride_poses, args.ride_context,
+                args.ride_frame_map)):
+            raise ValueError('both source comparison triples required')
+        result = audit(
+            (args.walk_poses, args.walk_context, args.walk_frame_map),
+            (args.ride_poses, args.ride_context, args.ride_frame_map))
+    print(json.dumps(result, sort_keys=True))

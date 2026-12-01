@@ -69,10 +69,11 @@ def audit(manifest_path, trace_path):
     first_contact = None
     for row in rows:
         body = row.get('ego_body_vertices_m')
-        if (not isinstance(body, list) or len(body) != 8 or
-                any(not isinstance(vertex, list) or len(vertex) != 3 or
+        if (not isinstance(body, list) or len(body) not in (4, 8) or
+                any(not isinstance(vertex, list) or len(vertex) != (2 if len(body) == 4 else 3) or
                     not all(type(v) in (int, float) and math.isfinite(v) for v in vertex)
-                    for vertex in body)):
+                    for vertex in body) or
+                len({(vertex[0], vertex[1]) for vertex in body}) != 4):
             raise ValueError('Original full-body entry geometry missing')
         distances = [(vertex[0] - point[0]) * normal[0] +
                      (vertex[1] - point[1]) * normal[1] for vertex in body]

@@ -38,8 +38,15 @@ def map_check(path=ROAD):
     if not {"601", "602", "603"}.issubset(signals):
         raise ValueError("Red, arrow, or cross signal proposal absent")
     objects = {o.get("id") for o in roads["1"].findall("objects/object")}
-    if not {"501", "502", "504"}.issubset(objects):
-        raise ValueError("Crosswalk, stop marking, or detector proposal absent")
+    if "504" not in objects:
+        raise ValueError("Detector proposal absent")
+    reference_objects = {"501", "502"} & objects
+    sign = any(s.get("id") == "505" and s.get("name") == "stop-reference-proposal"
+               for s in roads["1"].findall("signals/signal"))
+    if reference_objects and reference_objects != {"501", "502"}:
+        raise ValueError("Incomplete crosswalk and marking reference proposal")
+    if reference_objects and sign:
+        raise ValueError("Conflicting authored stop-reference proposals")
     for road in root.findall("road"):
         length = float(road.get("length"))
         for element in road.findall("objects/object") + road.findall("signals/signal"):
@@ -53,17 +60,27 @@ def map_check(path=ROAD):
         raise ValueError("Cross-traffic head is not near its junction approach")
     approach_objects = {o.get("id"): float(o.get("s"))
                         for o in roads["1"].findall("objects/object")}
-    if not (approach_objects["504"] < approach_objects["502"] <
-            approach_objects["501"] < float(roads["1"].get("length"))):
+    reference_station = (approach_objects["502"] if reference_objects else
+                         float(roads["1"].get("length")))
+    if reference_objects and not (approach_objects["504"] < approach_objects["502"] <
+                                  approach_objects["501"] < float(roads["1"].get("length"))):
         raise ValueError("Detector, stop marking and crosswalk order differs")
+    if sign:
+        stop_sign = next(s for s in roads["1"].findall("signals/signal") if s.get("id") == "505")
+        reference_station = float(stop_sign.get("s"))
+        if not approach_objects["504"] < reference_station < float(roads["1"].get("length")):
+            raise ValueError("Detector and stop sign order differs")
     detector = next(o for o in roads["1"].findall("objects/object")
                     if o.get("id") == "504")
     if (float(detector.get("t")) != -1.75 or
             float(detector.get("width")) != 1.5 or
             float(detector.get("length")) != 2 or
-            not 0 < approach_objects["502"] - approach_objects["504"] <= 3):
+            not 0 < reference_station - approach_objects["504"] <=
+            (3 if reference_objects else 10)):
         raise ValueError("Detector footprint does not cover the near-line approach lane")
     return {"passed": True, "map_sha256": hashlib.sha256(raw).hexdigest(),
+            "stop_reference_branch": ("marked_reference" if reference_objects else
+                                      "sign_only" if sign else "no_reference"),
             "native_import_verified": False, "arrow_face_verified": False}
 
 
@@ -81,14 +98,23 @@ def road_reference(path=ROAD):
                 for item in road.findall("objects/object")}
     detector = next(item for item in road.findall("objects/object")
                     if item.get("id") == "504")
+    branch = survey["stop_reference_branch"]
+    sign = next((item for item in road.findall("signals/signal") if item.get("id") == "505"), None)
+    reference_y = (origin_y + stations["502"] if branch == "marked_reference" else
+                   origin_y + float(sign.get("s")) if branch == "sign_only" else
+                   origin_y + float(road.get("length")))
+    crosswalk_y = origin_y + stations["501"] if branch == "marked_reference" else None
     return {"approach_road_id": 1, "lane_id": -1,
             "axis": "y", "direction": 1,
             "detector_y_m": origin_y + stations["504"],
             "detector_center_x_m": -float(detector.get("t")),
             "detector_half_length_m": float(detector.get("length")) / 2,
             "detector_half_width_m": float(detector.get("width")) / 2,
-            "stop_marking_y_m": origin_y + stations["502"],
-            "nearest_crosswalk_y_m": origin_y + stations["501"],
+            "stop_reference_branch": branch,
+            "stop_reference_kind": ("stop_sign_or_marking" if branch != "no_reference" else "intersection_edge"),
+            "stop_reference_y_m": reference_y,
+            "stop_marking_y_m": origin_y + stations["502"] if branch == "marked_reference" else None,
+            "nearest_crosswalk_y_m": crosswalk_y,
             "crosswalk_half_length_m": 1.0,
             "crosswalk_half_width_m": 3.5,
             "junction_entry_y_m": origin_y + float(road.get("length")),
@@ -115,8 +141,9 @@ def body_road_relation(row, reference):
                          and max(ys) >= detector_y - reference["detector_half_length_m"]
                          and min(ys) <= detector_y + reference["detector_half_length_m"])
     return {"front_y_m": front_y,
-            "front_to_stop_marking_m": reference["stop_marking_y_m"] - front_y,
-            "front_to_crosswalk_m": reference["nearest_crosswalk_y_m"] - front_y,
+            "front_to_stop_reference_m": reference["stop_reference_y_m"] - front_y,
+            "front_to_stop_marking_m": reference["stop_marking_y_m"] - front_y if reference["stop_marking_y_m"] is not None else None,
+            "front_to_crosswalk_m": reference["nearest_crosswalk_y_m"] - front_y if reference["nearest_crosswalk_y_m"] is not None else None,
             "entered_intersection_by_body": front_y >= reference["junction_entry_y_m"],
             "detector_footprint_intersects_ego_body": footprint_overlap,
             "detector_causation_verified": False,
@@ -141,7 +168,8 @@ def approach_control(front_to_stop_m, speed_mps, stop_established, cycles_comple
 
 
 def near_line_stop_observed(relation, speed_mps):
-    distance = relation["front_to_stop_marking_m"]
+    distance = relation.get("front_to_stop_reference_m",
+                            relation.get("front_to_stop_marking_m"))
     if not all(math.isfinite(value) for value in (distance, speed_mps)):
         raise ValueError("Original near-line stop readback invalid")
     return 0 <= distance <= 1.5 and speed_mps <= .05
@@ -160,7 +188,7 @@ def conflict_occupancy_from_original_bodies(participants, reference):
         xs = [vertex[0] for vertex in vertices]
         ys = [vertex[1] for vertex in vertices]
         kind = row.get("type_id", "")
-        if kind.startswith("walker.pedestrian."):
+        if kind.startswith("walker.pedestrian.") and cross_y is not None:
             if (max(xs) >= -reference["crosswalk_half_width_m"] and
                     min(xs) <= reference["crosswalk_half_width_m"] and
                     max(ys) >= cross_y - reference["crosswalk_half_length_m"] and
@@ -414,11 +442,13 @@ def capture(output_dir, config_path, host="127.0.0.1", port=2000):
         initial_vertices = ego.bounding_box.get_world_vertices(ego.get_transform())
         if len(initial_vertices) != 8:
             raise RuntimeError("Initial original motorcycle body absent")
-        initial_distance = reference["stop_marking_y_m"] - max(v.y for v in initial_vertices)
+        initial_distance = reference["stop_reference_y_m"] - max(v.y for v in initial_vertices)
         if not 5 < initial_distance < 30:
             raise RuntimeError("Initial motorcycle approach distance differs")
         yield_case = config["case_id"].endswith(("yield_wait_for_clearance",
                                                  "yield_enter_during_occupancy"))
+        if yield_case and reference["nearest_crosswalk_y_m"] is None:
+            raise RuntimeError("Yield case requires an actual adjacent crosswalk")
         walker = cross_vehicle = None
         if yield_case:
             walker, cross_vehicle = spawn_yield_actors(
@@ -452,7 +482,7 @@ def capture(output_dir, config_path, host="127.0.0.1", port=2000):
             observed_cycles = 0
             stopped_near_line = False
             phase_tick = 0
-            prior_relation = {"front_to_stop_marking_m": initial_distance}
+            prior_relation = {"front_to_stop_reference_m": initial_distance}
             prior_speed = 0.0
             prior_conflict = False
             target_cycles = 1 if config["case_variant"] == "one_cycle" else 2
@@ -464,7 +494,7 @@ def capture(output_dir, config_path, host="127.0.0.1", port=2000):
                     "green": carla.TrafficLightState.Green,
                     "yellow": carla.TrafficLightState.Yellow,
                     "red": carla.TrafficLightState.Red}[phase])
-                before_entry = prior_relation.get("front_to_crosswalk_m", 1) > 0
+                before_entry = prior_relation.get("front_to_stop_reference_m", 1) > 0
                 yield_policy = yield_case_policy(config["case_id"], observed_cycles,
                                                  prior_conflict) if yield_case else None
                 hold = (yield_policy["hold"] if yield_case else
@@ -473,7 +503,7 @@ def capture(output_dir, config_path, host="127.0.0.1", port=2000):
                     apply_yield_actor_control(carla, walker, cross_vehicle,
                                               yield_policy["participant_motion_request"])
                 motion = approach_control(
-                    prior_relation["front_to_stop_marking_m"],
+                    prior_relation["front_to_stop_reference_m"],
                     prior_speed, stopped_near_line, not hold)
                 ego.apply_control(carla.VehicleControl(
                     throttle=motion["throttle"], brake=motion["brake"]))

@@ -65,6 +65,19 @@ def _sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def export_live_map(mapping, output):
+    """Preserve the authored request and bind both saved live-map copies."""
+    output = Path(output)
+    if not (output / 'authored-road.xodr').is_file():
+        raise ValueError('Authored road copy missing before live map export')
+    exported = mapping.to_opendrive()
+    if not isinstance(exported, str) or not exported.strip():
+        raise ValueError('Native live map export missing')
+    for name in ('road.xodr', 'native-map.xodr'):
+        (output / name).write_text(exported)
+    return _sha(output / 'native-map.xodr')
+
+
 def execute(output_dir, host, port):
     import carla
     import numpy as np
@@ -142,8 +155,7 @@ def execute(output_dir, host, port):
                 stdin=subprocess.PIPE, stderr=logs[name])
         capture = PipelineCapture(client, ego, output, config['case_id'],
                                   visibility=False, required_observations=[])
-        shutil.copyfile(output / 'road.xodr', output / 'native-map.xodr')
-        survey['native_map_sha256'] = _sha(output / 'native-map.xodr')
+        survey['native_map_sha256'] = export_live_map(mapping, output)
         _json_new(output / 'sign-survey.json', survey)
         frame_map = FrameMap(output / 'video_frames.jsonl')
         start = world.get_snapshot().timestamp.elapsed_seconds

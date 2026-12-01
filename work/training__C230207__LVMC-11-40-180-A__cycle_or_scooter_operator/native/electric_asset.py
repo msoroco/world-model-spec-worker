@@ -26,6 +26,20 @@ def review_digest(review: dict) -> str:
                           .encode('utf-8')).hexdigest()
 
 
+def _evidence_source(name: str, evidence, bound: dict) -> str:
+    if not isinstance(evidence, dict) or set(evidence) != {
+            'source_path', 'source_sha256', 'locator', 'finding'}:
+        raise ValueError('Structured source-backed ' + name + ' evidence required')
+    path = evidence.get('source_path')
+    if (not isinstance(path, str) or bound.get(path) != evidence.get('source_sha256') or
+            not isinstance(evidence.get('locator'), str) or
+            not evidence['locator'].strip() or
+            not isinstance(evidence.get('finding'), str) or
+            not evidence['finding'].strip()):
+        raise ValueError('Unbound or empty ' + name + ' evidence source')
+    return path
+
+
 def validate_review_sources(machine_class: str, review: dict, source_root: Path) -> dict:
     """Check review and source bytes before a live Native blueprint is available."""
     if machine_class not in ELECTRIC_CLASSES:
@@ -67,9 +81,13 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
         bound[relative] = digest
     if bound.get(asset_path) != asset_ref.get('sha256'):
         raise ValueError('Loadable asset source is not bound to reviewed sources')
+    power_path = _evidence_source('power', review['power_source_evidence'], bound)
+    geometry_path = _evidence_source('geometry', review['device_geometry_evidence'], bound)
     return {'machine_class': machine_class, 'blueprint_id': blueprint_id,
             'review_source_sha256': bound, 'review_sha256': review_digest(review),
             'loadable_asset_source_ref': dict(asset_ref),
+            'power_evidence_source': power_path,
+            'geometry_evidence_source': geometry_path,
             'classification_review_bound': True,
             'live_blueprint_verified': False,
             'original_class_pixels_verified': False,

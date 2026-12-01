@@ -198,3 +198,40 @@ original device pixels, authority and physical completion remain unverified.
 Resume from a source-validated motor-vehicle exit binding, then select and run
 the exact exit cases and comparison through offline, compatibility, recorded-only
 and independent delivery audits before a strict ready claim.
+
+## 2026-11-30 two-route exit paving correction
+
+The previous unselected exit geometry paved only the indicated x=0 m route,
+while the outside target asks for a footprint crossing at x=60 m. That would
+have sent the outside vehicle off the authored exit road. `native/exit_geometry.py`
+now creates a separate non-indicated paved road at x=60 m and checks both road
+identities, types and crossing coordinates. `native/exit_runner.py` inventories
+both exit roads and rejects Native survey waypoints projected more than 3 m from
+each requested point; that distance is an engineering geometry guard, not a
+statutory threshold. Original CARLA lane connectivity is still unverified.
+
+All 11 package tests pass after this correction. Current SHA-256 values supersede
+the prior section where they changed: geometry
+`62bdaddfd6a46e5e2056ad3239f0cf6e01cbe117278e22f6722bffc445509290`,
+Native runner `f8c201694e8d6796012894202b5a2fad4a48973498871c084b41e316803eb775`,
+test log `bb8ae5113c1cef0f33ff6ef3210c6b8ea8c40f75817cacb68aa609f4cdf454ac`,
+and unselected proposal
+`ff5c53d82a290999e293fded11387629849b8cb17cefe89cd284a1e9b8db4a27`.
+The selected entry bundle remains unchanged; this proposal still needs a
+source-authorized motor-vehicle exit cell before selection and exact delivery
+proofs.
+
+## 2026-11-30 exit actor-inventory source join
+
+The unselected exit finalizer now requires the captured `access-inventory.json`
+and hashes it into both independent access and device reviews. It checks the
+inventory's subject ID against the original pose source and the reviewed device
+ID against the acquired sign actor; neither review may silently describe another
+actor. Diagnostic tests reject a changed reviewed device and a changed inventory
+subject. This does not verify the sign's official content or original pixels.
+
+All 11 package tests pass. Current finalizer SHA-256 is
+`98ba01cdbdb35535c9340cbe822518da9f207cf8514a312c0549a86bba83185e`;
+test log `04a669e6e8c8206a5d2e7d74995ba085e619319498d33c1a19d9ca04be346c4f`;
+unselected proposal `6915def34a9fcdcdc6fd7ff9c6c5630af51e9779e4a8bc87ecb3748b5ae2e6d2`.
+These values supersede the corresponding hashes in the prior sections.
