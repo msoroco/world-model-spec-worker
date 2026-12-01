@@ -27,7 +27,7 @@ class ElectricCasePlanTests(unittest.TestCase):
         for kind, blueprint_id in (('electric_bicycle', 'vehicle.reviewed.ebike'),
                                    ('electric_scooter', 'vehicle.reviewed.escooter')):
             source = self.root / (kind + '.txt')
-            source.write_text('Synthetic test review only; no real asset.\n')
+            source.write_text('Synthetic test review only; no real asset.\npower fixture: synthetic motor\ngeometry fixture: synthetic frame\nsynthetic placement fixture\n')
             asset = self.root / (kind + '.uasset')
             asset.write_bytes(('Synthetic ' + kind + ' asset only.').encode())
             asset_ref = {'path': asset.name,

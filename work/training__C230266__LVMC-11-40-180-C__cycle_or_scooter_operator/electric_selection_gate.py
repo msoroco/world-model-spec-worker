@@ -1,0 +1,89 @@
+"""Fail closed before promoting conditional electric constructions to delivery.
+
+This checks source provenance and review bindings. It cannot establish that a
+CARLA server can spawn an asset or that the physical recording will succeed.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+from device_asset_preflight import audit
+
+HERE = Path(__file__).resolve().parent
+CLASSES = ('electric_bicycle', 'electric_scooter')
+SOURCES = ('native_asset', 'legal_class', 'device_type', 'motor_power')
+
+
+def sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def validate(inventory_path, review_path):
+    inventory_path, review_path = Path(inventory_path), Path(review_path)
+    inventory = json.loads(inventory_path.read_text())
+    preflight = audit(inventory_path)
+    require(preflight['ready_for_exact_electric_cases'],
+            'Two distinct source-bound electric asset entries required')
+    review = json.loads(review_path.read_text())
+    require(review.get('format') == 'c230266-original-electric-source-review-v1',
+            'Original electric source review format missing')
+    require(review.get('assignment_id') == HERE.name,
+            'Original electric review binds another assignment')
+    require(review.get('inventory_sha256') == sha(inventory_path),
+            'Original electric review binds stale inventory')
+    require(review.get('reviewer') and review.get('method') and
+            review.get('reviewer') != review.get('asset_author'),
+            'Independent reviewer and method required')
+    rows = review.get('classes')
+    require(isinstance(rows, list) and len(rows) == 2 and
+            {row.get('device_class') for row in rows} == set(CLASSES),
+            'Separate original source review required for both electric classes')
+    assets = {row['device_class']: row for row in inventory['assets']}
+    require(len({assets[k]['native_asset_sha256'] for k in CLASSES}) == 2,
+            'Distinct original Native asset bytes required for electric classes')
+    for row in rows:
+        device_class = row['device_class']
+        asset = assets[device_class]
+        require(row.get('blueprint_id') == asset['blueprint_id'],
+                'Original review blueprint differs: ' + device_class)
+        require(row.get('original_source') is True and
+                row.get('synthetic_or_placeholder') is False,
+                'Original asset provenance review incomplete: ' + device_class)
+        require(row.get('class_conclusion') == device_class and
+                row.get('device_type_reviewed') is True and
+                row.get('motor_power_reviewed') is True,
+                'Independent electric type, power and class review incomplete: ' + device_class)
+        require(row.get('source_findings') and row.get('limitations'),
+                'Original source findings and limitations required: ' + device_class)
+        refs = row.get('source_sha256') or {}
+        for prefix in SOURCES:
+            require(refs.get(prefix) == asset[prefix + '_sha256'] and
+                    sha(asset[prefix + '_source']) == refs.get(prefix),
+                    'Original electric review source changed: ' + prefix)
+        registration = row.get('native_blueprint_registration') or {}
+        source = registration.get('source')
+        require(source and Path(source).is_file() and
+                registration.get('sha256') == sha(source) and
+                registration.get('blueprint_id') == asset['blueprint_id'],
+                'Original Native blueprint registration source missing: ' + device_class)
+    return {'format': 'c230266-electric-selection-gate-v1',
+            'assignment_id': HERE.name,
+            'inventory_sha256': sha(inventory_path),
+            'review_sha256': sha(review_path),
+            'reviewed_classes': list(CLASSES),
+            'source_review_passed': True,
+            'native_spawn_and_physical_capture_unverified': True}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--inventory', type=Path, required=True)
+    parser.add_argument('--review', type=Path, required=True)
+    args = parser.parse_args()
+    print(json.dumps(validate(args.inventory, args.review), sort_keys=True))

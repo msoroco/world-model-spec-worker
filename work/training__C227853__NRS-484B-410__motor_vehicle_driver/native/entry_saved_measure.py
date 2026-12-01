@@ -13,13 +13,15 @@ import tempfile
 
 from bridge_entry_source import derive, verify_review
 from entry_boundary import _source, audit
+from entry_media_audit import audit as audit_media
 
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def measure(actors_path, frame_map_path, source_review_path, manifest_path, output_path):
+def measure(actors_path, frame_map_path, source_review_path, manifest_path, output_path,
+            original_attempt=None):
     actors_path = Path(actors_path).resolve()
     frame_map_path = Path(frame_map_path).resolve()
     source_review_path = Path(source_review_path).resolve()
@@ -27,6 +29,15 @@ def measure(actors_path, frame_map_path, source_review_path, manifest_path, outp
     output_path = Path(output_path).resolve()
     if output_path.exists():
         raise ValueError('Use a fresh saved entry measurement output')
+    media = None
+    if original_attempt is not None:
+        attempt = Path(original_attempt).resolve()
+        expected_files = {'private-entry-actors.jsonl': actors_path,
+                          'video_frames.jsonl': frame_map_path,
+                          'private-entry-review.json': source_review_path}
+        if any((attempt / name).resolve() != path for name, path in expected_files.items()):
+            raise ValueError('Entry measurement sources differ from original attempt')
+        media = audit_media(attempt)
     manifest = json.loads(manifest_path.read_text())
     sources = manifest.get('sources')
     names = {'private_origin', 'public_highway', 'boundary', 'pre_movement_review'}
@@ -73,6 +84,8 @@ def measure(actors_path, frame_map_path, source_review_path, manifest_path, outp
                                      for key in sorted(names)},
                    'synthetic_or_original_source_status': 'unclassified',
                    'supplemental_binding_authorized': False})
+    if media is not None:
+        result['original_media_audit'] = media
     output_path.write_text(json.dumps(result, sort_keys=True, allow_nan=False) + '\n')
     return result
 
@@ -84,9 +97,10 @@ def main():
     parser.add_argument('--source-review', required=True, type=Path)
     parser.add_argument('--boundary-manifest', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--original-attempt', type=Path)
     args = parser.parse_args()
     result = measure(args.actors, args.frame_map, args.source_review,
-                     args.boundary_manifest, args.output)
+                     args.boundary_manifest, args.output, args.original_attempt)
     print(json.dumps({'passed': result['passed'], 'source_case_id': result['source_case_id'],
                       'frame_count': result['frame_count'],
                       'trace_sha256': result['trace_sha256'],

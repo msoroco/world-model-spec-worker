@@ -72,7 +72,7 @@ class ElectricAssetTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         source = self.root / 'review.txt'
-        source.write_text('Reviewed electric motor and geometry evidence.\n')
+        source.write_text('motor review: motor and battery\nframe review: cycle frame and pedals\nsynthetic rider placement diagram\n')
         asset = self.root / 'bicycle.uasset'
         asset.write_bytes(b'Synthetic electric bicycle asset fixture only.')
         asset_ref = {'path': asset.name,
@@ -110,6 +110,13 @@ class ElectricAssetTests(unittest.TestCase):
         self.assertFalse(bound['original_class_pixels_verified'])
         self.assertEqual(world.spawned_blueprint.role_name,
                          'c230207_reviewed_electric_subject')
+
+    def test_power_and_geometry_locators_must_occur_in_hashed_review_source(self):
+        for field in ('power_source_evidence', 'device_geometry_evidence'):
+            changed = dict(self.review)
+            changed[field] = {**changed[field], 'locator': 'absent review section'}
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'Unlocated'):
+                electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
 
     def test_role_name_must_be_assignment_bound(self):
         with self.assertRaisesRegex(ValueError, 'role attribute'):
@@ -158,7 +165,7 @@ class ElectricAssetTests(unittest.TestCase):
 
     def test_both_class_source_preflight_is_read_only_and_not_live_proof(self):
         scooter_source = self.root / 'scooter-review.txt'
-        scooter_source.write_text('Synthetic scooter motor and standing deck evidence.\n')
+        scooter_source.write_text('motor review: synthetic scooter motor\ndeck review: standing deck evidence\nsynthetic standing placement diagram\n')
         scooter_asset = self.root / 'scooter.uasset'
         scooter_asset.write_bytes(b'Synthetic electric scooter asset fixture only.')
         scooter_asset_ref = {'path': scooter_asset.name,
@@ -194,7 +201,7 @@ class ElectricAssetTests(unittest.TestCase):
         scooter_source.write_text('Changed synthetic fixture.\n')
         with self.assertRaisesRegex(ValueError, 'hash changed'):
             preflight(paths, self.root)
-        scooter_source.write_text('Synthetic scooter motor and standing deck evidence.\n')
+        scooter_source.write_text('motor review: synthetic scooter motor\ndeck review: standing deck evidence\nsynthetic standing placement diagram\n')
         scooter['blueprint_id'] = self.review['blueprint_id']
         scooter_path.write_text(json.dumps(scooter) + '\n')
         with self.assertRaisesRegex(ValueError, 'Distinct electric device'):

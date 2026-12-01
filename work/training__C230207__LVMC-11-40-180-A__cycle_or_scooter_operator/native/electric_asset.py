@@ -26,7 +26,7 @@ def review_digest(review: dict) -> str:
                           .encode('utf-8')).hexdigest()
 
 
-def _evidence_source(name: str, evidence, bound: dict) -> str:
+def _evidence_source(name: str, evidence, bound: dict, source_root: Path) -> str:
     if not isinstance(evidence, dict) or set(evidence) != {
             'source_path', 'source_sha256', 'locator', 'finding'}:
         raise ValueError('Structured source-backed ' + name + ' evidence required')
@@ -37,6 +37,15 @@ def _evidence_source(name: str, evidence, bound: dict) -> str:
             not isinstance(evidence.get('finding'), str) or
             not evidence['finding'].strip()):
         raise ValueError('Unbound or empty ' + name + ' evidence source')
+    source = source_root / path
+    if source.suffix.lower() not in {'.txt', '.md', '.json', '.py'}:
+        raise ValueError('Textual ' + name + ' review source required')
+    try:
+        content = source.read_text(encoding='utf-8')
+    except UnicodeError as error:
+        raise ValueError('Unreadable textual ' + name + ' review source') from error
+    if evidence['locator'] not in content:
+        raise ValueError('Unlocated ' + name + ' review evidence')
     return path
 
 
@@ -81,8 +90,8 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
         bound[relative] = digest
     if bound.get(asset_path) != asset_ref.get('sha256'):
         raise ValueError('Loadable asset source is not bound to reviewed sources')
-    power_path = _evidence_source('power', review['power_source_evidence'], bound)
-    geometry_path = _evidence_source('geometry', review['device_geometry_evidence'], bound)
+    power_path = _evidence_source('power', review['power_source_evidence'], bound, source_root)
+    geometry_path = _evidence_source('geometry', review['device_geometry_evidence'], bound, source_root)
     return {'machine_class': machine_class, 'blueprint_id': blueprint_id,
             'review_source_sha256': bound, 'review_sha256': review_digest(review),
             'loadable_asset_source_ref': dict(asset_ref),

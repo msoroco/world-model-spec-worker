@@ -37,6 +37,8 @@ class TurnDrive:
         self.visited = set()
         self.cycles = 0
         self.entered = False
+        self.prior_road_id = None
+        self.prior_station = None
 
     def step(self, row: dict) -> dict:
         frame = row.get("video_frame")
@@ -101,8 +103,17 @@ class TurnDrive:
         hold = not self.halt_verified or self.cycles < 2 or row["conflict_body_occupied"]
         if road_id == 15:
             station = row.get("connector_s_m")
-            if type(station) not in (int, float) or not math.isfinite(station):
+            if (type(station) not in (int, float) or not math.isfinite(station) or
+                    not 0 <= station <= self.source["length_m"]):
                 raise ValueError("Conditional turn connector waypoint station absent")
+            if self.prior_road_id == 1:
+                if station > .5:
+                    raise ValueError("Conditional turn skipped connector entrance")
+            elif self.prior_road_id == 15:
+                if station < self.prior_station or station - self.prior_station > 2.0:
+                    raise ValueError("Conditional turn connector progress differs")
+            else:
+                raise ValueError("Conditional turn connector has no approach")
             expected = lane_center(self.source, station)
             if (math.hypot(center[0] - expected[0], center[1] - expected[1]) > .75 or
                     abs(wrap(heading - expected[2])) > .2):
@@ -112,11 +123,18 @@ class TurnDrive:
             steer = max(-.55, min(.55, .85 * wrap(desired - heading)))
         else:
             steer = 0.0
+            if road_id == 1 and self.prior_road_id in (15, 2):
+                raise ValueError("Conditional turn returned to approach after body entry")
+            if road_id == 2 and (self.prior_road_id != 15 or
+                                 self.prior_station < self.source["length_m"] - .5):
+                raise ValueError("Conditional turn reached exit before connector completion")
         if hold:
             throttle, brake = (0.0, 1.0) if front <= max(1.0, speed * speed / 8 + 1) else (.2, 0.0)
         else:
             throttle, brake = .3, 0.0
         self.prior_frame = frame
+        self.prior_road_id = road_id
+        self.prior_station = station if road_id == 15 else None
         return {"throttle": throttle, "brake": brake, "steer": steer,
                 "observed_cycles": self.cycles, "measured_halt_verified": self.halt_verified,
                 "yield_hold": bool(row["conflict_body_occupied"]),
@@ -198,6 +216,8 @@ def prove() -> dict:
     reject("wrong_lane", 270, {"lane_id": 1})
     reject("off_path", 270, {"center_m": [50.0, 50.0, .5]})
     reject("missing_station", 270, {"connector_s_m": None})
+    reject("jumped_station", 270, {"connector_s_m": source["length_m"]})
+    reject("premature_exit", 270, {"road_id": 2})
     return {"format": "c111071-conditional-turn-drive-proof-v1",
             "selected": False, "map_sha256": source["map_sha256"],
             "frozen_binding": binding, "requested_frames": len(requests),

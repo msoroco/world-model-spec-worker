@@ -3,7 +3,7 @@
   "input_sha256": "026784d352a035c2d43ac4d8566ef0b73decfd059dac8d6bb25d416292bc0229",
   "applied_update": 16,
   "status": "partial",
-  "reason": "Selected bicycle proofs remain intact. Six exact electric alternatives passed synthetic diagnostic compatibility and recorded-only saved processing, including negative missing-source checks. They remain unselected because distinct original Native electric bicycle/scooter assets and independently reviewed type, power, and class sources are absent; diagnostic success is not delivery readiness.",
+  "reason": "Selected bicycle proofs remain intact. Six exact electric alternatives passed synthetic diagnostic compatibility and recorded-only saved processing. A separate source-review promotion gate now rejects stale inventory, unreviewed class/type/power, missing blueprint registration and duplicate asset bytes. Original, separate Native electric bicycle/scooter assets and independently reviewed class/type/power sources are absent, so the cases remain unselected and strict delivery readiness is not met.",
   "readiness_kind": null,
   "planned_case_count": 3,
   "candidate_count": 3,
@@ -71,7 +71,15 @@
     "conditional_electric_compat_scoped_complete_log": "conditional-electric-compat-scoped-complete.log",
     "conditional_electric_compat_scoped_complete_log_sha256": "2ed513b0c2a73611a3e654d0dc03f2371338bef4bc3647b2eef3889ac6fd5c74",
     "conditional_electric_compat_scoped_strict_log": "conditional-electric-compat-scoped-strict.log",
-    "conditional_electric_compat_scoped_strict_log_sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba"
+    "conditional_electric_compat_scoped_strict_log_sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba",
+    "electric_selection_gate": "electric_selection_gate.py",
+    "electric_selection_gate_sha256": "ddfa388225914c9620673532ee7219ed75c05592effacb88ec15f94bb02602f0",
+    "electric_selection_tests_log": "electric-selection-tests.log",
+    "electric_selection_tests_log_sha256": "4827e496f643366a458fb03b602b2bc2218b5e9640b7db3a8ddcdd0eec96562d",
+    "electric_selection_scoped_complete_log": "electric-selection-scoped-complete.log",
+    "electric_selection_scoped_complete_log_sha256": "2ed513b0c2a73611a3e654d0dc03f2371338bef4bc3647b2eef3889ac6fd5c74",
+    "electric_selection_scoped_strict_log": "electric-selection-scoped-strict.log",
+    "electric_selection_scoped_strict_log_sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba"
   },
   "tests": [
     {
@@ -145,6 +153,12 @@
       "exit_code": 0,
       "log": "conditional-electric-inline-tests.log",
       "sha256": "c8cbc75c6e0bae6147877216798364324a00c9f8828e35d3e47ea0c7614c82ee"
+    },
+    {
+      "command": "MPLCONFIGDIR=$PWD/.runtime-work/c230266-resume-tmp TMPDIR=$PWD/.runtime-work/c230266-resume-tmp SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/c230266-resume-output PYTHONPATH=$PWD/work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator .venv-cpu/bin/python -B -m unittest discover -s work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/tests",
+      "exit_code": 0,
+      "log": "electric-selection-tests.log",
+      "sha256": "4827e496f643366a458fb03b602b2bc2218b5e9640b7db3a8ddcdd0eec96562d"
     }
   ],
   "first_gpu_delivery_command": "PYTHONPATH=runtime/scenario_pipeline .venv-cpu/bin/python -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db $DB --assignment training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator --case training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator__probe_a --run $RUN --job $JOB_ID --python $CARLA_PYTHON --host $CARLA_HOST --port $CARLA_PORT",

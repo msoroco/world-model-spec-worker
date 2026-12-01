@@ -18,7 +18,7 @@ class ElectricFinalizeTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         source = self.root / 'asset-source.txt'
-        source.write_text('Synthetic class and power review fixture only.\n')
+        source.write_text('Synthetic class and power review fixture only.\nsynthetic review fixture\nsynthetic rider position\n')
         digest = hashlib.sha256(source.read_bytes()).hexdigest()
         self.config = {'machine_class': 'electric_scooter',
                        'rider_class': 'electric_scooter',

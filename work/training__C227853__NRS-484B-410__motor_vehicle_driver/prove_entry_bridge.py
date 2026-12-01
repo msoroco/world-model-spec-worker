@@ -115,10 +115,13 @@ def main():
         frames_path.write_bytes(lines(frames))
         review_path.write_bytes(lines([review]))
         saved_script = Path(__file__).resolve().parent / 'native' / 'entry_saved_measure.py'
-        def saved_command(manifest_path, review_file, output_file):
-            return [sys.executable, '-B', str(saved_script), '--actors', str(actors_path),
+        def saved_command(manifest_path, review_file, output_file, original_attempt=None):
+            command = [sys.executable, '-B', str(saved_script), '--actors', str(actors_path),
                     '--frame-map', str(frames_path), '--source-review', str(review_file),
                     '--boundary-manifest', str(manifest_path), '--output', str(output_file)]
+            if original_attempt is not None:
+                command += ['--original-attempt', str(original_attempt)]
+            return command
         saved_path = root / 'saved-measure.json'
         saved_run = subprocess.run(saved_command(root / 'manifest.json', review_path, saved_path),
                                    text=True, capture_output=True)
@@ -128,6 +131,10 @@ def main():
         assert saved['trace_sha256'] == manifest['trace_sha256']
         assert saved['source_case_id'] == review['case_id']
         assert not saved['supplemental_binding_authorized']
+        missing_media = subprocess.run(saved_command(root / 'manifest.json', review_path,
+                                          root / 'missing-media-output.json', root),
+                                       text=True, capture_output=True)
+        assert missing_media.returncode != 0 and 'camera file missing' in missing_media.stderr
         changed_review = copy.deepcopy(review)
         changed_review['source_sha256']['private-entry-actors.jsonl'] = '0' * 64
         bad_review_path = root / 'bad-review.json'
@@ -205,7 +212,8 @@ def main():
                 raise AssertionError(label + ' unexpectedly passed')
         print(json.dumps({'bridge_passed': True, 'entry_audit_passed': audited['passed'],
                           'saved_measure_passed': saved['passed'],
-                          'saved_measure_negative_rejections': ['stale_source_review', 'stale_trace_binding'],
+                          'saved_measure_negative_rejections': ['stale_source_review',
+                              'stale_trace_binding', 'original_attempt_missing_media'],
                           'source_review_bound': source_binding['source_case_id'],
                           'bridge_source_hashes': {key: positive[key] for key in
                                                   ('actor_source_sha256', 'frame_map_source_sha256')},

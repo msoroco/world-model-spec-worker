@@ -1,40 +1,125 @@
 {
+  "cpu_preparation": {
+    "actor_displacement_source_check": true,
+    "binding_eligibility_claimed": false,
+    "boundary_auditor": "native/entry_boundary.py",
+    "boundary_auditor_sha256": "03f4d64c2bd40e862ae49019337d9f3e59b874618820edf53e734e522498b2b2",
+    "entry_media_auditor": "native/entry_media_audit.py",
+    "entry_media_auditor_sha256": "df46d62b0324f4639b16e210911932892046022e7a94905e4eb5e7eeb7ea87d7",
+    "entry_media_original_profile_required_in_cli": true,
+    "entry_media_proof": "entry-media-proof.log",
+    "entry_media_proof_sha256": "1f7bca01204054e7867f52e10bd7ba8f281c4928bc54ea8fa9a55609aa94a95e",
+    "entry_media_test_sha256": "4d3bf7058849e7aad2be37f6bd308ed9ce3aa5fed85ab06a80a15076a0fa6e39",
+    "entry_registry_proof": "native/entry-registry-proof.json",
+    "entry_registry_proof_sha256": "0ba6087ed6086cbc770e7d793ad01c7c1fa89d290a49d8a7a0ccd62eaaf5cef4",
+    "entry_saved_measure": "native/entry_saved_measure.py",
+    "entry_saved_measure_positive_and_negative": true,
+    "entry_saved_measure_sha256": "86dceddcf2b2b38619461e11abaaf85d1cbb98f568d831b882555be44cbdea98",
+    "entry_trace_sha256_manifest_binding": true,
+    "existing_entry_construction_reuse": {
+      "binding_authorized": false,
+      "geometry_sha256": "948742becb2205544f1f81b843ad8e749a7a84950c2237cbb5dc0709af180f0b",
+      "physical_entry_claimed": false,
+      "proof_log": "native/entry-reuse-proof.log",
+      "proof_log_sha256": "ba3b1dc3c7cc035eddf1b3ed59088388215c7ff53c3a78622ff6beed93c9ecee",
+      "proof_script": "native/prove_entry_reuse.py",
+      "proof_script_sha256": "a1b4d22b36f1b872bfd167e044e21bf20a94df8704fea10914230ec59bc38d29",
+      "runner_sha256": "e3f02e19d5abba561afcc737b7b6f52a39ca99f8aee3b2d7b97d5daea2169049",
+      "source_assignment": "training__C177626__NRS-484B-260__motor_vehicle_driver"
+    },
+    "measured_original_ego_movement": true,
+    "original_approaching_traffic_body_join": true,
+    "original_entry_source_bridge": "native/bridge_entry_source.py",
+    "original_entry_source_bridge_negative_count": 26,
+    "original_entry_source_bridge_proof": "entry-bridge-proof.log",
+    "original_entry_source_bridge_proof_sha256": "63cc26e8c18081f685481ab67ef3396b5133c138c90f0e031b9bf976c76f7425",
+    "original_entry_source_bridge_sha256": "b1649bd018c255fefd4d63bdbecc97dbf16f85a478b4a1ae93f1501b240f72c7",
+    "original_entry_source_bridge_test_sha256": "a285964fa8b61a4235157cd5b2e5701d8fa61d6eae7afee352c4e3c7d0b42d51",
+    "participant_center_body_geometry_check": true,
+    "physical_entry_claimed": false,
+    "positive_negative_proof": "entry-boundary-proof.log",
+    "positive_negative_proof_sha256": "36557e8b816d818256f6917d6a408babf7209d5eb3a722b933bdc5e358f3c51a",
+    "source_bound_review_timing": true,
+    "test_script": "prove_entry_boundary.py",
+    "test_script_sha256": "5dbc5f587a8d11621362438fe773ec8874a7dc4f087167b53752d7fe90520ce0",
+    "tested_damaging_mutations": 29,
+    "traffic_body_envelope_gap_measurement": true
+  },
   "format": "worker-proposed-additional-binding",
-  "status": "ineligible_under_current_candidate_registry",
-  "row": {
-    "assignment_id": "training__C177626__NRS-484B-410__motor_vehicle_driver",
-    "original_assignment_id": "training__C227853__NRS-484B-410__motor_vehicle_driver",
-    "original_cell_incompatibility": "The frozen C227853 road/depart_parked/curb cell initializes the actor on a highway curbside shoulder. The separate statutory entry movement starts outside a highway and crosses its legal boundary. Moving the start off-highway would cease to be a depart_parked/curb scene; treating the shoulder-to-lane merge as entering the highway would misstate the source fact.",
-    "binding_reason": "C177626 is an existing paved_road/enter_road/other_vehicle motor_vehicle_driver cell. Its NRS-484B-260 witness explicitly uses a private-way origin and paved-highway entry; the same physical origin/boundary arrangement can test the separate NRS-484B-410 safety-before-entry obligation without changing either law or treating shoulder departure as entry."
+  "minimum_case_design": {
+    "case_count": 2,
+    "comparison": "hold C177626 paved-road entry geometry, private-way origin, highway boundary, ego policy and cameras fixed; vary approaching highway traffic position or arrival timing",
+    "judgment": "measure movement and conflict evidence; do not encode a numeric legal safety cutoff",
+    "source_obligations": [
+      "cited off-highway private-way source and legal boundary",
+      "cited public-highway dedication, access and near/far boundary source",
+      "original ego footprints and timing before, at and after first highway-boundary crossing",
+      "original approaching highway traffic trajectories, surface gaps and braking observations",
+      "independent safety judgment made before movement and recorded review without numerical legal cutoff"
+    ]
   },
   "new_assignment_fields": {
-    "assignment_id": "training__C177626__NRS-484B-410__motor_vehicle_driver",
-    "law_id": "NRS-484B-410",
-    "cell_id": "C177626",
     "actor": "motor_vehicle_driver",
-    "role": "training",
-    "set_ids": [
-      "full-train"
-    ],
+    "assignment_id": "training__C177626__NRS-484B-410__motor_vehicle_driver",
     "branch": "enter upon a highway",
     "cell": {
-      "cell_id": "C177626",
-      "layout": "paved_road",
-      "maneuver": "enter_road",
-      "control": "other_vehicle",
       "candidate_ego_parties": [
         "bus_driver",
         "cycle_or_scooter_operator",
         "emergency_vehicle_driver",
         "motor_vehicle_driver"
-      ]
+      ],
+      "cell_id": "C177626",
+      "control": "other_vehicle",
+      "layout": "paved_road",
+      "maneuver": "enter_road"
     },
+    "cell_id": "C177626",
     "law": {
       "id": "NRS-484B-410",
-      "title": "Starting parked vehicle",
+      "source": "NRS 484B.410",
       "text": "A person, except when stopping, standing or parking where no parking is permitted, shall not start a vehicle which is stopped, standing or parked on a highway nor enter upon a highway unless and until such movement can be made with safety.",
-      "source": "NRS 484B.410"
+      "title": "Starting parked vehicle"
     },
+    "law_id": "NRS-484B-410",
+    "role": "training",
+    "set_ids": [
+      "full-train"
+    ],
+    "source_observation_terms": [
+      {
+        "note": "the vehicle is stopped, standing or parked",
+        "term": "drv.standing_or_parked"
+      },
+      {
+        "note": "the start from rest",
+        "term": "drv.moving_off"
+      },
+      {
+        "note": "the highway started onto or entered",
+        "term": "st.highway"
+      },
+      {
+        "note": "operationalizes 'can be made with safety' for the lane entered",
+        "term": "drv.lane_change_feasible"
+      },
+      {
+        "note": "with users on the highway",
+        "term": "drv.time_to_conflict"
+      },
+      {
+        "note": "the gap accepted",
+        "term": "rel.surface_gap"
+      },
+      {
+        "note": "a user forced to brake by the start",
+        "term": "drv.hard_deceleration"
+      },
+      {
+        "note": "'where no parking is permitted' \u2014 the carve-out for a vehicle that must move",
+        "term": "st.curb_zone"
+      }
+    ],
     "summary": {
       "activation_conditions": [
         "the subject is stopped, standing or parked on a highway and starts, or enters a highway",
@@ -62,53 +147,7 @@
         }
       ],
       "title": "Starting parked vehicle"
-    },
-    "source_observation_terms": [
-      {
-        "term": "drv.standing_or_parked",
-        "note": "the vehicle is stopped, standing or parked"
-      },
-      {
-        "term": "drv.moving_off",
-        "note": "the start from rest"
-      },
-      {
-        "term": "st.highway",
-        "note": "the highway started onto or entered"
-      },
-      {
-        "term": "drv.lane_change_feasible",
-        "note": "operationalizes 'can be made with safety' for the lane entered"
-      },
-      {
-        "term": "drv.time_to_conflict",
-        "note": "with users on the highway"
-      },
-      {
-        "term": "rel.surface_gap",
-        "note": "the gap accepted"
-      },
-      {
-        "term": "drv.hard_deceleration",
-        "note": "a user forced to brake by the start"
-      },
-      {
-        "term": "st.curb_zone",
-        "note": "'where no parking is permitted' \u2014 the carve-out for a vehicle that must move"
-      }
-    ]
-  },
-  "minimum_case_design": {
-    "case_count": 2,
-    "comparison": "hold C177626 paved-road entry geometry, private-way origin, highway boundary, ego policy and cameras fixed; vary approaching highway traffic position or arrival timing",
-    "source_obligations": [
-      "cited off-highway private-way source and legal boundary",
-      "cited public-highway dedication, access and near/far boundary source",
-      "original ego footprints and timing before, at and after first highway-boundary crossing",
-      "original approaching highway traffic trajectories, surface gaps and braking observations",
-      "independent safety judgment made before movement and recorded review without numerical legal cutoff"
-    ],
-    "judgment": "measure movement and conflict evidence; do not encode a numeric legal safety cutoff"
+    }
   },
   "required_files": [
     "work/_shared/branch-coverage.json additional_bindings row and NRS-484B-410 entry branch mapping",
@@ -118,51 +157,18 @@
     "work/_shared/gpu-queue.json exact entry jobs and comparison audit",
     "work/_shared/branch-review.json independent law and binding review"
   ],
+  "row": {
+    "assignment_id": "training__C177626__NRS-484B-410__motor_vehicle_driver",
+    "binding_reason": "C177626 is an existing paved_road/enter_road/other_vehicle motor_vehicle_driver cell. Its NRS-484B-260 witness explicitly uses a private-way origin and paved-highway entry; the same physical origin/boundary arrangement can test the separate NRS-484B-410 safety-before-entry obligation without changing either law or treating shoulder departure as entry.",
+    "original_assignment_id": "training__C227853__NRS-484B-410__motor_vehicle_driver",
+    "original_cell_incompatibility": "The frozen C227853 road/depart_parked/curb cell initializes the actor on a highway curbside shoulder. The separate statutory entry movement starts outside a highway and crosses its legal boundary. Moving the start off-highway would cease to be a depart_parked/curb scene; treating the shoulder-to-lane merge as entering the highway would misstate the source fact."
+  },
+  "status": "ineligible_under_current_candidate_registry",
   "validator_result": {
     "candidate_cell_present": false,
-    "validator": "runtime/scenario_pipeline/worker_exchange/branch_coverage.py assignments()",
     "failure": "Ineligible supplemental binding",
     "reason": "The frozen candidate registry has zero motor_vehicle_driver cells among 1,243 entries; C177626 is an existing compatible batch cell but absent from that registry, so candidates.get(C177626) is None.",
-    "resolution_needed": "upstream candidate registry or validator change, outside worker-owned files"
-  },
-  "cpu_preparation": {
-    "boundary_auditor": "native/entry_boundary.py",
-    "boundary_auditor_sha256": "03f4d64c2bd40e862ae49019337d9f3e59b874618820edf53e734e522498b2b2",
-    "positive_negative_proof": "entry-boundary-proof.log",
-    "positive_negative_proof_sha256": "36557e8b816d818256f6917d6a408babf7209d5eb3a722b933bdc5e358f3c51a",
-    "test_script": "prove_entry_boundary.py",
-    "test_script_sha256": "5dbc5f587a8d11621362438fe773ec8874a7dc4f087167b53752d7fe90520ce0",
-    "tested_damaging_mutations": 29,
-    "physical_entry_claimed": false,
-    "binding_eligibility_claimed": false,
-    "entry_registry_proof": "native/entry-registry-proof.json",
-    "entry_registry_proof_sha256": "0ba6087ed6086cbc770e7d793ad01c7c1fa89d290a49d8a7a0ccd62eaaf5cef4",
-    "existing_entry_construction_reuse": {
-      "source_assignment": "training__C177626__NRS-484B-260__motor_vehicle_driver",
-      "runner_sha256": "e3f02e19d5abba561afcc737b7b6f52a39ca99f8aee3b2d7b97d5daea2169049",
-      "geometry_sha256": "948742becb2205544f1f81b843ad8e749a7a84950c2237cbb5dc0709af180f0b",
-      "proof_script": "native/prove_entry_reuse.py",
-      "proof_script_sha256": "a1b4d22b36f1b872bfd167e044e21bf20a94df8704fea10914230ec59bc38d29",
-      "proof_log": "native/entry-reuse-proof.log",
-      "proof_log_sha256": "ba3b1dc3c7cc035eddf1b3ed59088388215c7ff53c3a78622ff6beed93c9ecee",
-      "binding_authorized": false,
-      "physical_entry_claimed": false
-    },
-    "source_bound_review_timing": true,
-    "original_entry_source_bridge": "native/bridge_entry_source.py",
-    "original_entry_source_bridge_sha256": "b1649bd018c255fefd4d63bdbecc97dbf16f85a478b4a1ae93f1501b240f72c7",
-    "original_entry_source_bridge_proof": "entry-bridge-proof.log",
-    "original_entry_source_bridge_proof_sha256": "fa6bec3882c3519d6a70c51e2bd1be1b0b564e130c694d40c5f67aaf0ac58214",
-    "original_entry_source_bridge_test_sha256": "c9cca3119ec816797e83e969d48e84820624a3fb2cb0f8fdf026a253fc70df7b",
-    "original_entry_source_bridge_negative_count": 26,
-    "original_approaching_traffic_body_join": true,
-    "traffic_body_envelope_gap_measurement": true,
-    "participant_center_body_geometry_check": true,
-    "actor_displacement_source_check": true,
-    "measured_original_ego_movement": true,
-    "entry_trace_sha256_manifest_binding": true,
-    "entry_saved_measure": "native/entry_saved_measure.py",
-    "entry_saved_measure_sha256": "2f92862272eb958fcfb9357d3e0e0715968ab05e107718766dc54cc093dab7dc",
-    "entry_saved_measure_positive_and_negative": true
+    "resolution_needed": "upstream candidate registry or validator change, outside worker-owned files",
+    "validator": "runtime/scenario_pipeline/worker_exchange/branch_coverage.py assignments()"
   }
 }
