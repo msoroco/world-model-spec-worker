@@ -40,8 +40,9 @@ def run(old, current):
     selection = json.loads((current / "candidate-selection.json").read_text())
     if old_selection["case_id"] != selection["case_id"] or old_selection["candidate_id"] != selection["candidate_id"]:
         raise ValueError("Exact case/candidate selection differs")
-    if old_selection["candidate_id"] != "fallback2" or not old_selection["case_id"].endswith("__tour_bus_at"):
-        raise ValueError("This source reuse is limited to tour_bus_at/fallback2")
+    if (old_selection["candidate_id"] not in ("fallback2", "fallback3")
+            or not old_selection["case_id"].endswith("__tour_bus_at")):
+        raise ValueError("This source reuse is limited to tour_bus_at fallback2 and fallback3")
     manifest = json.loads((repo / "work" / selection["case_id"].rsplit("__", 1)[0] / "execution-manifest.json").read_text())
     entry = next(e for e in manifest["cases"] if e["case_id"] == selection["case_id"])
     candidate = next(c for c in entry["candidates"] if c["id"] == selection["candidate_id"])

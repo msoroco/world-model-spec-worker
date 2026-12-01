@@ -257,3 +257,5 @@ C150142 owner finalized and independently audited both long direct Core paths: `
 ## 2026-11-30 fallback2 scoped validation
 
 C150142 `tour_bus_at/fallback2` direct proof and independent audit pass. The scoped `--complete` check exits 0 (`static_checks_passed: true`); the exact scoped strict readiness check exits 1 at `Preparation acceptance failed: partial/missing packages remain`, matching the truthful partial package. The official long public fixture recipe receipts and original Native acceptance remain absent. The batch inventory is still 246 ready / 7 partial. No Git command was run.
+
+C150142 `tour_bus_at/fallback3` current offline construction and exact retained synthetic source import check pass. The full duration direct Core attempt is running under `.runtime-work/c150142-1201-tour-bus-at-fallback3-direct`; no terminal fallback3 proof is claimed yet. Inventory remains 246 ready / 7 partial.
