@@ -123,6 +123,23 @@ def _verify_motion_trace(trace_raw, poses_raw, frames_raw):
             'speed_displacement_tolerance_mps': 1.0}
 
 
+def _original_device_profile(inventory, indicated_interval):
+    """Bind the captured sign prop and placement to the reviewed exit extent."""
+    blueprint = inventory.get('device_blueprint_id')
+    location = inventory.get('device_location_m')
+    if (not isinstance(blueprint, str) or not blueprint.startswith('static.prop.')
+            or not isinstance(location, list) or len(location) != 3
+            or any(type(value) not in (int, float) or not math.isfinite(value)
+                   for value in location)
+            or not isinstance(indicated_interval, list)
+            or len(indicated_interval) != 2
+            or any(type(value) not in (int, float) or not math.isfinite(value)
+                   for value in indicated_interval)
+            or not indicated_interval[0] <= location[0] <= indicated_interval[1]):
+        raise ValueError('Original exit device prop/placement differs from reviewed extent')
+    return {'blueprint_id': blueprint, 'location_m': location}
+
+
 def _decode_original_sources(paths, frame_map_sha256):
     """Require exact-profile full decodes before reporting original video facts."""
     from worker_exchange.media import audit, check_four_view_sources
@@ -141,8 +158,8 @@ def _decode_original_sources(paths, frame_map_sha256):
     return decoded
 
 
-def _review_frame_rgb_sha256(video_path, index, dimensions):
-    """Hash the decoded RGB pixels at the exact reviewed overview frame."""
+def _review_frame_rgb_evidence(video_path, index, dimensions, bbox=None):
+    """Hash the reviewed frame and, when supplied, its bounded sign region."""
     width, height = dimensions
     if (type(index) is not int or index < 0 or type(width) is not int
             or type(height) is not int or width <= 0 or height <= 0):
@@ -154,7 +171,26 @@ def _review_frame_rgb_sha256(video_path, index, dimensions):
                              stderr=subprocess.PIPE, check=False)
     if process.returncode or len(process.stdout) != width * height * 3:
         raise ValueError('Exit device reviewed pixel frame missing')
-    return _sha(process.stdout)
+    frame_sha = _sha(process.stdout)
+    if bbox is None:
+        return {'frame_rgb_sha256': frame_sha}
+    if (not isinstance(bbox, list) or len(bbox) != 4
+            or any(type(value) is not int for value in bbox)):
+        raise ValueError('Exit device reviewed pixel region invalid')
+    left, top, right, bottom = bbox
+    if not (0 <= left < right <= width and 0 <= top < bottom <= height):
+        raise ValueError('Exit device reviewed pixel region invalid')
+    row_bytes = width * 3
+    crop = b''.join(process.stdout[y * row_bytes + left * 3:
+                                   y * row_bytes + right * 3]
+                    for y in range(top, bottom))
+    return {'frame_rgb_sha256': frame_sha,
+            'bbox_xyxy_px': bbox, 'region_rgb_sha256': _sha(crop)}
+
+
+def _review_frame_rgb_sha256(video_path, index, dimensions):
+    """Compatibility helper for the original four-camera diagnostic proof."""
+    return _review_frame_rgb_evidence(video_path, index, dimensions)['frame_rgb_sha256']
 
 
 def _reviewed_device_frame(device, frame_map_raw, exit_event):
@@ -264,17 +300,25 @@ def observation(root):
     if diagnostic:
         facts['video_decode_verified'] = False
     else:
+        facts['original_device_profile'] = _original_device_profile(
+            inventory, device.get('indicated_exit_x_interval_m'))
         facts['original_capture_binding'] = capture_binding
         facts['motion_trace_join'] = _verify_motion_trace(
             trace_raw, raw['actor-poses.jsonl'], raw['video_frames.jsonl'])
         facts['source_decode_receipts'] = _decode_original_sources(
             paths, source_sha256['video_frames.jsonl'])
         facts['video_decode_verified'] = True
-        frame_sha = _review_frame_rgb_sha256(
+        pixel_evidence = _review_frame_rgb_evidence(
             paths['overview.mkv'], facts['device_visual_review']['video_frame'],
-            facts['source_decode_receipts']['overview']['dimensions'])
-        if device['visual_observation'].get('frame_rgb_sha256') != frame_sha:
+            facts['source_decode_receipts']['overview']['dimensions'],
+            device['visual_observation'].get('bbox_xyxy_px'))
+        if (device['visual_observation'].get('frame_rgb_sha256') !=
+                pixel_evidence['frame_rgb_sha256'] or
+                device['visual_observation'].get('region_rgb_sha256') !=
+                pixel_evidence.get('region_rgb_sha256')):
             raise ValueError('Exit device reviewed pixel hash differs')
-        facts['device_visual_review']['frame_rgb_sha256'] = frame_sha
+        if 'region_rgb_sha256' not in pixel_evidence:
+            raise ValueError('Exit device reviewed pixel region missing')
+        facts['device_visual_review'].update(pixel_evidence)
     facts['original_device_pixels_verified'] = not diagnostic
     return facts

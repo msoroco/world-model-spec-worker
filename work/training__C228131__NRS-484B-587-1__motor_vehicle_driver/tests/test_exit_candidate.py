@@ -12,7 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'native'))
 from exit_candidate import CAMERAS, FRAMES, ROUTE_ROADS, measure, target
 import exit_geometry
 from exit_geometry import check as geometry_check, open_drive
-from exit_finalize import AUTHORITY, CAPTURED, _verify_original_capture, _verify_motion_trace, observation
+from exit_finalize import (AUTHORITY, CAPTURED, _original_device_profile,
+                           _review_frame_rgb_evidence, _verify_original_capture,
+                           _verify_motion_trace, observation)
 from exit_comparison import compare_facts
 from exit_runner import (check as runner_check, config_sha256, control as exit_control,
                          survey_exit_path, survey_native_connectivity,
@@ -53,6 +55,37 @@ def make_sources(mode):
 
 
 class ExitCandidate(unittest.TestCase):
+    def test_original_reviewed_sign_region_uses_decoded_rgb_pixels(self):
+        rgb = bytes(range(36))
+        decoded = SimpleNamespace(returncode=0, stdout=rgb, stderr=b'')
+        with patch('exit_finalize.subprocess.run', return_value=decoded):
+            evidence = _review_frame_rgb_evidence('overview.mkv', 100, (4, 3),
+                                                  [1, 1, 3, 3])
+            expected = rgb[15:21] + rgb[27:33]
+            self.assertEqual(evidence['frame_rgb_sha256'], hashlib.sha256(rgb).hexdigest())
+            self.assertEqual(evidence['region_rgb_sha256'], hashlib.sha256(expected).hexdigest())
+            self.assertEqual(evidence['bbox_xyxy_px'], [1, 1, 3, 3])
+            for bbox in ([1, 1, 5, 3], [2, 1, 2, 3], [1.0, 1, 3, 3]):
+                with self.subTest(bbox=bbox), self.assertRaisesRegex(
+                        ValueError, 'pixel region invalid'):
+                    _review_frame_rgb_evidence('overview.mkv', 100, (4, 3), bbox)
+            self.assertNotIn('region_rgb_sha256', _review_frame_rgb_evidence(
+                'overview.mkv', 100, (4, 3)))
+
+    def test_original_device_profile_binds_prop_to_reviewed_exit(self):
+        inventory = {'device_blueprint_id': 'static.prop.trafficwarning',
+                     'device_location_m': [0.0, -5.0, 1.0]}
+        self.assertEqual(_original_device_profile(inventory, [-1, 1]), {
+            'blueprint_id': inventory['device_blueprint_id'],
+            'location_m': inventory['device_location_m']})
+        for damaged in ({'device_blueprint_id': 'vehicle.tesla.model3'},
+                        {'device_location_m': [4.0, -5.0, 1.0]},
+                        {'device_location_m': [float('nan'), -5.0, 1.0]},
+                        {'device_location_m': [0.0, -5.0]}):
+            with self.subTest(damaged=damaged), self.assertRaisesRegex(
+                    ValueError, 'device prop/placement differs'):
+                _original_device_profile({**inventory, **damaged}, [-1, 1])
+
     def test_original_camera_packet_matches_frame_time_and_bgra_contract(self):
         spec = {'width': 2, 'height': 3}
         image = SimpleNamespace(frame=101, width=2, height=3,
@@ -342,6 +375,8 @@ class ExitCandidate(unittest.TestCase):
                 'video_frame': 100, 'native_frame': 200, 'time_s': 5,
                 'overview_sha256': facts['source_sha256']['overview.mkv'],
                 'frame_rgb_sha256': 'c' * 64,
+                'region_rgb_sha256': 'd' * 64,
+                'bbox_xyxy_px': [10, 10, 20, 20],
                 'device_visible': True, 'exit_indication_visible': True}
             facts['original_capture_binding'] = {
                 'capture_seal_sha256': 'a' * 64,
@@ -352,6 +387,9 @@ class ExitCandidate(unittest.TestCase):
                     (Path(__file__).resolve().parents[1] / 'exit-candidate' /
                      (mode + '.json')).read_text()))}
             facts['original_device_pixels_verified'] = True
+            facts['original_device_profile'] = {
+                'blueprint_id': 'static.prop.trafficwarning',
+                'location_m': [0.0, -5.0, 1.0]}
             facts['video_decode_verified'] = True
             facts['source_decode_receipts'] = {name: {
                 'frames': 600, 'video_sha256': facts['source_sha256'][name + '.mkv'],
@@ -371,6 +409,22 @@ class ExitCandidate(unittest.TestCase):
         indicated = shaped('indicated_exit')
         outside = shaped('outside_exit')
         self.assertEqual(compare_facts(indicated, outside)['source_kind'], 'original_native')
+        altered = json.loads(json.dumps(outside))
+        del altered['device_visual_review']['region_rgb_sha256']
+        with self.assertRaisesRegex(ValueError, 'reviewed pixels missing'):
+            compare_facts(indicated, altered)
+        altered = json.loads(json.dumps(outside))
+        altered['device_visual_review']['bbox_xyxy_px'] = [1.5, 1, 2, 2]
+        with self.assertRaisesRegex(ValueError, 'reviewed pixels missing'):
+            compare_facts(indicated, altered)
+        altered = json.loads(json.dumps(outside))
+        altered['original_device_profile']['location_m'][0] = .5
+        with self.assertRaisesRegex(ValueError, 'fixed device prop/placement differs'):
+            compare_facts(indicated, altered)
+        altered = json.loads(json.dumps(outside))
+        altered['original_device_profile']['location_m'][0] = 5
+        with self.assertRaisesRegex(ValueError, 'device profile missing'):
+            compare_facts(indicated, altered)
         altered = json.loads(json.dumps(outside))
         altered['original_capture_binding']['candidate_config_sha256'] = (
             indicated['original_capture_binding']['candidate_config_sha256'])
@@ -439,6 +493,9 @@ class ExitCandidate(unittest.TestCase):
             compare_facts(indicated, altered)
         original_shaped = json.loads(json.dumps(indicated))
         original_shaped['source_kind'] = 'original_native'
+        original_shaped['original_device_profile'] = {
+            'blueprint_id': 'static.prop.trafficwarning',
+            'location_m': [0.0, -5.0, 1.0]}
         with self.assertRaisesRegex(ValueError, 'capture binding missing'):
             compare_facts(original_shaped, original_shaped)
         original_shaped['original_capture_binding'] = {
@@ -453,6 +510,8 @@ class ExitCandidate(unittest.TestCase):
             compare_facts(original_shaped, original_shaped)
         original_shaped['original_device_pixels_verified'] = True
         original_shaped['device_visual_review']['frame_rgb_sha256'] = 'c' * 64
+        original_shaped['device_visual_review']['region_rgb_sha256'] = 'd' * 64
+        original_shaped['device_visual_review']['bbox_xyxy_px'] = [10, 10, 20, 20]
         with self.assertRaisesRegex(ValueError, 'original exit source decodes missing'):
             compare_facts(original_shaped, original_shaped)
         original_shaped['video_decode_verified'] = True

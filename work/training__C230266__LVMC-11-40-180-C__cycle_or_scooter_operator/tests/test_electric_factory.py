@@ -69,7 +69,12 @@ class ConditionalFactoryChecks(unittest.TestCase):
                 else:
                     mb['first_rider_pause_frame'] = None
                 def item(config, measured):
+                    actors = [{'video_frame': frame,
+                               'rider_xyz_m': [frame * .07, -4.5, 1.0],
+                               'pedestrian_xyz_m': [frame * .04, -5.7, 1.0]}
+                              for frame in range(600)]
                     return {'config': config, 'result': {'measured_values': measured},
+                            'actors': actors,
                             'road_sha256': 'same-road', 'map': {'lane_id': -2},
                             'source_result_sha256': 'synthetic-result',
                             'delivery_receipt_sha256': 'synthetic-receipt',

@@ -1,6 +1,7 @@
 """Negative source tests for unselected electric individual delivery."""
 import hashlib
 import json
+import struct
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,6 +25,8 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                 'rider_id': 71, 'rider_device_blueprint': 'vehicle.source.ebike',
                 'rider_xyz_m': [-10 + rider_progress * .07, -4.5, 1.0],
                 'pedestrian_xyz_m': [i * .04, -5.7, 1.0],
+                'rider_bbox_extent_xyz_m': [.45, .3, .5],
+                'pedestrian_bbox_extent_xyz_m': [.35, .3, .9],
                 'rider_velocity_xyz_mps': [0 if stopped else 1.4, 0, 0],
                 'pedestrian_velocity_xyz_mps': [.8, 0, 0],
                 'signal_request': signal and i == 80,
@@ -54,14 +57,16 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         self.result = {'measured_values': {'rider_id': 71,
                                            'pedestrian_id': 72,
                                            'first_rider_pause_frame': 83,
-                                           'first_full_ahead_frame': 450,
+                                           'first_footprint_overlap_frame': 370,
+                                           'first_full_ahead_frame': 424,
+                                           'first_microphone_pulse_window': 100,
                                            'first_microphone_pulse_video_frame_approx': 80},
                        'target_checks': [{
                            'requested': {'signal_requested': True,
                                          'pause_requested': True},
                            'measured': {'pause_observed': True,
                                         'audio_pulse_observed': True,
-                                        'full_pass_frame': 450},
+                                        'full_pass_frame': 424},
                            'matched': True}],
                        'electric_device_evidence': {
                            'blueprint_id': 'vehicle.source.ebike',
@@ -70,22 +75,27 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                        'electric_type_reviewed': True,
                        'electric_motor_power_reviewed': True,
                        'legal_verdict_claimed': False}
-        pcm = bytes(480000)
-        (self.root / 'pedestrian-microphone.s16le').write_bytes(pcm)
         write_json(self.root / 'pedestrian-microphone.json', {
             'source_kind': 'live_external_microphone',
             'pedestrian_id': 72, 'pcm_path': 'pedestrian-microphone.s16le',
-            'pcm_encoding': 'raw_s16le', 'pcm_sha256': hashlib.sha256(pcm).hexdigest(),
-            'pcm_bytes': len(pcm), 'sample_rate_hz': 8000, 'channels': 1,
-            'start_monotonic_ns': 1, 'first_chunk_monotonic_ns': 2,
+            'pcm_encoding': 'raw_s16le', 'sample_rate_hz': 8000, 'channels': 1,
+            'start_monotonic_ns': 1, 'first_chunk_monotonic_ns': 500000000,
             'device_placement_verified': False})
         (self.root / 'pedestrian-microphone-frames.jsonl').write_text(''.join(
             json.dumps({'video_frame': i, 'native_frame': i + 101,
-                        'monotonic_ns': 100 + i * 50000000,
+                        'monotonic_ns': 1000000000 + i * 50000000,
                         'pedestrian_id': 72}) + '\n' for i in range(600)))
         self.save()
 
     def save(self):
+        pcm = bytearray(480000)
+        if self.config['target_request']['signal_requested']:
+            pcm[100 * 800:101 * 800] = struct.pack('<h', 10000) * 400
+        (self.root / 'pedestrian-microphone.s16le').write_bytes(pcm)
+        microphone = json.loads((self.root / 'pedestrian-microphone.json').read_text())
+        microphone['pcm_sha256'] = hashlib.sha256(pcm).hexdigest()
+        microphone['pcm_bytes'] = len(pcm)
+        write_json(self.root / 'pedestrian-microphone.json', microphone)
         write_json(self.root / 'config.json', self.config)
         write_json(self.root / 'result.json', self.result)
         write_json(self.root / 'electric-device-evidence.json', self.evidence)
@@ -166,11 +176,17 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                     83 if planned['requested_yield_pause'] else None)
                 self.result['measured_values']['first_microphone_pulse_video_frame_approx'] = (
                     80 if planned['requested_signal'] else None)
+                self.result['measured_values']['first_microphone_pulse_window'] = (
+                    100 if planned['requested_signal'] else None)
+                overlap, ahead = ((370, 424) if planned['requested_yield_pause']
+                                  else (307, 360))
+                self.result['measured_values']['first_footprint_overlap_frame'] = overlap
+                self.result['measured_values']['first_full_ahead_frame'] = ahead
                 self.result['target_checks'][0] = {
                     'requested': dict(self.config['target_request']),
                     'measured': {'pause_observed': planned['requested_yield_pause'],
                                  'audio_pulse_observed': planned['requested_signal'],
-                                 'full_pass_frame': 450},
+                                 'full_pass_frame': ahead},
                     'matched': True}
                 self.save()
                 (self.root / 'sidewalk-actors.jsonl').write_text(''.join(json.dumps(
@@ -180,12 +196,26 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                 self.assertEqual(self.check()['case_id'], self.case)
 
     def test_rejects_missing_or_late_microphone_pulse(self):
-        for pulse in (None, 450, 601):
+        for pulse in (None, 350, 450, 601):
             with self.subTest(pulse=pulse):
                 self.result['measured_values']['first_microphone_pulse_video_frame_approx'] = pulse
                 write_json(self.root / 'result.json', self.result)
-                with self.assertRaisesRegex(ValueError, 'audible signal not observed before pass'):
+                with self.assertRaisesRegex(ValueError, 'audible signal not observed before overtaking'):
                     self.check()
+
+    def test_rejects_saved_pass_different_from_native_footprints(self):
+        self.result['measured_values']['first_footprint_overlap_frame'] = 371
+        write_json(self.root / 'result.json', self.result)
+        with self.assertRaisesRegex(ValueError, 'pass differs from original Native footprints'):
+            self.check()
+
+    def test_rejects_missing_or_changed_native_footprints(self):
+        rows = [self.actor_row(i) for i in range(600)]
+        rows[200].pop('pedestrian_bbox_extent_xyz_m')
+        (self.root / 'sidewalk-actors.jsonl').write_text(''.join(
+            json.dumps(row) + '\n' for row in rows))
+        with self.assertRaisesRegex(ValueError, 'participant footprint missing'):
+            self.check()
 
     def test_rejects_silent_contrast_with_observed_pulse(self):
         planned = PLAN['cases'][1]
@@ -227,7 +257,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
         with self.assertRaisesRegex(ValueError, 'not increasing'):
             self.check()
-        rows[120]['monotonic_ns'] = 100 + 120 * 50000000
+        rows[120]['monotonic_ns'] = 1000000000 + 120 * 50000000
         path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
         metadata = self.root / 'pedestrian-microphone.json'
         changed = json.loads(metadata.read_text())
@@ -252,6 +282,8 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         (self.root / 'sidewalk-actors.jsonl').write_text(''.join(
             json.dumps(row) + '\n' for row in rows))
         self.result['measured_values']['first_rider_pause_frame'] = None
+        self.result['measured_values']['first_footprint_overlap_frame'] = 307
+        self.result['measured_values']['first_full_ahead_frame'] = 360
         write_json(self.root / 'result.json', self.result)
         with self.assertRaisesRegex(ValueError, 'not realized'):
             self.check()

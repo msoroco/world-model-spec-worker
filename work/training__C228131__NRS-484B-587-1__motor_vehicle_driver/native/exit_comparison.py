@@ -59,6 +59,17 @@ def compare_facts(indicated, outside):
                 or review.get('overview_sha256') != facts.get('source_sha256', {}).get('overview.mkv')):
             raise ValueError(label + ' source-bound exit device visual review missing')
         if facts.get('source_kind') == 'original_native':
+            profile = facts.get('original_device_profile')
+            if (not isinstance(profile, dict)
+                    or not isinstance(profile.get('blueprint_id'), str)
+                    or not profile['blueprint_id'].startswith('static.prop.')
+                    or not isinstance(profile.get('location_m'), list)
+                    or len(profile['location_m']) != 3
+                    or any(type(value) not in (int, float) or not math.isfinite(value)
+                           for value in profile['location_m'])
+                    or not geometry['indicated_exit_x_interval_m'][0] <=
+                        profile['location_m'][0] <= geometry['indicated_exit_x_interval_m'][1]):
+                raise ValueError(label + ' original exit device profile missing')
             binding = facts.get('original_capture_binding')
             expected_mode = 'indicated_exit' if label == 'indicated' else 'outside_exit'
             if (not isinstance(binding, dict)
@@ -74,7 +85,12 @@ def compare_facts(indicated, outside):
                 raise ValueError(label + ' original exit capture binding missing')
             if (facts.get('original_device_pixels_verified') is not True
                     or not isinstance(review.get('frame_rgb_sha256'), str)
-                    or len(review['frame_rgb_sha256']) != 64):
+                    or len(review['frame_rgb_sha256']) != 64
+                    or not isinstance(review.get('region_rgb_sha256'), str)
+                    or len(review['region_rgb_sha256']) != 64
+                    or not isinstance(review.get('bbox_xyxy_px'), list)
+                    or len(review['bbox_xyxy_px']) != 4
+                    or any(type(value) is not int for value in review['bbox_xyxy_px'])):
                 raise ValueError(label + ' original exit reviewed pixels missing')
             decoded = facts.get('source_decode_receipts')
             if (facts.get('video_decode_verified') is not True
@@ -113,6 +129,9 @@ def compare_facts(indicated, outside):
             raise ValueError('Exit comparison fixed source differs: ' + source)
     if indicated['fixed_exit_geometry'] != outside['fixed_exit_geometry']:
         raise ValueError('Exit comparison fixed highway edge or indicated extent differs')
+    if (indicated['source_kind'] == 'original_native' and
+            indicated['original_device_profile'] != outside['original_device_profile']):
+        raise ValueError('Exit comparison fixed device prop/placement differs')
     first = indicated['exit_events'][0]
     second = outside['exit_events'][0]
     if first.get('within_indicated_exit') is not True or second.get('within_indicated_exit') is not False:

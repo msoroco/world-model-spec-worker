@@ -48,7 +48,10 @@ def check_group(machine, samples, labels, approach_frames=221):
                     label.get('frame') == sample.get('frame') == i and
                     type(label.get('mounted')) is bool and
                     type(label.get('u_turn_active')) is bool and
-                    type(label.get('walking_machine')) is bool,
+                    type(label.get('walking_machine')) is bool and
+                    all(type(sample.get(field)) is bool and
+                        sample[field] == label[field] for field in
+                        ('mounted', 'walking_machine', 'u_turn_active')),
                     'Original comparison class, frame or rider labels differ')
     for i in range(600):
         fixed = [tuple(samples[k][i].get(field) for field in
@@ -58,6 +61,10 @@ def check_group(machine, samples, labels, approach_frames=221):
                 ('c104538-no-u-turn-1', 1, -1),
                 'Original comparison sign or approach changed')
     for i in range(approach_frames):
+        require(all(samples[kind][i].get('native_road_id') == 1 and
+                    samples[kind][i].get('native_lane_id') == -1
+                    for kind in ('obey', 'turn', 'dismount')),
+                'Original comparison Native approach road or lane differs')
         anchor_xy, anchor_heading = pose(samples['obey'][i])
         for kind in ('turn', 'dismount'):
             xy, heading = pose(samples[kind][i])
@@ -66,6 +73,11 @@ def check_group(machine, samples, labels, approach_frames=221):
                                         math.cos(heading-anchor_heading)))
             require(separation <= 0.5 and difference <= math.radians(5),
                     'Original comparison approach pose differs')
+        require(all(labels[kind][i]['mounted'] and
+                    not labels[kind][i]['u_turn_active'] and
+                    not labels[kind][i]['walking_machine']
+                    for kind in ('obey', 'turn', 'dismount')),
+                'Original comparison behavior diverges during shared approach')
     obey = labels['obey']
     turn = labels['turn']
     dismount = labels['dismount']
@@ -110,7 +122,9 @@ def audit(machine, attempts):
         require(len(rider_samples) == len(native_samples) == 600,
                 'Original comparison source join incomplete')
         samples[kind] = [dict(rider, native_center_xy_m=native['native_center_xy_m'],
-                              native_forward_xy=native['native_forward_xy'])
+                              native_forward_xy=native['native_forward_xy'],
+                              native_road_id=native.get('native_road_id'),
+                              native_lane_id=native.get('native_lane_id'))
                          for rider, native in zip(rider_samples, native_samples)]
         labels[kind] = rows(source(attempt, 'rider-review.jsonl'))
         sources[kind] = {name: sha(source(attempt, name)) for name in SOURCE_FILES}

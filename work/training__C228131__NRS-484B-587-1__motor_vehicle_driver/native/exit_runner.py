@@ -227,11 +227,15 @@ def execute(config, output_dir, host, port):
         sign = world.spawn_actor(sign[0], carla.Transform(
             carla.Location(x=0, y=-5, z=1), carla.Rotation(yaw=0)))
         owned.append(sign)
+        sign_transform = sign.get_transform()
         (output / 'access-inventory.json').write_text(json.dumps({
             'source_kind': 'native_saved_sample', 'cell_id': 'C62507',
             'exit_mode': config['exit_mode'],
             'subject_id': subject.id, 'subject_blueprint_id': subject.type_id,
             'device_actor_id': sign.id, 'device_blueprint_id': sign.type_id,
+            'device_location_m': [sign_transform.location.x,
+                                  sign_transform.location.y,
+                                  sign_transform.location.z],
             'road_survey': survey, 'highway_road_id_candidate': ROUTE_ROADS[config['exit_mode']][0],
             'route_connectivity': route_connectivity,
             'frontage_road_id_candidate': ROUTE_ROADS[config['exit_mode']][2],

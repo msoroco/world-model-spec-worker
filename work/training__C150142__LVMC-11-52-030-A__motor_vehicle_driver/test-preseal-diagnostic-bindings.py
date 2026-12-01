@@ -27,9 +27,10 @@ def verify(manifest):
     entry = entries[0]
     selected = {item['id'] for item in entry['candidates']}
     bindings = entry.get('preseal_diagnostics')
-    require(isinstance(bindings, list) and len(bindings) == 2,
-            'Expected two selected preseal diagnostics')
-    require({item['candidate_id'] for item in bindings} == {'fallback1', 'fallback3'},
+    require(isinstance(bindings, list) and len(bindings) == 3,
+            'Expected three selected preseal diagnostics')
+    require({item['candidate_id'] for item in bindings} ==
+            {'fallback1', 'fallback2', 'fallback3'},
             'Selected candidates changed')
     for item in bindings:
         require(item['candidate_id'] in selected, 'Diagnostic candidate unselected')

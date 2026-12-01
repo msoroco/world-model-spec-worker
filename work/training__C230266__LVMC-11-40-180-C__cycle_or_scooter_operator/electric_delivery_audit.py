@@ -5,12 +5,14 @@ are available. This auditor extends the bicycle original-source audit without
 changing its selected proof binding.
 """
 import argparse
+from bisect import bisect_left
 import json
 import math
 from pathlib import Path
+import struct
 
 from delivery_audit import audit as base_audit, sha, source
-from native.audio_source import validate_source as validate_microphone_source
+from native.audio_source import RATE, load_pcm, validate_source as validate_microphone_source
 
 HERE = Path(__file__).resolve().parent
 PREFIX = HERE.name + '__'
@@ -65,16 +67,45 @@ def check_original_motion(rows):
     return observed_pause
 
 
-def check_observed_signal(result, planned):
-    """Require saved microphone observation to match the exact request and pass order."""
+def check_original_pass(rows, measured):
+    """Recompute footprint overlap and full pass from original actor boxes."""
+    overlap = ahead = None
+    for index, row in enumerate(rows):
+        extents = []
+        for actor in ('rider', 'pedestrian'):
+            value = row.get(actor + '_bbox_extent_xyz_m')
+            if (not isinstance(value, list) or len(value) != 3 or
+                    any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0
+                        for v in value)):
+                raise ValueError('Original electric participant footprint missing: ' + actor)
+            extents.append(value)
+        rider, pedestrian = row['rider_xyz_m'], row['pedestrian_xyz_m']
+        rlo, rhi = rider[0] - extents[0][0], rider[0] + extents[0][0]
+        plo, phi = pedestrian[0] - extents[1][0], pedestrian[0] + extents[1][0]
+        if overlap is None and rhi >= plo:
+            overlap = index
+        if overlap is not None and ahead is None and rlo > phi:
+            ahead = index
+    if overlap is None or ahead is None or ahead <= overlap:
+        raise ValueError('Original electric pedestrian overtaking not observed')
+    if (measured.get('first_footprint_overlap_frame') != overlap or
+            measured.get('first_full_ahead_frame') != ahead):
+        raise ValueError('Saved electric pass differs from original Native footprints')
+    return overlap, ahead
+
+
+def check_observed_signal(result, planned, overlap):
+    """Require the microphone pulse before original footprint overlap."""
     measured = result.get('measured_values', {})
     pulse = measured.get('first_microphone_pulse_video_frame_approx')
     passed = measured.get('first_full_ahead_frame')
-    if type(passed) is not int or not 0 <= passed < 600:
+    if type(passed) is not int or not overlap < passed < 600:
         raise ValueError('Original electric pedestrian pass frame missing')
     if planned['requested_signal']:
-        if type(pulse) is not int or not 0 <= pulse < passed:
-            raise ValueError('Original electric audible signal not observed before pass')
+        # The saved meter declares one second as the conservative microphone
+        # onset uncertainty. This is an engineering ordering guard, not a law threshold.
+        if type(pulse) is not int or not 0 <= pulse or pulse + 20 >= overlap:
+            raise ValueError('Original electric audible signal not observed before overtaking')
     elif pulse is not None:
         raise ValueError('Original electric no-signal contrast includes microphone pulse')
     checks = result.get('target_checks', [])
@@ -103,7 +134,30 @@ def check_original_microphone(attempt, result):
     if (metadata.get('pedestrian_id') != result.get('measured_values', {}).get('pedestrian_id') or
             metadata.get('pcm_encoding') not in (None, 'raw_s16le')):
         raise ValueError('Original electric microphone participant or encoding differs')
-    return receipt
+    raw = load_pcm(attempt, metadata)
+    samples = struct.unpack('<' + 'h' * (len(raw) // 2), raw)
+    window = RATE // 20
+    first_window = None
+    for offset in range(0, len(samples) - window + 1, window):
+        piece = samples[offset:offset + window]
+        rms = math.sqrt(sum(value * value for value in piece) / window) / 32768
+        if rms >= .15:
+            first_window = offset // window
+            break
+    if first_window is None:
+        pulse_frame = None
+    else:
+        frames = [json.loads(line) for line in source(
+            attempt, 'pedestrian-microphone-frames.jsonl').read_text().splitlines()]
+        copied_chunk_duration_ns = 8192 * 1_000_000_000 // (RATE * 2)
+        pulse_time_ns = (metadata['first_chunk_monotonic_ns'] - copied_chunk_duration_ns +
+                         first_window * window * 1_000_000_000 // RATE)
+        pulse_frame = bisect_left([row['monotonic_ns'] for row in frames], pulse_time_ns)
+    if result.get('measured_values', {}).get('first_microphone_pulse_window') != first_window or (
+            result.get('measured_values', {}).get('first_microphone_pulse_video_frame_approx') != pulse_frame):
+        raise ValueError('Saved electric microphone pulse differs from original PCM and clock')
+    return {**receipt, 'first_pulse_window': first_window,
+            'first_pulse_video_frame_approx': pulse_frame}
 
 
 def validate(attempt, case, review_name):
@@ -140,6 +194,7 @@ def validate(attempt, case, review_name):
             row.get('rider_device_blueprint') != evidence['blueprint_id'] for row in actors):
         raise ValueError('Original electric actor readback incomplete or changed')
     observed_pause = check_original_motion(actors)
+    overlap, full_ahead = check_original_pass(actors, measured)
     saved_pause = measured.get('first_rider_pause_frame')
     if saved_pause != observed_pause:
         raise ValueError('Saved electric pause differs from original Native motion')
@@ -148,7 +203,7 @@ def validate(attempt, case, review_name):
             raise ValueError('Original electric requested yield pause was not realized')
     elif observed_pause is not None:
         raise ValueError('Original electric no-yield contrast includes rider pause')
-    observed_pulse = check_observed_signal(result, planned)
+    observed_pulse = check_observed_signal(result, planned, overlap)
     microphone = check_original_microphone(attempt, result)
     for index, row in enumerate(actors):
         speed = row.get('requested_speed_mps')
@@ -175,6 +230,8 @@ def validate(attempt, case, review_name):
             'device_class': config['device_class'], 'blueprint_id': evidence['blueprint_id'],
             'source_hashes': evidence['source_hashes'],
             'observed_microphone_pulse_frame': observed_pulse,
+            'original_footprint_overlap_frame': overlap,
+            'original_full_ahead_frame': full_ahead,
             'original_microphone_pcm_sha256': microphone['pcm_sha256']}
 
 
