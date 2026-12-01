@@ -1,0 +1,189 @@
+"""Saved-only measurement for an unselected, source-derived opposite turn.
+
+This is a conditional CPU construction. The frozen C111071 cell is straight;
+an authorized turn allocation or accepted reuse is required before selection.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+from conditional_opposite_turn import construct
+from conditional_turn_controller import arc_source
+from conditional_turn_motion import audit as audit_motion
+from cycle_controller import EGO_FACE, FRAMES, Sample, measure
+
+
+CAMERAS = ("overview", "approach", "reference_corner", "driver_reference")
+SOURCES = ("road.xodr", "native_raw_readback.jsonl", "video_frames.jsonl",
+           "map-import-survey.json", *(name + ".mkv" for name in CAMERAS))
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def read(path: Path):
+    return json.loads(path.read_text())
+
+
+def rows(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def require(value, message: str) -> None:
+    if not value:
+        raise ValueError(message)
+
+
+def measure_attempt(attempt: Path, diagnostic: bool = False) -> dict:
+    attempt = Path(attempt)
+    map_bytes, binding = construct()
+    source = arc_source(map_bytes)
+    road_root = ET.fromstring(map_bytes)
+    approach = road_root.find("road[@id='1']")
+    approach_origin = float(approach.find("planView/geometry").get("y"))
+    reference_object = approach.find("objects/object[@id='502']")
+    require(reference_object is not None, "Conditional turn source stop marking absent")
+    stop_y = approach_origin + float(reference_object.get("s"))
+    junction_y = approach_origin + float(approach.get("length"))
+    require((attempt / "road.xodr").is_file() and
+            (attempt / "road.xodr").read_bytes() == map_bytes,
+            "Conditional turn source map missing or changed")
+    source_hashes = {}
+    for name in SOURCES:
+        path = attempt / name
+        require(path.is_file(), "Conditional turn original source absent: " + name)
+        source_hashes[name] = digest(path)
+    capture = read(attempt / "capture" / "manifest.json")
+    if not diagnostic:
+        require(capture.get("source_kind") == "original_native",
+                "Conditional turn original Native capture required")
+    review = read(attempt / "source-review.json")
+    require(review.get("review_kind") == "original_source_review" and
+            isinstance(review.get("reviewer"), str) and review["reviewer"].strip() and
+            review.get("source_sha256") == source_hashes and
+            review.get("governing_face") == EGO_FACE and
+            review.get("other_device_prohibition_survey") is False and
+            review.get("detector_request_observed") is True and
+            review.get("detector_serviced_before_entry") is False and
+            review.get("yield_clear_at_entry") is True and
+            isinstance(review.get("source_refs"), list) and review["source_refs"],
+            "Conditional turn named original source review absent or stale")
+    survey = read(attempt / "map-import-survey.json")
+    require(survey.get("map_sha256") == source["map_sha256"] and
+            survey.get("connector_road_id") == 15 and
+            survey.get("connector_lane_id") == -1 and
+            survey.get("governing_face") == EGO_FACE,
+            "Conditional turn imported map survey differs")
+    raw = rows(attempt / "native_raw_readback.jsonl")
+    frames = rows(attempt / "video_frames.jsonl")
+    lawful = review.get("lawful_conflict_by_frame")
+    require(len(raw) == len(frames) == FRAMES and
+            isinstance(lawful, list) and len(lawful) == FRAMES,
+            "Conditional turn 600-frame source coverage absent")
+    samples, turn_rows = [], []
+    first_native = raw[0].get("native_frame")
+    require(type(first_native) is int, "Conditional turn first Native frame absent")
+    for index, (native, frame, participant) in enumerate(zip(raw, frames, lawful)):
+        native_frame = native.get("native_frame")
+        time_s = native.get("time_s")
+        expected_camera = {name: native_frame for name in CAMERAS}
+        require(type(native_frame) is int and native_frame == first_native + index and
+                type(time_s) in (int, float) and math.isfinite(time_s) and
+                abs(time_s - index / 20) <= 1e-4 and
+                frame.get("native_frame") == native_frame and
+                frame.get("carla_frame") == native_frame and
+                frame.get("video_frame") == index and
+                abs(frame.get("time_s", math.inf) - time_s) <= 1e-8 and
+                frame.get("camera_native_frames") == expected_camera and
+                native.get("camera_native_frames") == expected_camera,
+                "Conditional turn Native/video four-camera frame join differs")
+        signal = native.get("signal_readback", {})
+        relation = native.get("road_relation_from_original_body", {})
+        blueprint = str(native.get("blueprint_id", "")).lower()
+        body = native.get("body_vertices_m")
+        center = native.get("center_m")
+        require(isinstance(body, list) and len(body) == 8 and all(
+            isinstance(vertex, list) and len(vertex) == 3 and all(
+                type(value) in (int, float) and math.isfinite(value) for value in vertex)
+            for vertex in body) and isinstance(center, list) and len(center) == 3 and all(
+                type(value) in (int, float) and math.isfinite(value) for value in center),
+            "Conditional turn original full body or center absent")
+        front_y = max(vertex[1] for vertex in body)
+        require(native.get("source_kind") == "native_observation" and
+                relation.get("source_map_sha256") == source["map_sha256"] and
+                signal.get("red") == "red" and signal.get("arrow") == "green" and
+                signal.get("cross") in ("green", "yellow", "red") and
+                blueprint.startswith("vehicle.") and
+                any(token in blueprint for token in ("harley", "kawasaki", "yamaha", "vespa")) and
+                type(relation.get("entered_intersection_by_body")) is bool and
+                type(relation.get("front_to_stop_reference_m")) in (int, float) and
+                abs(relation["front_to_stop_reference_m"] - (stop_y - front_y)) <= 1e-6 and
+                relation["entered_intersection_by_body"] == (front_y >= junction_y) and
+                type(native.get("speed_mps")) in (int, float) and
+                math.isfinite(native["speed_mps"]) and native["speed_mps"] >= 0 and
+                isinstance(participant, dict) and
+                type(participant.get("pedestrians_in_crosswalk")) is bool and
+                type(participant.get("lawful_traffic_conflict")) is bool and
+                isinstance(participant.get("source_refs"), list) and
+                participant["source_refs"],
+                "Conditional turn original signal, actor, body, map or participant source absent")
+        samples.append(Sample(index, EGO_FACE, "cross_" + signal["cross"],
+                              native["speed_mps"], relation["front_to_stop_reference_m"],
+                              relation["entered_intersection_by_body"], True, False,
+                              participant["pedestrians_in_crosswalk"],
+                              participant["lawful_traffic_conflict"]))
+        if native.get("road_id") == 15:
+            require(native.get("x_m") == center[0] and native.get("y_m") == center[1],
+                    "Conditional turn path differs from original actor center")
+            turn_rows.append({"frame": index, "road_id": native["road_id"],
+                              "lane_id": native.get("lane_id"),
+                              "connector_s_m": native.get("connector_s_m"),
+                              "x_m": native.get("x_m"), "y_m": native.get("y_m"),
+                              "heading_rad": native.get("heading_rad"),
+                              "time_s": time_s, "speed_mps": native["speed_mps"],
+                              "yaw_rate_radps": native.get("yaw_rate_radps")})
+        elif native.get("road_id") not in (1, 2):
+            raise ValueError("Conditional turn route leaves source approach or exit")
+    cycle = measure(samples)
+    require(cycle["requested_gate_satisfied"],
+            "Conditional turn measured stop, two-cycle or yield gate absent")
+    motion = audit_motion(samples, source, turn_rows)
+    require(turn_rows[0]["frame"] == cycle["entry_frame"] and
+            all(raw[index]["road_id"] == 1 for index in range(cycle["entry_frame"])) and
+            all(raw[index]["road_id"] == 2 for index in range(
+                turn_rows[-1]["frame"] + 1, FRAMES)),
+            "Conditional turn approach, connector or exit sequence differs")
+    return {"format": "c111071-conditional-turn-saved-measurement-v1",
+            "selected": False, "diagnostic_only": diagnostic,
+            "source_kind": capture.get("source_kind"),
+            "original_source_sha256": source_hashes,
+            "source_review_sha256": digest(attempt / "source-review.json"),
+            "frozen_binding": binding, "cycle_measurement": cycle,
+            "turn_motion": motion, "actor_eligible_binding_verified": False,
+            "camera_pixels_reviewed": False, "physical_completion_claimed": False,
+            "legal_verdict_claimed": False}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--attempt", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--diagnostic", action="store_true")
+    args = parser.parse_args()
+    receipt = measure_attempt(args.attempt, args.diagnostic)
+    if args.output.exists():
+        raise ValueError("Retain previous conditional turn measurement")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(receipt, indent=2, allow_nan=False) + "\n")
+    print(json.dumps({"selected": False, "diagnostic_only": args.diagnostic,
+                      "turn_samples": receipt["turn_motion"]["sample_count"]}))
+
+
+if __name__ == "__main__":
+    main()

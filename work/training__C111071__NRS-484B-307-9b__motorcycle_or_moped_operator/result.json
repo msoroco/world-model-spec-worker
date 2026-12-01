@@ -550,14 +550,14 @@
     "status_retained": "partial",
     "strict_exit_code": 1,
     "strict_error": "Preparation acceptance failed: partial/missing packages remain",
-    "complete_log": "scoped-complete-dec01-review.log",
+    "complete_log": "scoped-complete-dec01-turn.log",
     "complete_log_sha256": "7506d86fcfcf1e8ddfa9a6d7a148f815dde124000ed0237f827f0e019d680732"
   },
   "scoped_strict_gate": {
     "command": ".venv-cpu/bin/python worker_check.py --assignment training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator --complete --require-delivery-ready",
     "exit_code": 1,
     "failure": "Preparation acceptance failed: partial/missing packages remain",
-    "log": "scoped-strict-dec01-review.log",
+    "log": "scoped-strict-dec01-turn.log",
     "log_sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba"
   },
   "selected_comparison_cpu_checkpoint": {
@@ -778,6 +778,18 @@
       "exit_code": 0,
       "log": "conditional-stop/stop_sign_only/saved-command.log",
       "sha256": "46d62e8f454b2d4bd186568bdd6272c06571736badf262d3bcfa1d283d619f47"
+    },
+    {
+      "command": "SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/c111071-dec01-turn TMPDIR=$PWD/.runtime-work/c111071-dec01-turn MPLCONFIGDIR=$PWD/.runtime-work/c111071-dec01-turn PYTHONDONTWRITEBYTECODE=1 .venv-cpu/bin/python -B work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/native/conditional_turn_drive.py",
+      "exit_code": 0,
+      "log": "conditional-turn/drive-cpu.log",
+      "sha256": "555b84ee094894a85c24538f1cff3ac8bc21296e88f5da9a60fbcf3e26f35356"
+    },
+    {
+      "command": "SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/c111071-dec01-turn TMPDIR=$PWD/.runtime-work/c111071-dec01-turn MPLCONFIGDIR=$PWD/.runtime-work/c111071-dec01-turn PYTHONDONTWRITEBYTECODE=1 .venv-cpu/bin/python -B work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/native/prove_conditional_turn_saved.py",
+      "exit_code": 0,
+      "log": "conditional-turn/saved-cpu.log",
+      "sha256": "c03607aaa68392f09a501eacd348d18edf0439902f3411c4d5616a3274f38351"
     }
   ],
   "unresolved_branch_count": 1,
@@ -902,5 +914,35 @@
     "exact_gap": "No actor-eligible same-assignment inoperative-signal turn cell in the frozen registry; an actual turn cannot be represented by any selected straight construction. Source-hashed accepted reuse or a separately allocated eligible turn cell is needed for this statutory alternative.",
     "diagnostic_construction": "conditional-turn/authored-right-turn.xodr",
     "selected": false
+  },
+  "conditional_opposite_turn_drive_checkpoint": {
+    "selected": false,
+    "controller": "native/conditional_turn_drive.py",
+    "controller_sha256": "f4ff6d9fc7244e268296483f6c66a6c620086e1885936a0d108e4580efebe8ca",
+    "proof": "conditional-turn/drive-proof.json",
+    "proof_sha256": "bbaec9a7bc93c7a1e5685c3b5b31bff9517f6a8302b9e848a186f25e67f59840",
+    "log": "conditional-turn/drive-cpu.log",
+    "log_sha256": "555b84ee094894a85c24538f1cff3ac8bc21296e88f5da9a60fbcf3e26f35356",
+    "native_control_requests": 325,
+    "turn_control_requests": 75,
+    "negative_mutations_rejected": 9,
+    "actor_eligible_binding_verified": false,
+    "original_native_observed": false
+  },
+  "conditional_opposite_turn_saved_checkpoint": {
+    "selected": false,
+    "finalizer": "native/conditional_turn_saved.py",
+    "finalizer_sha256": "0bd6c091186451b6d3bed71a60eaf975f070ba569ca49136f4a8c3ca1280dcdc",
+    "proof_runner": "native/prove_conditional_turn_saved.py",
+    "proof_runner_sha256": "60509e39b02feacf5da6abd2ff652ffa53263cccc5b705f2c9cea691108a6d33",
+    "proof": "conditional-turn/saved-proof.json",
+    "proof_sha256": "409902749679984f7051311dad31f3f9929bef16838c98dbd1a38fa3de868193",
+    "log": "conditional-turn/saved-cpu.log",
+    "log_sha256": "c03607aaa68392f09a501eacd348d18edf0439902f3411c4d5616a3274f38351",
+    "source_shaped_frames": 600,
+    "turn_motion_samples": 75,
+    "negative_sources_rejected": 11,
+    "actor_eligible_binding_verified": false,
+    "original_native_observed": false
   }
 }

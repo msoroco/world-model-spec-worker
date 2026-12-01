@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 
@@ -108,6 +109,41 @@ def main():
         assert audited['passed'] and 150 < audited['first_highway_frame'] < 250
         assert audited['traffic_actor_ids'] == [2, 3]
         assert audited['minimum_body_envelope_gap_m'] >= 0
+        actors_path, frames_path = root / 'private-entry-actors.jsonl', root / 'video_frames.jsonl'
+        review_path = root / 'private-entry-review.json'
+        actors_path.write_bytes(lines(actors))
+        frames_path.write_bytes(lines(frames))
+        review_path.write_bytes(lines([review]))
+        saved_script = Path(__file__).resolve().parent / 'native' / 'entry_saved_measure.py'
+        def saved_command(manifest_path, review_file, output_file):
+            return [sys.executable, '-B', str(saved_script), '--actors', str(actors_path),
+                    '--frame-map', str(frames_path), '--source-review', str(review_file),
+                    '--boundary-manifest', str(manifest_path), '--output', str(output_file)]
+        saved_path = root / 'saved-measure.json'
+        saved_run = subprocess.run(saved_command(root / 'manifest.json', review_path, saved_path),
+                                   text=True, capture_output=True)
+        assert saved_run.returncode == 0, saved_run.stderr
+        saved = json.loads(saved_path.read_text())
+        assert saved['passed'] and saved['frame_count'] == 600
+        assert saved['trace_sha256'] == manifest['trace_sha256']
+        assert saved['source_case_id'] == review['case_id']
+        assert not saved['supplemental_binding_authorized']
+        changed_review = copy.deepcopy(review)
+        changed_review['source_sha256']['private-entry-actors.jsonl'] = '0' * 64
+        bad_review_path = root / 'bad-review.json'
+        bad_review_path.write_bytes(lines([changed_review]))
+        missing_review = subprocess.run(saved_command(root / 'manifest.json', bad_review_path,
+                                                      root / 'bad-review-output.json'),
+                                        text=True, capture_output=True)
+        assert missing_review.returncode != 0 and 'source review' in missing_review.stderr
+        changed_manifest = copy.deepcopy(manifest)
+        changed_manifest['trace_sha256'] = '0' * 64
+        bad_manifest_path = root / 'bad-manifest.json'
+        bad_manifest_path.write_text(json.dumps(changed_manifest, sort_keys=True) + '\n')
+        stale_trace = subprocess.run(saved_command(bad_manifest_path, review_path,
+                                                   root / 'bad-trace-output.json'),
+                                     text=True, capture_output=True)
+        assert stale_trace.returncode != 0 and 'different original trace' in stale_trace.stderr
         mutations = {
             'missing_actor': lambda a, f: a[1]['actors'].pop('approach_2'),
             'missing_inventory': lambda a, f: a[1]['all_vehicle_bodies'].pop('3'),
@@ -168,6 +204,8 @@ def main():
             else:
                 raise AssertionError(label + ' unexpectedly passed')
         print(json.dumps({'bridge_passed': True, 'entry_audit_passed': audited['passed'],
+                          'saved_measure_passed': saved['passed'],
+                          'saved_measure_negative_rejections': ['stale_source_review', 'stale_trace_binding'],
                           'source_review_bound': source_binding['source_case_id'],
                           'bridge_source_hashes': {key: positive[key] for key in
                                                   ('actor_source_sha256', 'frame_map_source_sha256')},

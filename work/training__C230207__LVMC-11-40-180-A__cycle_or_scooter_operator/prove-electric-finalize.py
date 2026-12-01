@@ -94,8 +94,8 @@ def main():
     (attempt / 'restriction-context.json').unlink()
     try:
         finalize(attempt, attempt / 'electric-analysis-report.json')
-    except FileNotFoundError:
-        pass
+    except ValueError as error:
+        assert 'Missing required source: restriction-context.json' in str(error), str(error)
     else:
         raise AssertionError('Missing original electric context accepted')
     attempt, _ = fixture('electric_scooter', 'walk_cycle')

@@ -1,31 +1,87 @@
 {
-  "format": "c228131-native-exit-connectivity-cpu-proof-v1",
+  "format": "c228131-native-exit-connectivity-cpu-proof-v2",
   "assignment_id": "training__C228131__NRS-484B-587-1__motor_vehicle_driver",
   "selected_for_delivery": false,
   "actual_native_world_observed": false,
+  "authored_xodr_sha256": "fc62612faa8d2ba7271605b03003098e701d68885d0275a6644352d06099c685",
+  "same_authored_xodr_for_both_modes": true,
   "authored_road_ids": [
     1,
+    6,
+    7,
+    8,
     2,
+    9,
     4,
     5
   ],
   "authored_road_link_counts": {
-    "1": 0,
-    "2": 0,
-    "4": 0,
-    "5": 0
+    "1": 1,
+    "6": 2,
+    "7": 1,
+    "8": 1,
+    "2": 2,
+    "9": 1,
+    "4": 2,
+    "5": 2
   },
-  "authored_network_connected_by_declared_links": false,
+  "authored_junction_connections": {
+    "100": [
+      [
+        1,
+        4
+      ],
+      [
+        1,
+        6
+      ]
+    ],
+    "101": [
+      [
+        6,
+        5
+      ],
+      [
+        6,
+        7
+      ]
+    ],
+    "102": [
+      [
+        4,
+        2
+      ],
+      [
+        8,
+        2
+      ]
+    ],
+    "103": [
+      [
+        5,
+        9
+      ],
+      [
+        2,
+        9
+      ]
+    ]
+  },
+  "authored_network_connected_by_declared_links": true,
   "runtime_survey": "native/exit_runner.py:survey_native_connectivity",
-  "runtime_survey_sha256": "5f8af1126a1b723a53c0bf9b612d8b74456f59eb36db6e994b7879f42e97095d",
+  "runtime_survey_sha256": "26635aacf77312110726bfcf356e919d8e09c1902ec351e2d473921a20d7cc3d",
   "geometry_source": "native/exit_geometry.py",
-  "geometry_sha256": "62bdaddfd6a46e5e2056ad3239f0cf6e01cbe117278e22f6722bffc445509290",
+  "geometry_sha256": "f2d94821c2f7eef022435e54b78e3f9ada81f5a29ea22c75976c76be4f5e298b",
+  "route_and_meter": "native/exit_candidate.py",
+  "route_and_meter_sha256": "4ced4c94c403d00fac29b880db2dc16d1bef5b5b2d5a737b58ff1ccd7318105a",
+  "comparison_audit": "native/exit_comparison.py",
+  "comparison_audit_sha256": "a5044831439bac49ba981e1cba6fca1594e34c7c27828ee9c547316d23fc9a84",
   "test_source": "tests/test_exit_candidate.py",
-  "test_source_sha256": "a6ec5b4437e8a32a24bf17beb79c6aaa95df3b674f0ee4523686157d74d02019",
+  "test_source_sha256": "11f9f22cfb14f8448e187e5dd6c401c3db85249094dc1cc28b95a4ca050a5b73",
   "test_log": "native-connectivity-tests.log",
-  "test_log_sha256": "338254d88932ed2a46a69b489b757d90d6d4266e68b0f6df8e446e635ecda24c",
+  "test_log_sha256": "2443a86016c7b2f664fa99d5bd417ce771990cdefcbccef86c86d437b1d4c4a1",
   "test_exit_code": 0,
-  "tests_run": 16,
+  "tests_run": 18,
   "survey_requires_ordered_roads": {
     "indicated_exit": [
       1,
@@ -33,19 +89,28 @@
       2
     ],
     "outside_exit": [
-      1,
+      6,
       5,
-      2
+      9
     ]
   },
-  "negative_graph_cases": [
+  "footprint_crossing_x_m": {
+    "indicated_exit": 0,
+    "outside_exit": 60
+  },
+  "capture_frames": 600,
+  "capture_rate_hz": 20,
+  "negative_cases": [
     "disconnected highway",
     "branch without frontage",
     "direct highway-to-frontage shortcut",
     "wrong exit branch",
     "branch reconnects to highway",
     "broken branch-to-frontage link",
-    "wrong highway anchor"
+    "wrong highway anchor",
+    "changed authored junction lane link",
+    "displaced authored road endpoint",
+    "mode-specific original-shaped comparison road chain substitution"
   ],
   "original_actor_eligibility_reviewed": false,
   "official_exit_authority_reviewed": false

@@ -11,6 +11,7 @@ FRAMES = 600
 RATE_HZ = 20
 CAMERAS = ('overview', 'approach', 'reference_corner', 'driver_reference')
 EXIT_X_M = {'indicated_exit': 0.0, 'outside_exit': 60.0}
+ROUTE_ROADS = {'indicated_exit': (1, 4, 2), 'outside_exit': (6, 5, 9)}
 
 
 def require(ok, reason):
@@ -26,12 +27,19 @@ def finite(value, reason):
 def target(mode, frame):
     require(mode in EXIT_X_M and type(frame) is int and 0 <= frame < FRAMES,
             'Unknown controlled-exit target')
-    progress = min(1.0, (frame / RATE_HZ) / 24)
+    time_s = frame / RATE_HZ
     crossing_x = EXIT_X_M[mode]
+    ramp_start_x = crossing_x - 40 * (2.5 / 9)
+    if time_s < 3:
+        x, y = ramp_start_x - 5.4 + 1.8 * time_s, 0.0
+    elif time_s < 23:
+        progress = (time_s - 3) / 20
+        x, y = ramp_start_x + 40 * progress, -9 * progress
+    else:
+        x, y = ramp_start_x + 40 + 1.5 * (time_s - 23), -9.0
     # A 1 m half-width footprint first leaves the highway when the center
     # passes y=-2.5 m relative to the authored edge at y=-3.5 m.
-    return {'x_m': crossing_x - 40 * (2.5 / 9) + 40 * progress,
-            'y_m': -progress * 9,
+    return {'x_m': x, 'y_m': y,
             'target_speed_mps': 2.0,
             'requested_crossing_x_m': crossing_x,
             'reference_frame': 'authored highway to frontage road',
@@ -142,16 +150,17 @@ def measure(poses_raw, frames_raw, context_raw, road_raw):
     road_occupancy = None
     if original:
         event_index = events[0]['video_frame']
-        branch_road = 4 if mode == 'indicated_exit' else 5
-        require(1 in road_ids[:min(100, event_index)] and
+        highway_road, branch_road, frontage_road = ROUTE_ROADS[mode]
+        require(highway_road in road_ids[:min(100, event_index)] and
                 branch_road in road_ids[max(0, event_index - 10):
                                         min(FRAMES, event_index + 200)] and
-                2 in road_ids[-100:],
+                frontage_road in road_ids[-100:],
                 'Original exit vehicle road sequence missing')
         road_occupancy = {'source': 'actor-poses.jsonl',
                           'frames': FRAMES, 'exit_mode': mode,
-                          'highway_road_id': 1, 'branch_road_id': branch_road,
-                          'frontage_road_id': 2,
+                          'highway_road_id': highway_road,
+                          'branch_road_id': branch_road,
+                          'frontage_road_id': frontage_road,
                           'road_ids_sha256': sha(json.dumps(road_ids).encode())}
     return {'format': 'nrs-484b-587-1-saved-exit-facts-v1',
             'source_kind': context['source_kind'],

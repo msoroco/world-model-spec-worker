@@ -3,7 +3,7 @@
 This unselected comparison is usable only after each candidate's saved source
 auditor has produced its own exit facts. It does not bind an actor to C62507.
 """
-from exit_candidate import CAMERAS
+from exit_candidate import CAMERAS, ROUTE_ROADS
 from exit_finalize import AUTHORITY, observation
 
 
@@ -56,12 +56,12 @@ def compare_facts(indicated, outside):
                 raise ValueError(label + ' original exit motion trace join missing')
             occupancy = facts.get('road_occupancy')
             expected_mode = 'indicated_exit' if label == 'indicated' else 'outside_exit'
-            expected_road = 4 if label == 'indicated' else 5
+            expected_highway, expected_road, expected_frontage = ROUTE_ROADS[expected_mode]
             if (not isinstance(occupancy, dict) or occupancy.get('frames') != 600
                     or occupancy.get('exit_mode') != expected_mode
-                    or occupancy.get('highway_road_id') != 1
+                    or occupancy.get('highway_road_id') != expected_highway
                     or occupancy.get('branch_road_id') != expected_road
-                    or occupancy.get('frontage_road_id') != 2
+                    or occupancy.get('frontage_road_id') != expected_frontage
                     or not isinstance(occupancy.get('road_ids_sha256'), str)
                     or len(occupancy['road_ids_sha256']) != 64):
                 raise ValueError(label + ' original exit road occupancy missing')

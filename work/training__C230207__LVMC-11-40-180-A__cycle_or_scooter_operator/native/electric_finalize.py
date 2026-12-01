@@ -9,15 +9,21 @@ import json
 import os
 from pathlib import Path
 
-from finalize import finalize as finalize_sidewalk
+from finalize import (finalize as finalize_sidewalk, required,
+                      sidewalk_riding_observation as base_sidewalk_riding_observation)
 from electric_asset import review_digest, validate_review_sources
 from electric_runner import mounted_operator_plan
 
 
+def sidewalk_riding_observation(observed, config):
+    """Expose the unchanged sidewalk measurement method for electric cases."""
+    return base_sidewalk_riding_observation(observed, config)
+
+
 def validate_electric_recording(attempt):
     attempt = Path(attempt).resolve()
-    config = json.loads((attempt / 'config.json').read_text())
-    context = json.loads((attempt / 'restriction-context.json').read_text())
+    config = json.loads(required(attempt, 'config.json').read_text())
+    context = json.loads(required(attempt, 'restriction-context.json').read_text())
     kind = config.get('machine_class')
     if kind not in {'electric_bicycle', 'electric_scooter'} or config.get('rider_class') != kind:
         raise ValueError('Exact electric class in saved config required')

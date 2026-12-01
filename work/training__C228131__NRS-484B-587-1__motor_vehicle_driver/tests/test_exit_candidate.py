@@ -5,10 +5,13 @@ import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'native'))
-from exit_candidate import CAMERAS, FRAMES, measure, target
-from exit_geometry import check as geometry_check
+from exit_candidate import CAMERAS, FRAMES, ROUTE_ROADS, measure, target
+import exit_geometry
+from exit_geometry import check as geometry_check, open_drive
 from exit_finalize import AUTHORITY, CAPTURED, _verify_original_capture, _verify_motion_trace, observation
 from exit_comparison import compare_facts
 from exit_runner import (check as runner_check, control as exit_control,
@@ -58,7 +61,9 @@ class ExitCandidate(unittest.TestCase):
                 context.update(source_kind='original_native', exit_mode=mode)
                 context_raw = json.dumps(context).encode()
                 for index, pose in enumerate(poses):
-                    road_id = 1 if index < 100 else (2 if index >= 500 else branch_road)
+                    highway_road, _, frontage_road = ROUTE_ROADS[mode]
+                    road_id = (highway_road if index < 100 else
+                               frontage_road if index >= 500 else branch_road)
                     pose['road_waypoint'] = {'road_id': road_id, 'lane_id': -1,
                                              'distance_m': 0.2}
                 encode = lambda rows: ''.join(json.dumps(row) + '\n' for row in rows).encode()
@@ -71,7 +76,7 @@ class ExitCandidate(unittest.TestCase):
                     measure(encode(damaged), frames_raw, context_raw, road_raw)
                 damaged = json.loads(json.dumps(poses))
                 for pose in damaged[100:500]:
-                    pose['road_waypoint']['road_id'] = 1
+                    pose['road_waypoint']['road_id'] = highway_road
                 with self.assertRaisesRegex(ValueError, 'road sequence missing'):
                     measure(encode(damaged), frames_raw, context_raw, road_raw)
                 damaged = json.loads(json.dumps(poses))
@@ -168,7 +173,9 @@ class ExitCandidate(unittest.TestCase):
 
             def get_waypoint(self, point, **kwargs):
                 self.calls.append((point.x, point.y, kwargs))
-                road_id = self.middle_road if len(self.calls) == 2 else 1
+                road_id = (self.middle_road if len(self.calls) == 2 else
+                           ROUTE_ROADS[mode][0] if len(self.calls) == 1 else
+                           ROUTE_ROADS[mode][2])
                 return SimpleNamespace(
                     road_id=road_id, lane_id=-1,
                     transform=SimpleNamespace(location=SimpleNamespace(
@@ -205,23 +212,95 @@ class ExitCandidate(unittest.TestCase):
                     current.following = [following]
 
             def get_waypoint_xodr(self, road_id, lane_id, s):
-                return self.waypoints[0] if (road_id, lane_id) == (1, -1) else None
+                return self.waypoints[0] if (road_id, lane_id) == (
+                    self.waypoints[0].road_id, -1) else None
 
         for mode, branch in (('indicated_exit', 4), ('outside_exit', 5)):
             with self.subTest(mode=mode):
-                receipt = survey_native_connectivity(Map([1, 1, branch, branch, 2]), mode)
+                highway, _, frontage = ROUTE_ROADS[mode]
+                receipt = survey_native_connectivity(Map([highway, highway, branch, branch, frontage]), mode)
                 self.assertTrue(receipt['verified'])
-                self.assertEqual(receipt['road_sequence'], [1, branch, 2])
-                for chain in ([1, 1], [1, branch], [1, 2],
-                              [1, 5 if branch == 4 else 4, 2], [1, branch, 1, 2]):
+                self.assertEqual(receipt['road_sequence'], [highway, branch, frontage])
+                for chain in ([highway, highway], [highway, branch],
+                              [highway, frontage],
+                              [highway, 5 if branch == 4 else 4, frontage],
+                              [highway, branch, highway, frontage]):
                     with self.assertRaisesRegex(RuntimeError, 'connectivity missing'):
                         survey_native_connectivity(Map(chain), mode)
-                broken = Map([1, branch, 2])
+                broken = Map([highway, branch, frontage])
                 broken.waypoints[1].following = []
                 with self.assertRaisesRegex(RuntimeError, 'connectivity missing'):
                     survey_native_connectivity(broken, mode)
         with self.assertRaisesRegex(RuntimeError, 'anchor missing'):
             survey_native_connectivity(Map([2, 4, 2]), 'indicated_exit')
+
+    def test_shared_authored_junctions_connect_both_exit_branches(self):
+        raw = open_drive()
+        plan = geometry_check()
+        self.assertEqual(plan['authored_junction_ids'], [100, 101, 102, 103])
+        self.assertEqual(plan['authored_lane_connections'], 8)
+        self.assertEqual(plan['road_ids'], [1, 2, 4, 5, 6, 7, 8, 9])
+        self.assertFalse(plan['native_lane_connectivity_verified'])
+        for mode in ROUTE_ROADS:
+            self.assertEqual(open_drive(), raw)
+            self.assertEqual(runner_check(json.loads((Path(__file__).resolve().parents[1] /
+                'exit-candidate' / (mode + '.json')).read_text()))['frames'], 600)
+        broken = ET.fromstring(raw)
+        broken.find("junction[@id='101']/connection/laneLink").set('to', '-2')
+        with patch.object(exit_geometry, 'open_drive', return_value=ET.tostring(broken, encoding='unicode')):
+            with self.assertRaisesRegex(ValueError, 'junction lane links differ'):
+                geometry_check()
+        broken = ET.fromstring(raw)
+        broken.find("road[@id='5']/planView/geometry").set('x', '999')
+        with patch.object(exit_geometry, 'open_drive', return_value=ET.tostring(broken, encoding='unicode')):
+            with self.assertRaisesRegex(ValueError, 'junction endpoints differ'):
+                geometry_check()
+
+    def test_original_shaped_comparison_requires_each_mode_road_chain(self):
+        def shaped(mode):
+            facts = measure(*make_sources(mode))
+            facts['source_kind'] = 'original_native'
+            facts['access_review_status'] = 'independently_reviewed'
+            facts['device_review_status'] = 'independently_reviewed'
+            fixed = ('road.xodr', *AUTHORITY)
+            facts['source_sha256'] = {name: hashlib.sha256(name.encode()).hexdigest()
+                                      for name in fixed}
+            facts['source_sha256'].update({name + '.mkv': hashlib.sha256(
+                (mode + name).encode()).hexdigest() for name in CAMERAS})
+            facts['source_sha256']['trace.jsonl'] = hashlib.sha256(
+                (mode + 'trace').encode()).hexdigest()
+            facts['device_visual_review'] = {
+                'video_frame': 100, 'native_frame': 200, 'time_s': 5,
+                'overview_sha256': facts['source_sha256']['overview.mkv'],
+                'frame_rgb_sha256': 'c' * 64,
+                'device_visible': True, 'exit_indication_visible': True}
+            facts['original_capture_binding'] = {
+                'capture_seal_sha256': 'a' * 64,
+                'acquisition_provenance_sha256': 'b' * 64}
+            facts['original_device_pixels_verified'] = True
+            facts['video_decode_verified'] = True
+            facts['source_decode_receipts'] = {name: {
+                'frames': 600, 'video_sha256': facts['source_sha256'][name + '.mkv'],
+                'rgb_sequence_sha256': 'a' * 64, 'auditor_sha256': 'b' * 64}
+                for name in CAMERAS}
+            facts['motion_trace_join'] = {
+                'trace_sha256': facts['source_sha256']['trace.jsonl'],
+                'joined_frames': 600}
+            highway, branch, frontage = ROUTE_ROADS[mode]
+            facts['road_occupancy'] = {
+                'frames': 600, 'exit_mode': mode,
+                'highway_road_id': highway, 'branch_road_id': branch,
+                'frontage_road_id': frontage, 'road_ids_sha256': 'e' * 64}
+            return facts
+
+        indicated = shaped('indicated_exit')
+        outside = shaped('outside_exit')
+        self.assertEqual(compare_facts(indicated, outside)['source_kind'], 'original_native')
+        for field in ('highway_road_id', 'branch_road_id', 'frontage_road_id'):
+            altered = json.loads(json.dumps(outside))
+            altered['road_occupancy'][field] = indicated['road_occupancy'][field]
+            with self.assertRaisesRegex(ValueError, 'road occupancy missing'):
+                compare_facts(indicated, altered)
 
     def test_unselected_exit_comparison_checks_fixed_sources_and_contrast(self):
         indicated = measure(*make_sources('indicated_exit'))

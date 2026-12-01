@@ -6,8 +6,8 @@ from pathlib import Path
 import queue
 import subprocess
 
-from exit_geometry import check as geometry_check, open_drive
-from exit_candidate import EXIT_X_M, FRAMES, RATE_HZ, target
+from exit_geometry import RAMP_START, check as geometry_check, open_drive
+from exit_candidate import EXIT_X_M, FRAMES, RATE_HZ, ROUTE_ROADS, target
 
 CAMERAS = ('overview', 'approach', 'reference_corner', 'driver_reference')
 SURVEY_FRAMES = (0, FRAMES // 2, FRAMES - 1)
@@ -57,7 +57,7 @@ def control(config, frame, subject):
 
 def survey_exit_path(mapping, carla_module, mode):
     """Verify each requested path reaches its own paved Native exit road."""
-    expected_road = {'indicated_exit': 4, 'outside_exit': 5}[mode]
+    highway_road, expected_road, frontage_road = ROUTE_ROADS[mode]
     survey = []
     for frame in SURVEY_FRAMES:
         request = target(mode, frame)
@@ -71,8 +71,10 @@ def survey_exit_path(mapping, carla_module, mode):
                               waypoint.transform.location.y - y)
         if distance > 3.0:
             raise RuntimeError('Native exit-point road survey projected too far')
-        if frame == FRAMES // 2 and waypoint.road_id != expected_road:
-            raise RuntimeError('Native exit midpoint uses wrong paved road')
+        expected = (highway_road if frame == 0 else
+                    expected_road if frame == FRAMES // 2 else frontage_road)
+        if waypoint.road_id != expected:
+            raise RuntimeError('Native exit path uses wrong paved road')
         survey.append({'frame': frame, 'x_m': x, 'y_m': y,
                        'road_id': waypoint.road_id, 'lane_id': waypoint.lane_id,
                        'waypoint_distance_m': distance})
@@ -87,15 +89,16 @@ def survey_native_connectivity(mapping, mode):
     """
     if mode not in EXIT_X_M:
         raise ValueError('Unknown exit mode for Native connectivity survey')
-    branch = 4 if mode == 'indicated_exit' else 5
+    highway, branch, frontage = ROUTE_ROADS[mode]
     ramp_start_x = EXIT_X_M[mode] - 40 * (2.5 / 9)
-    anchor_s = ramp_start_x + 100 - 15
-    anchor = mapping.get_waypoint_xodr(1, -1, anchor_s)
-    if anchor is None or anchor.road_id != 1 or anchor.lane_id != -1:
+    anchor_s = (ramp_start_x - 5.4 + 100 if highway == 1 else
+                ramp_start_x - 5.4 - RAMP_START[0])
+    anchor = mapping.get_waypoint_xodr(highway, -1, anchor_s)
+    if anchor is None or anchor.road_id != highway or anchor.lane_id != -1:
         raise RuntimeError('Native highway lane anchor missing')
     # Explore the actual forward lane graph. The cap makes a malformed or
     # circular map fail closed without a long CARLA query loop.
-    pending = [(anchor, (1,))]
+    pending = [(anchor, (highway,))]
     visited = set()
     for _ in range(1024):
         if not pending:
@@ -106,7 +109,7 @@ def survey_native_connectivity(mapping, mode):
         if key in visited:
             continue
         visited.add(key)
-        if waypoint.road_id == 2 and road_sequence == (1, branch, 2):
+        if waypoint.road_id == frontage and road_sequence == (highway, branch, frontage):
             return {'verified': True, 'source': 'Native get_waypoint_xodr/next',
                     'road_sequence': list(road_sequence),
                     'highway_anchor_s_m': anchor_s,
@@ -117,10 +120,10 @@ def survey_native_connectivity(mapping, mode):
             road_id = following.road_id
             if road_id == waypoint.road_id:
                 sequence = road_sequence
-            elif road_sequence == (1,) and road_id == branch:
-                sequence = (1, branch)
-            elif road_sequence == (1, branch) and road_id == 2:
-                sequence = (1, branch, 2)
+            elif road_sequence == (highway,) and road_id == branch:
+                sequence = (highway, branch)
+            elif road_sequence == (highway, branch) and road_id == frontage:
+                sequence = (highway, branch, frontage)
             else:
                 continue
             pending.append((following, sequence))
@@ -191,9 +194,10 @@ def execute(config, output_dir, host, port):
             'exit_mode': config['exit_mode'],
             'subject_id': subject.id, 'subject_blueprint_id': subject.type_id,
             'device_actor_id': sign.id, 'device_blueprint_id': sign.type_id,
-            'road_survey': survey, 'highway_road_id_candidate': 1,
+            'road_survey': survey, 'highway_road_id_candidate': ROUTE_ROADS[config['exit_mode']][0],
             'route_connectivity': route_connectivity,
-            'frontage_road_id_candidate': 2, 'paved_exit_road_id_candidate': 4,
+            'frontage_road_id_candidate': ROUTE_ROADS[config['exit_mode']][2],
+            'paved_exit_road_id_candidate': 4,
             'outside_exit_road_id_candidate': 5,
             'official_status_reviewed': False,
             'lane_connectivity_native_survey_passed': route_connectivity['verified'],
