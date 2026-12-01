@@ -151,16 +151,26 @@ def measure(poses_raw, frames_raw, context_raw, road_raw):
     if original:
         event_index = events[0]['video_frame']
         highway_road, branch_road, frontage_road = ROUTE_ROADS[mode]
-        require(highway_road in road_ids[:min(100, event_index)] and
-                branch_road in road_ids[max(0, event_index - 10):
-                                        min(FRAMES, event_index + 200)] and
-                frontage_road in road_ids[-100:],
+        expected = (highway_road, branch_road, frontage_road)
+        phase = 0
+        transitions = []
+        for index, road_id in enumerate(road_ids):
+            if road_id == expected[phase]:
+                continue
+            require(phase < 2 and road_id == expected[phase + 1],
+                    'Original exit vehicle road sequence missing')
+            phase += 1
+            transitions.append(index)
+        require(road_ids[0] == highway_road and phase == 2 and
+                transitions[0] <= event_index < transitions[1] and
+                transitions[1] <= FRAMES - 100,
                 'Original exit vehicle road sequence missing')
         road_occupancy = {'source': 'actor-poses.jsonl',
                           'frames': FRAMES, 'exit_mode': mode,
                           'highway_road_id': highway_road,
                           'branch_road_id': branch_road,
                           'frontage_road_id': frontage_road,
+                          'transition_frames': transitions,
                           'road_ids_sha256': sha(json.dumps(road_ids).encode())}
     return {'format': 'nrs-484b-587-1-saved-exit-facts-v1',
             'source_kind': context['source_kind'],

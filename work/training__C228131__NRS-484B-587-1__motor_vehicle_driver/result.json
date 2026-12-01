@@ -2,7 +2,7 @@
   "assignment_id": "training__C228131__NRS-484B-587-1__motor_vehicle_driver",
   "input_sha256": "46173f4e6e85990fb6aa52ff2ae0250533666c2e124a87c129040b47ec0fef9c",
   "status": "partial",
-  "reason": "Selected onto-highway entry pair retains current-runtime CPU proofs. The unselected from-highway exit candidate now has one shared eight-road OpenDRIVE source with four authored junctions/eight lane connections, 600-frame approach/exit/frontage routes, source-bound mode-specific road occupancy and a fail-closed Native waypoint-graph survey. CPU structural and fake-map tests pass, but actual CARLA import/waypoint connectivity remains unobserved. Frozen C228131 is enter_road; exported exit_road cells C62472/C62507 list no eligible motor-vehicle actor and no accepted exit evidence exists. The pinned supplemental validator rejects that binding. Exit selection and public delivery proofs remain unproved; status stays partial. Official device authority, physical motion and legal outcome remain unverified.",
+  "reason": "Selected entry pair retains current-runtime CPU proofs. The unselected exit construction now requires a continuous original saved highway-to-branch-to-frontage road sequence with transition frames on either side of the measured footprint leave event; 18 assignment CPU tests pass. Frozen C228131 is enter_road; exported exit_road cells C62472/C62507 list no eligible motor-vehicle actor or accepted exit evidence. Selected exit public delivery proofs remain unproved. Original Native connectivity, official device authority, physical motion and legal outcome remain unverified.",
   "readiness_kind": "implementation_checkpoint",
   "planned_case_count": 2,
   "comparison_count": 1,
@@ -47,10 +47,10 @@
       "sha256": "e9fff4dc53c9fafad329c17e1b1f712e0f5207149f54616d9261452a65f2d20b"
     },
     {
-      "command": "TMPDIR=../../.runtime-work/c228131-dec01-topology/tmp SCENARIO_PIPELINE_OUTPUT_ROOT=../../.runtime-work/c228131-dec01-topology/output PYTHONDONTWRITEBYTECODE=1 ../../.venv-cpu/bin/python -B -m unittest discover -s tests -p 'test*.py' -v (cwd=work/training__C228131__NRS-484B-587-1__motor_vehicle_driver)",
+      "command": "TMPDIR=../../.runtime-work/c228131-dec01-resume/tmp SCENARIO_PIPELINE_OUTPUT_ROOT=../../.runtime-work/c228131-dec01-resume/output PYTHONDONTWRITEBYTECODE=1 ../../.venv-cpu/bin/python -B -m unittest discover -s tests -p 'test*.py' -v (cwd=work/training__C228131__NRS-484B-587-1__motor_vehicle_driver)",
       "exit_code": 0,
-      "log": "native-connectivity-tests.log",
-      "sha256": "2443a86016c7b2f664fa99d5bd417ce771990cdefcbccef86c86d437b1d4c4a1"
+      "log": "exit-candidate-tests.log",
+      "sha256": "63c421373317f0fcaa719430d0763d0a2b41322f6797081e1366381772e00abd"
     }
   ],
   "remaining_gpu_checks": [
@@ -64,13 +64,13 @@
     "status": "unselected_candidate",
     "catalog_cell_id": "C62507",
     "proposal": "exit-candidate-proposal.json",
-    "proposal_sha256": "7303a77254854eaf9a83ba7bfebb46134ae30d147505761275ed6417e2fe2057",
+    "proposal_sha256": "b23ce8e9e914e041e3b8dae543098cc86134d4b448970f8783ca6ab1fa22e221",
     "route_and_meter": "native/exit_candidate.py",
-    "route_and_meter_sha256": "4ced4c94c403d00fac29b880db2dc16d1bef5b5b2d5a737b58ff1ccd7318105a",
+    "route_and_meter_sha256": "696c3466167011fe1fdd88b065701fb402bf4c420e5189cf729cb39ad30a7165",
     "geometry": "native/exit_geometry.py",
     "geometry_sha256": "f2d94821c2f7eef022435e54b78e3f9ada81f5a29ea22c75976c76be4f5e298b",
-    "tests": "native-connectivity-tests.log",
-    "tests_sha256": "2443a86016c7b2f664fa99d5bd417ce771990cdefcbccef86c86d437b1d4c4a1",
+    "tests": "exit-candidate-tests.log",
+    "tests_sha256": "63c421373317f0fcaa719430d0763d0a2b41322f6797081e1366381772e00abd",
     "test_exit_code": 0,
     "proposed_exact_cases": 2,
     "actor_eligibility_reviewed": false,
@@ -83,7 +83,7 @@
     "native_runner_check_passed": true,
     "native_runner_execution_observed": false,
     "comparison_audit": "native/exit_comparison.py",
-    "comparison_audit_sha256": "a5044831439bac49ba981e1cba6fca1594e34c7c27828ee9c547316d23fc9a84",
+    "comparison_audit_sha256": "8571fe923b109c8ab8dea57a53daabf1ec56050c277f88b19d2253630d7c0e86",
     "comparison_cpu_tested": true,
     "synthetic_media_proof": "exit-media-cpu-proof.json",
     "synthetic_media_proof_sha256": "ddf24075b05e663fdc5cf1b8b951d5f3febb4871b03f4ea5c7981f632ab00b28",
@@ -117,6 +117,7 @@
     "native_waypoint_graph_observed": false,
     "authored_junction_connections_cpu_checked": 8,
     "same_authored_road_source_for_both_modes": true,
-    "mode_specific_highway_and_frontage_road_ids_checked": true
+    "mode_specific_highway_and_frontage_road_ids_checked": true,
+    "ordered_road_transition_frames_cpu_tested": true
   }
 }

@@ -16,6 +16,26 @@ spec.loader.exec_module(audit)
 
 
 class DeliveryMediaTest(unittest.TestCase):
+    def test_original_native_tick_order_and_rate(self):
+        native = [{'native_frame': 100 + i, 'time_s': 0.05 + i / 20}
+                  for i in range(600)]
+        trace = [{'frame': 100 + i} for i in range(600)]
+        mapping = [{'carla_frame': 100 + i, 'video_frame': i}
+                   for i in range(600)]
+        rider = [{'frame': i} for i in range(600)]
+        audit.check_original_timebase(trace, mapping, native, rider)
+        native[300]['time_s'] += 0.1
+        with self.assertRaisesRegex(ValueError, 'timebase differs'):
+            audit.check_original_timebase(trace, mapping, native, rider)
+        native[300]['time_s'] -= 0.1
+        native[300]['native_frame'] = 399
+        with self.assertRaisesRegex(ValueError, 'timebase differs'):
+            audit.check_original_timebase(trace, mapping, native, rider)
+        native[300]['native_frame'] = 400
+        mapping[300]['carla_frame'] = 401
+        with self.assertRaisesRegex(ValueError, 'timebase differs'):
+            audit.check_original_timebase(trace, mapping, native, rider)
+
     def test_original_capture_binds_all_cameras_and_sealed_sources(self):
         scratch = ROOT.parents[1] / '.runtime-work'
         with tempfile.TemporaryDirectory(dir=scratch) as temporary:

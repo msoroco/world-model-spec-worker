@@ -70,6 +70,7 @@ class ExitCandidate(unittest.TestCase):
                 facts = measure(encode(poses), frames_raw, context_raw, road_raw)
                 self.assertEqual(facts['road_occupancy']['branch_road_id'], branch_road)
                 self.assertEqual(facts['road_occupancy']['frames'], FRAMES)
+                self.assertEqual(facts['road_occupancy']['transition_frames'], [100, 500])
                 damaged = json.loads(json.dumps(poses))
                 del damaged[300]['road_waypoint']
                 with self.assertRaisesRegex(ValueError, 'road projection missing'):
@@ -82,6 +83,17 @@ class ExitCandidate(unittest.TestCase):
                 damaged = json.loads(json.dumps(poses))
                 for pose in damaged[500:]:
                     pose['road_waypoint']['road_id'] = branch_road
+                with self.assertRaisesRegex(ValueError, 'road sequence missing'):
+                    measure(encode(damaged), frames_raw, context_raw, road_raw)
+                for index, wrong in ((200, highway_road), (400, frontage_road),
+                                     (550, highway_road), (250, 99)):
+                    damaged = json.loads(json.dumps(poses))
+                    damaged[index]['road_waypoint']['road_id'] = wrong
+                    with self.assertRaisesRegex(ValueError, 'road sequence missing'):
+                        measure(encode(damaged), frames_raw, context_raw, road_raw)
+                damaged = json.loads(json.dumps(poses))
+                for pose in damaged[150:]:
+                    pose['road_waypoint']['road_id'] = frontage_road
                 with self.assertRaisesRegex(ValueError, 'road sequence missing'):
                     measure(encode(damaged), frames_raw, context_raw, road_raw)
 
@@ -290,7 +302,8 @@ class ExitCandidate(unittest.TestCase):
             facts['road_occupancy'] = {
                 'frames': 600, 'exit_mode': mode,
                 'highway_road_id': highway, 'branch_road_id': branch,
-                'frontage_road_id': frontage, 'road_ids_sha256': 'e' * 64}
+                'frontage_road_id': frontage, 'transition_frames': [100, 500],
+                'road_ids_sha256': 'e' * 64}
             return facts
 
         indicated = shaped('indicated_exit')
@@ -299,6 +312,11 @@ class ExitCandidate(unittest.TestCase):
         for field in ('highway_road_id', 'branch_road_id', 'frontage_road_id'):
             altered = json.loads(json.dumps(outside))
             altered['road_occupancy'][field] = indicated['road_occupancy'][field]
+            with self.assertRaisesRegex(ValueError, 'road occupancy missing'):
+                compare_facts(indicated, altered)
+        for transitions in ([100, 100], [200, 500], [100, 550], [100, 500.0]):
+            altered = json.loads(json.dumps(outside))
+            altered['road_occupancy']['transition_frames'] = transitions
             with self.assertRaisesRegex(ValueError, 'road occupancy missing'):
                 compare_facts(indicated, altered)
 
@@ -367,7 +385,8 @@ class ExitCandidate(unittest.TestCase):
         original_shaped['road_occupancy'] = {
             'frames': 600, 'exit_mode': 'indicated_exit',
             'highway_road_id': 1, 'branch_road_id': 4,
-            'frontage_road_id': 2, 'road_ids_sha256': 'e' * 64}
+            'frontage_road_id': 2, 'transition_frames': [100, 500],
+            'road_ids_sha256': 'e' * 64}
         altered = json.loads(json.dumps(original_shaped))
         altered['motion_trace_join']['trace_sha256'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'motion trace join missing'):

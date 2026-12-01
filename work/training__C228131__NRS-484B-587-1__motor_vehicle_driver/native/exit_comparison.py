@@ -62,6 +62,11 @@ def compare_facts(indicated, outside):
                     or occupancy.get('highway_road_id') != expected_highway
                     or occupancy.get('branch_road_id') != expected_road
                     or occupancy.get('frontage_road_id') != expected_frontage
+                    or not isinstance(occupancy.get('transition_frames'), list)
+                    or len(occupancy['transition_frames']) != 2
+                    or any(type(frame) is not int for frame in occupancy['transition_frames'])
+                    or not 0 < occupancy['transition_frames'][0] <= facts['exit_events'][0]['video_frame']
+                    < occupancy['transition_frames'][1] <= 500
                     or not isinstance(occupancy.get('road_ids_sha256'), str)
                     or len(occupancy['road_ids_sha256']) != 64):
                 raise ValueError(label + ' original exit road occupancy missing')

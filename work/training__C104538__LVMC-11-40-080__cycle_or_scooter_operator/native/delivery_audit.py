@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import subprocess
 import tempfile
@@ -72,6 +73,24 @@ def check_pixel_presence(marks):
     for field in ('sign_visible', 'rider_visible', 'machine_visible'):
         require(any(row.get(field) is True for row in marks),
                 'Original pixel review lacks visible ' + field)
+
+
+def check_original_timebase(trace, mapping, native, rider):
+    """Require one ordered Native tick for each 20 Hz source frame."""
+    require(all(len(items) == 600 for items in (trace, mapping, native, rider)),
+            'Original Native timebase incomplete')
+    first_frame = native[0].get('native_frame')
+    first_time = native[0].get('time_s')
+    require(type(first_frame) is int and isinstance(first_time, (int, float)) and
+            math.isfinite(first_time), 'Original Native timebase invalid')
+    for i, (t, m, n, r) in enumerate(zip(trace, mapping, native, rider)):
+        frame, stamp = n.get('native_frame'), n.get('time_s')
+        require(type(frame) is int and frame == first_frame + i and
+                isinstance(stamp, (int, float)) and math.isfinite(stamp) and
+                abs(stamp - first_time - i / 20) <= 0.001 and
+                m.get('carla_frame') == frame and t.get('frame') == frame and
+                r.get('frame') == i and m.get('video_frame') == i,
+                'Original Native timebase differs')
 
 
 def check_original_capture_binding(attempt, review, videos):
@@ -150,6 +169,7 @@ def check_sources(attempt, case, diagnostic=False):
          'rider_native_samples.jsonl', 'pixel_review.jsonl'))
     require(all(len(item) == 600 for item in (trace, mapping, native, rider, marks)),
             'Native/rider/pixel time join incomplete')
+    check_original_timebase(trace, mapping, native, rider)
     expected_machine = suffix.rsplit('_', 1)[0] if suffix.startswith(('electric_bicycle_', 'electric_scooter_')) else 'bicycle'
     require(all(row.get('machine_class') == expected_machine for row in rider),
             'Delivery machine class differs from selected case')

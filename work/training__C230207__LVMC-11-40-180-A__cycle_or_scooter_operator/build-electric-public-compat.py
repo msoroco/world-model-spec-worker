@@ -78,6 +78,7 @@ def build():
             proposals['cases'].append(proposal)
             construction = json.loads((HERE / 'conditional-electric-scaffolds' /
                                        suffix / 'construction.json').read_text())
+            config['case']['recording_description'] = construction['recording_description']
             construction['files'] = [row if row['path'] != 'config.json' else
                                      {**row, 'content': json.dumps(config, indent=2) + '\n'}
                                      for row in construction['files']]

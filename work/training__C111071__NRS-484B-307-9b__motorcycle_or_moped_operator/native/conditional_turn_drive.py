@@ -40,13 +40,16 @@ class TurnDrive:
 
     def step(self, row: dict) -> dict:
         frame = row.get("video_frame")
+        time_s = row.get("time_s")
         phase = row.get("cross_phase_observed")
         center = row.get("center_m")
         speed = row.get("speed_mps")
         front = row.get("front_to_stop_reference_m")
         heading = row.get("heading_rad")
         road_id = row.get("road_id")
-        if (type(frame) is not int or (self.prior_frame is not None and
+        if (type(frame) is not int or type(time_s) not in (int, float) or
+                not math.isfinite(time_s) or abs(time_s - frame / 20) > 1e-4 or
+                (self.prior_frame is not None and
                                       frame != self.prior_frame + 1) or
                 row.get("source_map_sha256") != self.source["map_sha256"] or
                 row.get("ego_face_observed") != "circular_red_green_left_arrow" or
@@ -152,7 +155,8 @@ def prove() -> dict:
         turn = frame >= 250
         station = source["length_m"] * (frame - 250) / 74 if turn else None
         x, y, heading = lane_center(source, station) if turn else (1.75, -15.0, math.pi / 2)
-        rows.append({"video_frame": frame, "source_map_sha256": source["map_sha256"],
+        rows.append({"video_frame": frame, "time_s": frame / 20,
+                     "source_map_sha256": source["map_sha256"],
                      "ego_face_observed": "circular_red_green_left_arrow",
                      "cross_phase_observed": phase, "road_id": 15 if turn else 1,
                      "lane_id": -1, "center_m": [x, y, .5],
@@ -184,6 +188,8 @@ def prove() -> dict:
 
     reject("wrong_map", 100, {"source_map_sha256": "0" * 64})
     reject("missing_frame", 100, {"video_frame": 102})
+    reject("missing_time", 100, {"time_s": None})
+    reject("wrong_time", 100, {"time_s": 4.9})
     reject("wrong_signal", 100, {"ego_face_observed": "red_only"})
     reject("detector_serviced", 100, {"detector_request_serviced": True})
     reject("early_entry", 130, {"road_id": 15, "entered_intersection_by_body": True,
