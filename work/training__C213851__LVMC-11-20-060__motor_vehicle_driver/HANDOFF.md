@@ -1,6 +1,20 @@
 # training__C213851__LVMC-11-20-060__motor_vehicle_driver
 
-Status: partial. The two road-to-driveway attempts are draft definitions, not selected delivery cases. No Native execution, physical observation, legal verdict or accepted recording is claimed.
+## Current delivery checkpoint — 2026-11-30
+
+Status: **ready, CPU delivery prepared**. Four exact cases are selected: `stop_before_sidewalk`, `cross_without_stop`, `yield_to_approaching`, and `enter_without_yield`. The first pair controls the stop before the sidewalk; the second pair continues within the same authored site from road exit into the private driveway and then returns to the roadway with a separate approaching vehicle. The two independent CPU comparison audits are bound in `execution-manifest.json`. These are source-shaped synthetic diagnostic proofs; no original Native motion, pixels, legal verdict or accepted recording is claimed.
+
+The new 60 s return pair has 1,200 frame requested tracks, four camera sources, original-source seals, Core/Lean joins, saved-only processing, missing-source negatives, physical-preparation negatives and diagnostic delivery audits. Current-runtime public compatibility was rerun for both exact return cases using `.runtime-work/c213851-entry-decoder/.lake/build/bin/adapterCheck`. The compatibility receipts are under `native/entry_return/<case>/compatibility/`; saved-only receipts are under `native/entry_return/<case>/saved-proof/`. `native/entry_return/comparison-proof.json` measures the controlled pre-entry dwell and verifies fixed roadway/pedestrian sources; `comparison-negative.log` records a swapped-case source-seal rejection. All four exact execution-manifest cases, eight semantic stages, four delivery handoffs and four compatibility receipts validated. The root construction snapshot and source observation mapping now match the implemented channels.
+
+The required command passed with `static_checks_passed: true`:
+
+`.venv-cpu/bin/python worker_check.py --assignment training__C213851__LVMC-11-20-060__motor_vehicle_driver --complete --require-delivery-ready`
+
+First local dispatch: `PYTHONPATH=runtime/scenario_pipeline .venv-cpu/bin/python -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db $DB --assignment training__C213851__LVMC-11-20-060__motor_vehicle_driver --case training__C213851__LVMC-11-20-060__motor_vehicle_driver__stop_before_sidewalk --run $RUN --job $JOB_ID --python $CARLA_PYTHON --host $CARLA_HOST --port $CARLA_PORT`. At local capture, review original site connectivity, vehicle/pedestrian/approach movement, four camera pixels, source joins, actual stop/yield necessity and physical completion. The separate C195651 supplemental proposal remains ineligible under the frozen actor registry; the selected same-cell return pair does not rely on it.
+
+## Historical work notes
+
+Historical checkpoint (superseded by the 2026-11-30 status above): the initial two road-to-driveway attempts were draft definitions. No Native execution, physical observation, legal verdict or accepted recording was claimed.
 
 ## Source and branch scope
 

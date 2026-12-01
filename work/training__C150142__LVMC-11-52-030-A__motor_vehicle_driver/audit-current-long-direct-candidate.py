@@ -52,6 +52,18 @@ def audit(proof_path, output):
         raise ValueError("Positive construction differs")
     if sha(positive / "finalize_selected.py") != proof["positive_analysis_sha256"]:
         raise ValueError("Positive analyzer differs")
+    for relative, expected in proof.get("source_sha256", {}).items():
+        if sha(positive / relative) != expected or sha(output / "fixture" / relative) != expected:
+            raise ValueError("Original synthetic source differs: " + relative)
+    if "json_frame_index_sha256" in proof and sha(positive / "capture/native/frames.jsonl") != proof["json_frame_index_sha256"]:
+        raise ValueError("Projected frame index differs")
+    if "json_graph_sequence_sha256" in proof:
+        graphs = hashlib.sha256()
+        graph_root = positive / "capture/native/graphs/base"
+        for frame in range(proof["frames"]):
+            graphs.update((graph_root / f"{frame:08d}.adapter.json").read_bytes())
+        if graphs.hexdigest() != proof["json_graph_sequence_sha256"]:
+            raise ValueError("Projected graph sequence differs")
     frames = proof["frames"]
     if frames not in (36120, 36121, 36122):
         raise ValueError("Unexpected long frame count")
