@@ -6,6 +6,7 @@ that the stock CARLA installation contains either device.
 from pathlib import Path
 
 from electric_asset import bind_asset
+from electric_runner import mounted_operator_plan
 
 
 ASSIGNMENT = 'training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator'
@@ -20,6 +21,8 @@ def build(library, reviews: dict, source_root: Path) -> dict:
         raise ValueError('Both exact electric device class reviews required')
     bindings = {kind: bind_asset(library, kind, reviews[kind], source_root)
                 for kind in CLASSES}
+    for kind in CLASSES:
+        bindings[kind]['rider_mount_review'] = mounted_operator_plan(reviews[kind], bindings[kind])
     if bindings[CLASSES[0]]['blueprint_id'] == bindings[CLASSES[1]]['blueprint_id']:
         raise ValueError('Distinct electric device class assets required')
     if (bindings[CLASSES[0]]['loadable_asset_source_ref']['sha256'] ==

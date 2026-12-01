@@ -10,6 +10,7 @@ from pathlib import Path
 
 from finalize import finalize as finalize_sidewalk
 from electric_asset import review_digest, validate_review_sources
+from electric_runner import mounted_operator_plan
 
 
 def validate_electric_recording(attempt):
@@ -78,6 +79,13 @@ def validate_electric_recording(attempt):
         if (bound.get('loadable_asset_source_ref') !=
                 source_bound['loadable_asset_source_ref']):
             raise ValueError('Original Native loadable asset source binding differs')
+        if behavior == 'mounted_sidewalk':
+            mount = mounted_operator_plan(review, bound)
+            if (context.get('operator_mount_review') != mount or
+                    context.get('operator_attachment_mode') != 'rigid_relative'):
+                raise ValueError('Original electric rider mount review differs')
+        if not context.get('operator_actor_id') or not context.get('operator_blueprint_id'):
+            raise ValueError('Original electric operator actor source missing')
     elif provenance.get('diagnostic_fixture') is not True or provenance.get('source') != 'synthetic_native_sample':
         raise ValueError('Electric acquisition source kind unknown')
     poses_path = attempt / 'bicycle-poses.jsonl'
@@ -92,11 +100,20 @@ def validate_electric_recording(attempt):
                 row.get('rider_blueprint_id') != bound['blueprint_id'] or
                 row.get('rider_actor_id') != bound.get('native_actor_id')):
             raise ValueError('Original electric pose and reviewed asset binding differ')
+        if provenance.get('diagnostic_fixture') is False and (
+                row.get('operator_actor_id') != context['operator_actor_id'] or
+                row.get('operator_blueprint_id') != context['operator_blueprint_id'] or
+                not isinstance(row.get('operator_xy_m'), list) or
+                len(row['operator_xy_m']) != 2):
+            raise ValueError('Original electric operator pose and actor join failed')
         count += 1
     if count != 600:
         raise ValueError('Original electric 600-frame pose source missing')
     return {'machine_class': kind, 'blueprint_id': bound['blueprint_id'],
             'native_actor_id': bound['native_actor_id'],
+            'operator_actor_id': context.get('operator_actor_id'),
+            'operator_blueprint_id': context.get('operator_blueprint_id'),
+            'operator_attachment_mode': context.get('operator_attachment_mode'),
             'review_sha256': bound['review_sha256'],
             'review_source_sha256': hashes,
             'acquisition_provenance_sha256': hashlib.sha256(provenance_path.read_bytes()).hexdigest(),

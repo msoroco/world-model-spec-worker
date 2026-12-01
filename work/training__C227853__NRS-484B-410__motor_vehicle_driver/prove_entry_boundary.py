@@ -56,6 +56,13 @@ def main():
                   'approaching_traffic_native_frame': 103}]
         for row in trace:
             row['ego_body_vertices_m'] = body(row['ego_boundary_signed_distance_m'])
+            row['approaching_traffic'] = [
+                {'native_frame': row['native_frame'], 'actor_id': identifier,
+                 'center_xy_m': [distance, 1],
+                 'body_xy_m': [[distance + dx, 1 + dy]
+                               for dx in (-.2, .2) for dy in (-.2, .2)],
+                 'velocity_xy_mps': [0, 2], 'speed_mps': 2}
+                for identifier, distance in ((2, 3), (3, 6))]
         mp, tp = root / 'manifest.json', root / 'trace.jsonl'
         write(mp, manifest)
         tp.write_text(''.join(json.dumps(row, sort_keys=True) + '\n' for row in trace))
@@ -79,6 +86,10 @@ def main():
                 ego_boundary_signed_distance_m=-0.5, ego_body_vertices_m=body(-0.5))),
             'missing_traffic_join': ('trace', lambda x: [r.pop('approaching_traffic_native_frame') for r in x]),
             'partial_traffic_join': ('trace', lambda x: x[2].pop('approaching_traffic_native_frame')),
+            'missing_traffic_body': ('trace', lambda x: x[2]['approaching_traffic'][0].pop('body_xy_m')),
+            'changed_traffic_identity': ('trace', lambda x: x[2]['approaching_traffic'][0].update(actor_id=9)),
+            'changed_traffic_time': ('trace', lambda x: x[2]['approaching_traffic'][0].update(native_frame=999)),
+            'changed_traffic_velocity': ('trace', lambda x: x[2]['approaching_traffic'][0].update(speed_mps=99)),
             'bad_time': ('trace', lambda x: x[2].update(time_s=0.04)),
             'nonfinite_time': ('trace', lambda x: x[2].update(time_s=float('nan'))),
             'missing_movement_observation': ('trace', lambda x: x[1].pop('ego_moving')),
@@ -88,7 +99,9 @@ def main():
                 'ego_origin_side': True, 'ego_highway_side': False,
                 'ego_boundary_signed_distance_m': -0.5,
                 'ego_body_vertices_m': body(-0.5),
-                'approaching_traffic_native_frame': 104})),
+                'approaching_traffic_native_frame': 104,
+                'approaching_traffic': [dict(actor, native_frame=104)
+                                        for actor in x[2]['approaching_traffic']]})),
             'missing_body': ('trace', lambda x: x[2].pop('ego_body_vertices_m')),
             'changed_body': ('trace', lambda x: x[2]['ego_body_vertices_m'][0].__setitem__(0, -1.0)),
             'changed_origin_side': ('trace', lambda x: x[0].update(ego_origin_side=False)),

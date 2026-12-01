@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import subprocess
 
 from exit_candidate import CAMERAS, measure
 
@@ -52,6 +53,22 @@ def _decode_original_sources(paths, frame_map_sha256):
                          'frames': receipt['frames'], 'dimensions': receipt['dimensions'],
                          'auditor_sha256': receipt['auditor_sha256']}
     return decoded
+
+
+def _review_frame_rgb_sha256(video_path, index, dimensions):
+    """Hash the decoded RGB pixels at the exact reviewed overview frame."""
+    width, height = dimensions
+    if (type(index) is not int or index < 0 or type(width) is not int
+            or type(height) is not int or width <= 0 or height <= 0):
+        raise ValueError('Exit device reviewed pixel frame invalid')
+    command = ['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error',
+               '-i', str(video_path), '-vf', f'select=eq(n\\,{index})',
+               '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']
+    process = subprocess.run(command, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, check=False)
+    if process.returncode or len(process.stdout) != width * height * 3:
+        raise ValueError('Exit device reviewed pixel frame missing')
+    return _sha(process.stdout)
 
 
 def _reviewed_device_frame(device, frame_map_raw, exit_event):
@@ -157,5 +174,11 @@ def observation(root):
         facts['source_decode_receipts'] = _decode_original_sources(
             paths, source_sha256['video_frames.jsonl'])
         facts['video_decode_verified'] = True
-    facts['original_device_pixels_verified'] = False
+        frame_sha = _review_frame_rgb_sha256(
+            paths['overview.mkv'], facts['device_visual_review']['video_frame'],
+            facts['source_decode_receipts']['overview']['dimensions'])
+        if device['visual_observation'].get('frame_rgb_sha256') != frame_sha:
+            raise ValueError('Exit device reviewed pixel hash differs')
+        facts['device_visual_review']['frame_rgb_sha256'] = frame_sha
+    facts['original_device_pixels_verified'] = not diagnostic
     return facts

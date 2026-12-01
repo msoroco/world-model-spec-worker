@@ -7,6 +7,8 @@ from electric_delivery_audit import ASSIGNMENT, case_identity, review_original
 class ElectricDeliveryAuditTests(unittest.TestCase):
     def setUp(self):
         self.binding = {'native_actor_id': 42,
+                        'operator_actor_id': 43,
+                        'operator_attachment_mode': 'rigid_relative',
                         'review_source_sha256': {'asset.txt': 'a' * 64}}
         self.sources = {'trace.jsonl': 'b' * 64}
         self.videos = {'overview.mkv': 'c' * 64}
@@ -22,6 +24,9 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
             'native_actor_id': 42,
             'electric_asset_source_sha256': self.binding['review_source_sha256'],
             'observed_behavior': 'mounted_sidewalk',
+            'operator_actor_id': 43,
+            'operator_visible_reviewed': True,
+            'mounted_operator_position_reviewed': True,
             'source_sha256': self.sources,
             'video_sha256': self.videos,
         }
@@ -55,3 +60,12 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
             review_original({**self.review, 'observed_behavior': 'walk_cycle'},
                             'electric_scooter', 'mounted_sidewalk', self.binding,
                             self.sources, self.videos)
+
+    def test_missing_mounted_operator_review_rejected(self):
+        for changed in ({'operator_actor_id': 99},
+                        {'operator_visible_reviewed': False},
+                        {'mounted_operator_position_reviewed': False}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                review_original({**self.review, **changed}, 'electric_scooter',
+                                'mounted_sidewalk', self.binding,
+                                self.sources, self.videos)

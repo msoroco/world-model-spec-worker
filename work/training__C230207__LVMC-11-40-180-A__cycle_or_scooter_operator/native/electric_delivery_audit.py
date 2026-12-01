@@ -35,6 +35,14 @@ def review_original(review, kind, behavior, binding, source_hashes, video_hashes
             'Original electric class, power, geometry or actor review missing')
     require(review.get('observed_behavior') == behavior,
             'Original electric operator behavior differs')
+    require(review.get('operator_actor_id') == binding.get('operator_actor_id') and
+            review.get('operator_actor_id') is not None and
+            review.get('operator_visible_reviewed') is True,
+            'Original electric operator identity or visibility review missing')
+    if behavior == 'mounted_sidewalk':
+        require(binding.get('operator_attachment_mode') == 'rigid_relative' and
+                review.get('mounted_operator_position_reviewed') is True,
+                'Original mounted electric operator position review missing')
     require(review.get('source_sha256') == source_hashes and
             review.get('video_sha256') == video_hashes,
             'Original electric review source or pixels changed')

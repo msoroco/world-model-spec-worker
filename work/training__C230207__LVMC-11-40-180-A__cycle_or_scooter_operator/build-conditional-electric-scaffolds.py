@@ -84,6 +84,8 @@ def build():
                                      'acquisition-provenance.json', 'bicycle-poses.jsonl',
                                      'video_frames.jsonl', 'road.xodr', 'trace.jsonl'],
                 'original_asset_review_required': True,
+                'source_bound_rider_mount_review_required': behavior == 'mounted_sidewalk',
+                'original_operator_actor_required': True,
                 'original_pixel_review_required': True,
                 'selected_for_delivery': False,
             }
@@ -112,6 +114,7 @@ def build():
             }
             proposal['mechanisms'] = [
                 'source-reviewed live electric device blueprint required before spawn',
+                'source-bound rider placement and distinct operator actor required for mounted cases',
                 'original Native actor pose, operator association and four cameras',
                 'named sidewalk/sign survey and physical pixels require local review',
             ]

@@ -1,6 +1,7 @@
 """Reviewed-asset-gated original Native electric device capture."""
 import argparse
 import json
+import math
 from pathlib import Path
 import queue
 import subprocess
@@ -50,6 +51,40 @@ def electric_config(config):
     return machine_class, review, Path(source_root)
 
 
+def mounted_operator_plan(review, binding):
+    """Bind the proposed rider placement to reviewed device geometry bytes."""
+    mount = review.get('rider_mount') if isinstance(review, dict) else None
+    if not isinstance(mount, dict) or set(mount) != {
+            'source_path', 'source_sha256', 'locator', 'offset_xyz_m', 'yaw_deg'}:
+        raise ValueError('Source-backed electric rider mount plan required')
+    path = mount['source_path']
+    if (not isinstance(path, str) or
+            binding.get('review_source_sha256', {}).get(path) != mount['source_sha256'] or
+            not isinstance(mount['locator'], str) or not mount['locator'].strip()):
+        raise ValueError('Electric rider mount source binding missing')
+    offset = mount['offset_xyz_m']
+    yaw = mount['yaw_deg']
+    if (not isinstance(offset, list) or len(offset) != 3 or
+            any(type(v) not in (int, float) or not math.isfinite(v) for v in offset) or
+            any(abs(v) > 3 for v in offset) or
+            type(yaw) not in (int, float) or not math.isfinite(yaw) or abs(yaw) > 180):
+        raise ValueError('Finite bounded electric rider mount geometry required')
+    return dict(mount)
+
+
+def spawn_mounted_operator(world, carla, walker_bp, bicycle, mount):
+    xyz = mount['offset_xyz_m']
+    actor = world.spawn_actor(walker_bp, carla.Transform(
+        carla.Location(x=xyz[0], y=xyz[1], z=xyz[2]),
+        carla.Rotation(yaw=mount['yaw_deg'])), attach_to=bicycle,
+        attachment_type=carla.AttachmentType.Rigid)
+    if actor is None or not actor.type_id.startswith('walker.pedestrian.'):
+        if actor is not None:
+            actor.destroy()
+        raise RuntimeError('Reviewed electric mounted operator spawn failed')
+    return actor
+
+
 def electric_context(machine_class, bound, bicycle, readback, behavior, operator, plan):
     if (bound.get('machine_class') != machine_class or
             bound.get('blueprint_id') != bicycle.type_id or
@@ -57,6 +92,9 @@ def electric_context(machine_class, bound, bicycle, readback, behavior, operator
             not bound.get('review_source_sha256') or
             not bound.get('review_sha256')):
         raise ValueError('Original electric asset binding does not join spawned actor')
+    if operator is None or (behavior == 'mounted_sidewalk' and
+                            not plan.get('operator_mount_review')):
+        raise ValueError('Original electric operator construction missing')
     return {
         'rider_class': machine_class, 'blueprint_id': bicycle.type_id,
         'electric_asset_binding': bound,
@@ -72,6 +110,9 @@ def electric_context(machine_class, bound, bicycle, readback, behavior, operator
         'controlled_behavior': behavior,
         'operator_actor_id': operator.id if operator is not None else None,
         'operator_blueprint_id': operator.type_id if operator is not None else None,
+        'operator_mount_review': plan.get('operator_mount_review'),
+        'operator_attachment_mode': 'rigid_relative' if behavior == 'mounted_sidewalk' else None,
+        'electric_original_operator_required': True,
         'dismounted_association_max_separation_m': plan['operator_cycle_max_separation_m'],
         'physical_sign_pixels_verified': False,
     }
@@ -141,6 +182,8 @@ def execute(output_dir, host, port, behavior):
         (output / 'road.xodr').write_text(world.get_map().to_opendrive())
         blueprints = world.get_blueprint_library()
         asset_bound = bind_asset(blueprints, machine_class, review, source_root)
+        if behavior == 'mounted_sidewalk':
+            plan['operator_mount_review'] = mounted_operator_plan(review, asset_bound)
         bicycle, spawned_bound = spawn_asset(world, machine_class, review, source_root,
             carla.Transform(carla.Location(x=plan['cycle_start_xy_m'][0],
                                            y=plan['cycle_start_xy_m'][1], z=1),
@@ -150,12 +193,20 @@ def execute(output_dir, host, port, behavior):
             raise RuntimeError('Spawned electric asset binding changed')
         owned.append(bicycle)
         operator = None
-        if behavior == 'walk_cycle':
+        if behavior in {'walk_cycle', 'mounted_sidewalk'}:
             walker_bp = blueprints.find('walker.pedestrian.0001')
-            walker_bp.set_attribute('role_name', 'c230207_dismounted_operator')
-            operator = world.spawn_actor(walker_bp, carla.Transform(
-                carla.Location(x=plan['operator_start_xy_m'][0], y=plan['operator_start_xy_m'][1], z=1),
-                carla.Rotation(yaw=0)))
+            walker_bp.set_attribute('role_name', 'c230207_' +
+                                    ('mounted' if behavior == 'mounted_sidewalk' else 'dismounted') +
+                                    '_operator')
+            if behavior == 'mounted_sidewalk':
+                mount = plan['operator_mount_review']
+                operator = spawn_mounted_operator(world, carla, walker_bp, bicycle, mount)
+            else:
+                operator = world.spawn_actor(walker_bp, carla.Transform(
+                    carla.Location(x=plan['operator_start_xy_m'][0], y=plan['operator_start_xy_m'][1], z=1),
+                    carla.Rotation(yaw=0)))
+            if operator is None:
+                raise RuntimeError('Original electric operator spawn failed')
             owned.append(operator)
         context = electric_context(machine_class, spawned_bound, bicycle,
                                    readback, behavior, operator, plan)
@@ -185,7 +236,7 @@ def execute(output_dir, host, port, behavior):
             first_elapsed = None
             for index in range(FRAMES):
                 bicycle.set_target_velocity(carla.Vector3D(x=plan['target_speed_mps'], y=0, z=0))
-                if operator is not None:
+                if behavior == 'walk_cycle':
                     operator.apply_control(carla.WalkerControl(direction=carla.Vector3D(x=1, y=0, z=0),
                                                               speed=plan['target_speed_mps'], jump=False))
                 native_frame = world.tick()

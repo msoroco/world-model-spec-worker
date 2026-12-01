@@ -78,6 +78,16 @@ def assess_geometry(native, config):
     except (KeyError, TypeError) as exc:
         raise ValueError('Original Native trajectory source missing') from exc
     expected_road = 2 if behavior == 'obey' else (3 if direction == 'right' else 4)
+    expected_connector = 11 if behavior == 'obey' else 12
+    approach_roads = {r.get('native_road_id') for r in approach}
+    connector_rows = [r for r in native if r.get('native_road_id') == expected_connector]
+    if approach_roads != {1} or not connector_rows or any(
+            not isinstance(r.get('native_center_xy_m'), list) or
+            len(r['native_center_xy_m']) != 2 or
+            not -9 <= r['native_center_xy_m'][1] <= 9 or
+            not -9 <= r['native_center_xy_m'][0] <= 9
+            for r in connector_rows):
+        raise ValueError('Original Native signed junction connector differs')
     if exit_roads != {expected_road}:
         raise ValueError('Original Native destination road differs')
     if behavior == 'obey':
@@ -91,6 +101,7 @@ def assess_geometry(native, config):
     return {'direction': direction, 'behavior': behavior, 'heading_change_deg': delta,
             'approach_heading_deg': start_heading, 'exit_heading_deg': exit_heading,
             'approach_xy_m': start_xy, 'exit_xy_m': exit_xy,
+            'connector_road_id': expected_connector,
             'destination_road_id': expected_road, 'engineering_geometry_matched': True,
             'continuous_original_trajectory_checked': True,
             'engineering_tolerances_not_legal': True,

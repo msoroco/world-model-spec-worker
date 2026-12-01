@@ -28,6 +28,10 @@ def compare_facts(indicated, outside):
                 or review.get('overview_sha256') != facts.get('source_sha256', {}).get('overview.mkv')):
             raise ValueError(label + ' source-bound exit device visual review missing')
         if facts.get('source_kind') == 'original_native':
+            if (facts.get('original_device_pixels_verified') is not True
+                    or not isinstance(review.get('frame_rgb_sha256'), str)
+                    or len(review['frame_rgb_sha256']) != 64):
+                raise ValueError(label + ' original exit reviewed pixels missing')
             decoded = facts.get('source_decode_receipts')
             if (facts.get('video_decode_verified') is not True
                     or not isinstance(decoded, dict) or set(decoded) != set(CAMERAS)):

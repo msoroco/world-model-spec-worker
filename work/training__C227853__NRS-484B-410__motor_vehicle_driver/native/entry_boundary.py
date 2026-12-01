@@ -67,6 +67,8 @@ def audit(manifest_path, trace_path):
            for r in rows):
         raise ValueError('Original entry side observations missing')
     first_contact = None
+    traffic_ids = None
+    measured_gaps = []
     for row in rows:
         body = row.get('ego_body_vertices_m')
         if (not isinstance(body, list) or len(body) not in (4, 8) or
@@ -86,6 +88,40 @@ def audit(manifest_path, trace_path):
             raise ValueError('Entry side differs from original full-body boundary geometry')
         if first_contact is None and farthest >= 0:
             first_contact = row['frame']
+        traffic = row.get('approaching_traffic')
+        if not isinstance(traffic, list) or len(traffic) != 2:
+            raise ValueError('Original approaching traffic bodies missing')
+        identities = []
+        gaps = []
+        for actor in traffic:
+            if (not isinstance(actor, dict) or actor.get('native_frame') != row['native_frame'] or
+                    type(actor.get('actor_id')) is not int or
+                    type(actor.get('speed_mps')) not in (int, float) or
+                    not math.isfinite(actor['speed_mps']) or actor['speed_mps'] < 0 or
+                    not isinstance(actor.get('center_xy_m'), list) or
+                    len(actor['center_xy_m']) != 2 or
+                    not isinstance(actor.get('velocity_xy_mps'), list) or
+                    len(actor['velocity_xy_mps']) != 2 or
+                    not all(type(v) in (int, float) and math.isfinite(v)
+                            for v in actor['center_xy_m'] + actor['velocity_xy_mps']) or
+                    abs(math.hypot(*actor['velocity_xy_mps']) - actor['speed_mps']) > 1e-5 or
+                    not isinstance(actor.get('body_xy_m'), list) or
+                    len(actor['body_xy_m']) != 4 or
+                    any(not isinstance(vertex, list) or len(vertex) != 2 or
+                        not all(type(v) in (int, float) and math.isfinite(v) for v in vertex)
+                        for vertex in actor['body_xy_m'])):
+                raise ValueError('Original approaching traffic observation invalid')
+            identities.append(actor['actor_id'])
+            other = actor['body_xy_m']
+            dx = max(0, min(p[0] for p in other) - max(p[0] for p in body),
+                     min(p[0] for p in body) - max(p[0] for p in other))
+            dy = max(0, min(p[1] for p in other) - max(p[1] for p in body),
+                     min(p[1] for p in body) - max(p[1] for p in other))
+            gaps.append(math.hypot(dx, dy))
+        if len(set(identities)) != 2 or (traffic_ids is not None and identities != traffic_ids):
+            raise ValueError('Original approaching traffic identities changed')
+        traffic_ids = identities
+        measured_gaps.append(min(gaps))
     if any(b['native_frame'] <= a['native_frame'] or b['time_s'] <= a['time_s']
            for a, b in zip(rows, rows[1:])):
         raise ValueError('Entry time or Native frame is not increasing')
@@ -112,6 +148,10 @@ def audit(manifest_path, trace_path):
     return {'passed': True, 'first_contact_frame': first_contact,
             'first_highway_frame': first['frame'],
             'first_movement_frame': moving['frame'],
+            'traffic_actor_ids': traffic_ids,
+            'minimum_body_envelope_gap_m': min(measured_gaps),
+            'movement_body_envelope_gap_m': measured_gaps[moving['frame']],
+            'entry_body_envelope_gap_m': measured_gaps[first['frame']],
             'review_completed_native_frame': review['completed_native_frame'],
             'original_native_frame': first['native_frame'], 'bound_sources': bound,
             'boundary_source_sha256': sources['boundary']['sha256'],

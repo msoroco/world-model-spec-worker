@@ -85,6 +85,10 @@ class ExitCandidate(unittest.TestCase):
             compare_facts(indicated, altered)
         original_shaped = json.loads(json.dumps(indicated))
         original_shaped['source_kind'] = 'original_native'
+        with self.assertRaisesRegex(ValueError, 'reviewed pixels missing'):
+            compare_facts(original_shaped, original_shaped)
+        original_shaped['original_device_pixels_verified'] = True
+        original_shaped['device_visual_review']['frame_rgb_sha256'] = 'c' * 64
         with self.assertRaisesRegex(ValueError, 'original exit source decodes missing'):
             compare_facts(original_shaped, original_shaped)
         original_shaped['video_decode_verified'] = True

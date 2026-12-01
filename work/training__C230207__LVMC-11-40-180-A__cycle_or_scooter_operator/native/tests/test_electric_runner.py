@@ -1,7 +1,10 @@
 """CPU acquisition gates for an electric asset, without CARLA connection."""
 import unittest
+from types import SimpleNamespace
 
-from electric_runner import behavior_plan, check, electric_config, electric_context
+from electric_runner import (behavior_plan, check, electric_config,
+                             electric_context, mounted_operator_plan,
+                             spawn_mounted_operator)
 
 
 class Actor:
@@ -54,3 +57,53 @@ class ElectricRunnerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'does not join'):
             electric_context('electric_scooter', {**bound, 'review_source_sha256': {}},
                              actor, readback, 'walk_cycle', None, plan)
+
+    def test_mounted_operator_requires_source_bound_placement(self):
+        bound = {'review_source_sha256': {'asset_geometry.json': 'a' * 64}}
+        mount = {'source_path': 'asset_geometry.json', 'source_sha256': 'a' * 64,
+                 'locator': 'mounting diagram figure 2',
+                 'offset_xyz_m': [0.0, 0.0, 1.1], 'yaw_deg': 0.0}
+        self.assertEqual(mounted_operator_plan({'rider_mount': mount}, bound), mount)
+        for changed in ({**mount, 'source_sha256': 'b' * 64},
+                        {**mount, 'locator': ''},
+                        {**mount, 'offset_xyz_m': [float('nan'), 0, 1]},
+                        {**mount, 'offset_xyz_m': [0, 0, 4]}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                mounted_operator_plan({'rider_mount': changed}, bound)
+        with self.assertRaisesRegex(ValueError, 'mount plan required'):
+            mounted_operator_plan({}, bound)
+        actor = Actor(17, 'vehicle.reviewed.escooter')
+        joined = {**bound, 'machine_class': 'electric_scooter',
+                  'blueprint_id': actor.type_id, 'native_actor_id': actor.id,
+                  'review_sha256': 'b' * 64}
+        plan = {**behavior_plan('mounted_sidewalk'), 'operator_mount_review': mount}
+        context = electric_context('electric_scooter', joined, actor,
+                                   {'sign': {}, 'sidewalk': []},
+                                   'mounted_sidewalk', Actor(18, 'walker.pedestrian.0001'), plan)
+        self.assertEqual(context['operator_actor_id'], 18)
+        self.assertEqual(context['operator_attachment_mode'], 'rigid_relative')
+        with self.assertRaisesRegex(ValueError, 'operator construction missing'):
+            electric_context('electric_scooter', joined, actor,
+                             {'sign': {}, 'sidewalk': []},
+                             'mounted_sidewalk', None, plan)
+
+    def test_mounted_operator_is_spawned_rigidly_on_reviewed_device(self):
+        class World:
+            def spawn_actor(self, blueprint, transform, **kwargs):
+                self.call = blueprint, transform, kwargs
+                return Actor(19, 'walker.pedestrian.0001')
+
+        carla = SimpleNamespace(
+            Location=lambda **kw: kw, Rotation=lambda **kw: kw,
+            Transform=lambda location, rotation: (location, rotation),
+            AttachmentType=SimpleNamespace(Rigid='rigid'))
+        world = World()
+        machine = Actor(17, 'vehicle.reviewed.escooter')
+        walker = object()
+        mount = {'offset_xyz_m': [0.1, 0.0, 1.2], 'yaw_deg': 5}
+        operator = spawn_mounted_operator(world, carla, walker, machine, mount)
+        self.assertEqual(operator.id, 19)
+        self.assertIs(world.call[0], walker)
+        self.assertEqual(world.call[1], ({'x': 0.1, 'y': 0.0, 'z': 1.2}, {'yaw': 5}))
+        self.assertIs(world.call[2]['attach_to'], machine)
+        self.assertEqual(world.call[2]['attachment_type'], 'rigid')

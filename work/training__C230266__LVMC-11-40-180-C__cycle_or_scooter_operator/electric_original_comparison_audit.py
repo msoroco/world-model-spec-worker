@@ -41,8 +41,19 @@ def bind_electric(attempt, item):
             row.get('rider_device_blueprint') != evidence['blueprint_id']
             for row in item['actors']) or
             item['review'].get('electric_device_evidence_sha256') != sha(path) or
-            item['review'].get('electric_asset_class_reviewed') is not True):
-        raise ValueError('Electric source rows or independent class review missing')
+            any(item['review'].get(key) is not True for key in
+                ('electric_asset_class_reviewed', 'electric_type_reviewed',
+                 'electric_motor_power_reviewed'))):
+        raise ValueError('Electric source rows or independent class/type/power review missing')
+    receipt = item.get('delivery_receipt')
+    if (not isinstance(receipt, dict) or
+            receipt.get('auditor_sha256') != sha(ROOT / 'electric_delivery_audit.py') or
+            receipt.get('electric_source_reviewed') is not True or
+            receipt.get('human_review_sha256') != sha(Path(attempt) / item['review_name']) or
+            receipt.get('electric_source_binding', {}).get('electric_evidence_sha256') != sha(path) or
+            receipt.get('electric_source_binding', {}).get('blueprint_id') != evidence['blueprint_id'] or
+            receipt.get('electric_source_binding', {}).get('source_hashes') != evidence['source_hashes']):
+        raise ValueError('Individual electric delivery receipt lacks original source binding')
     return sha(path)
 
 
@@ -54,6 +65,18 @@ def compare(pair, a, b):
     if ac.get('device_class') != bc.get('device_class') or ac.get('device_class') != (
             'electric_bicycle' if pair.startswith('ebike_') else 'electric_scooter'):
         raise ValueError('Electric comparison device class differs')
+    plan = json.loads((ROOT / 'electric-alternative-plan.json').read_text())
+    planned = {row['case_id']: row for row in plan['cases']}
+    for config in (ac, bc):
+        row = planned.get(config['case_id'])
+        if (row is None or row['device_class'] != config['device_class'] or
+                config.get('target_request') != {
+                    'signal_requested': row['requested_signal'],
+                    'pause_requested': row['requested_yield_pause']} or
+                config.get('signal_frame') != (80 if row['requested_signal'] else None) or
+                config.get('pause_window_frames') != (
+                    [80, 110] if row['requested_yield_pause'] else [0, 0])):
+            raise ValueError('Electric comparison request differs from exact plan')
     if ac.get(changed) == bc.get(changed):
         raise ValueError('Electric comparison lacks requested contrast')
     ignored = {'case_id', 'selected_case_id', 'target_request', changed}
@@ -92,6 +115,10 @@ def main():
     first, second, _ = PAIRS[args.pair]
     a = load(args.attempt_a, args.review_a, args.receipt_a, AID + '__' + first)
     b = load(args.attempt_b, args.review_b, args.receipt_b, AID + '__' + second)
+    a['delivery_receipt'] = json.loads(Path(args.receipt_a).read_text())
+    b['delivery_receipt'] = json.loads(Path(args.receipt_b).read_text())
+    a['review_name'] = args.review_a
+    b['review_name'] = args.review_b
     a['electric_evidence_sha256'] = bind_electric(args.attempt_a, a)
     b['electric_evidence_sha256'] = bind_electric(args.attempt_b, b)
     proof = compare(args.pair, a, b)

@@ -235,3 +235,30 @@ All 11 package tests pass. Current finalizer SHA-256 is
 test log `04a669e6e8c8206a5d2e7d74995ba085e619319498d33c1a19d9ca04be346c4f`;
 unselected proposal `6915def34a9fcdcdc6fd7ff9c6c5630af51e9779e4a8bc87ecb3748b5ae2e6d2`.
 These values supersede the corresponding hashes in the prior sections.
+
+## 2026-12-01 exit overview pixel binding
+
+The unselected exit saved finalizer now extracts the exact pre-exit overview
+frame as decoded RGB and checks its SHA-256 against the independent device
+review. This ties the review to the original camera bytes, video frame and Native
+frame; a whole-video hash plus a frame index alone did not bind the reviewed
+pixels. The original comparison also requires this reviewed-frame pixel receipt
+for both exit cases. Diagnostic sources retain `original_device_pixels_verified:
+false`; no physical content or legal status is inferred from synthetic colors.
+
+The full four-camera synthetic decode proof passed and rejected a nonexistent
+reviewed frame. `exit-media-cpu-proof.json` SHA-256 is
+`ddf24075b05e663fdc5cf1b8b951d5f3febb4871b03f4ea5c7981f632ab00b28`;
+`exit-media-cpu-tests.log` SHA-256 is
+`21bb6570c83811721b69b91018b55afa84035d68e8b828d7e53b6baf9198d4a5`.
+All 11 package tests pass in `exit-candidate-tests.log` SHA-256
+`db236262d77235a0cd7bf9e0931fac9211f6d6b5dd5e94de9a877f4db1dd1e8c`.
+Current saved-finalizer SHA-256 is
+`4c9ff783d33c2bacfc4657bc37abc3a0c669710a85cba82f3d98f9104c4e2498`;
+comparison SHA-256 is
+`2010de0502bd3db03c504d949e96a9560a07ce1ad3bbb1212c6af6b703bc630a`;
+unselected proposal SHA-256 is
+`e9bfe087dcc938472a49c23aa719e8789182c1a45d63b7feba307e797ebbf67d`.
+The selected entry pair remains unchanged. The exit branch still lacks a frozen
+motor-vehicle-eligible exit cell and exact selected public proof chains, so the
+result remains partial.

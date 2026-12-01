@@ -15,7 +15,7 @@ if OUTPUT_ROOT != (REPO / '.runtime-work').resolve() and (REPO / '.runtime-work'
 sys.path.insert(0, str(REPO / 'runtime' / 'scenario_pipeline'))
 sys.path.insert(0, str(HERE / 'native'))
 from worker_exchange.media import audit, check_four_view_sources, verify_receipt
-from exit_finalize import _decode_original_sources
+from exit_finalize import _decode_original_sources, _review_frame_rgb_sha256
 
 FRAMES = 600
 SIZES = {'overview': (1920, 1080), 'approach': (1280, 720),
@@ -64,6 +64,16 @@ def main():
             decoded_by_finalizer[name]['video_sha256'] != sha(path)
             for name, path in sources.items()):
         raise AssertionError('Saved exit finalizer did not bind four full source decodes')
+    frame_hash = _review_frame_rgb_sha256(sources['overview'], 100, SIZES['overview'])
+    if len(frame_hash) != 64:
+        raise AssertionError('Reviewed overview frame was not decoded')
+    missing_frame_rejected = False
+    try:
+        _review_frame_rgb_sha256(sources['overview'], FRAMES, SIZES['overview'])
+    except ValueError as exc:
+        missing_frame_rejected = 'reviewed pixel frame missing' in str(exc)
+    if not missing_frame_rejected:
+        raise AssertionError('Missing reviewed frame was accepted')
     stale = False
     try:
         verify_receipt(sources['overview'], SCRATCH / 'overview-source-decode.json',
@@ -85,6 +95,9 @@ def main():
              'original_native_observed': False, 'frame_map_sha256': map_hash,
              'four_camera_sources_checked': True,
              'saved_finalizer_full_decode_passed': True,
+             'reviewed_overview_frame': 100,
+             'reviewed_overview_frame_rgb_sha256': frame_hash,
+             'missing_reviewed_frame_rejected': missing_frame_rejected,
              'full_decode_receipts': receipts,
              'stale_frame_count_receipt_rejected': stale,
              'swapped_camera_receipt_rejected': swapped,

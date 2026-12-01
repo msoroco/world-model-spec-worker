@@ -98,6 +98,13 @@ def derive(raw_actors, raw_frames, boundary_point, boundary_normal):
         nearest, farthest = min(distances), max(distances)
         result.append({'frame': index, 'native_frame': native, 'time_s': time,
                        'ego_body_vertices_m': ego['body_xy_m'],
+                       'approaching_traffic': [
+                           {'native_frame': native, 'actor_id': current[label]['actor_id'],
+                            'center_xy_m': current[label]['center_xy_m'],
+                            'body_xy_m': current[label]['body_xy_m'],
+                            'velocity_xy_mps': current[label]['velocity_xy_mps'],
+                            'speed_mps': current[label]['speed_mps']}
+                           for label in ('approach_1', 'approach_2')],
                        'ego_boundary_signed_distance_m': nearest,
                        'ego_origin_side': farthest < 0,
                        'ego_highway_side': nearest >= 0,

@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 from electric_asset import validate_review_sources
+from electric_runner import mounted_operator_plan
 
 
 def preflight(review_paths: dict, source_root: Path) -> dict:
@@ -21,6 +22,7 @@ def preflight(review_paths: dict, source_root: Path) -> dict:
             raise ValueError(f'Missing {kind} class review file')
         review = json.loads(path.read_text())
         bindings[kind] = validate_review_sources(kind, review, source_root)
+        bindings[kind]['rider_mount_review'] = mounted_operator_plan(review, bindings[kind])
     if bindings[classes[0]]['blueprint_id'] == bindings[classes[1]]['blueprint_id']:
         raise ValueError('Distinct electric device class assets required')
     if (bindings[classes[0]]['loadable_asset_source_ref']['sha256'] ==

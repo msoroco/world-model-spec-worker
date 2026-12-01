@@ -19,13 +19,16 @@ class ElectricComparisonChecks(unittest.TestCase):
                 device = 'electric_bicycle' if pair.startswith('ebike_') else 'electric_scooter'
                 base = {'device_class': device, 'source_bound_blueprint_id': 'vehicle.custom.' + device,
                         'signal_frame': 80, 'pause_window_frames': [80, 110],
+                        'target_request': {'signal_requested': True, 'pause_requested': True},
                         'duration_s': 30, 'rate_hz': 20}
                 ca = dict(base, case_id=AID + '__' + first)
                 cb = dict(base, case_id=AID + '__' + second)
                 if changed == 'signal_frame':
                     cb['signal_frame'] = None
+                    cb['target_request'] = {'signal_requested': False, 'pause_requested': True}
                 else:
                     cb['pause_window_frames'] = [0, 0]
+                    cb['target_request'] = {'signal_requested': True, 'pause_requested': False}
                 ma = {'first_full_ahead_frame': 400, 'first_rider_pause_frame': 80,
                       'first_microphone_pulse_video_frame_approx': 80}
                 mb = dict(ma)
@@ -45,8 +48,10 @@ class ElectricComparisonChecks(unittest.TestCase):
                     compare(pair, a, {**b, 'road_sha256': 'different'})
                 with self.assertRaisesRegex(ValueError, 'fixed source context'):
                     compare(pair, a, {**b, 'config': {**cb, 'source_bound_blueprint_id': 'vehicle.other'}})
-                with self.assertRaisesRegex(ValueError, 'contrast'):
+                with self.assertRaisesRegex(ValueError, 'exact plan'):
                     compare(pair, a, {**b, 'config': {**cb, changed: ca[changed]}})
+                with self.assertRaisesRegex(ValueError, 'exact plan'):
+                    compare(pair, a, {**b, 'config': {**cb, 'target_request': ca['target_request']}})
 
     def test_electric_binding_rejects_stale_actor_and_source(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
@@ -66,19 +71,40 @@ class ElectricComparisonChecks(unittest.TestCase):
                                           ('native_asset', 'legal_class', 'device_type', 'motor_power')}}
             path = attempt / 'electric-device-evidence.json'
             path.write_text(json.dumps(evidence))
+            review = {'electric_asset_class_reviewed': True,
+                      'electric_type_reviewed': True,
+                      'electric_motor_power_reviewed': True,
+                      'electric_device_evidence_sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+            review_path = attempt / 'review.json'
+            review_path.write_text(json.dumps(review))
+            receipt = {'auditor_sha256': hashlib.sha256(
+                           (PACKAGE / 'electric_delivery_audit.py').read_bytes()).hexdigest(),
+                       'electric_source_reviewed': True,
+                       'human_review_sha256': hashlib.sha256(review_path.read_bytes()).hexdigest(),
+                       'electric_source_binding': {
+                           'electric_evidence_sha256': review['electric_device_evidence_sha256'],
+                           'blueprint_id': 'vehicle.custom.ebike',
+                           'source_hashes': dict(evidence['source_hashes'])}}
             item = {'config': config, 'result': {'measured_values': {'rider_id': 7}},
                     'actors': [{'rider_id': 7, 'rider_device_blueprint': 'vehicle.custom.ebike'}],
-                    'review': {'electric_asset_class_reviewed': True,
-                               'electric_device_evidence_sha256': hashlib.sha256(path.read_bytes()).hexdigest()}}
+                    'review': review, 'review_name': 'review.json',
+                    'delivery_receipt': receipt}
             self.assertEqual(bind_electric(attempt, item), item['review']['electric_device_evidence_sha256'])
             with self.assertRaisesRegex(ValueError, 'source rows'):
                 bind_electric(attempt, {**item, 'actors': [{'rider_id': 8,
                     'rider_device_blueprint': 'vehicle.custom.ebike'}]})
             with self.assertRaisesRegex(ValueError, 'source differs'):
                 bind_electric(attempt, {**item, 'config': {**config, 'motor_power_sha256': '0' * 64}})
-            with self.assertRaisesRegex(ValueError, 'independent class review'):
+            with self.assertRaisesRegex(ValueError, 'independent class/type/power review'):
                 bind_electric(attempt, {**item, 'review': {**item['review'],
                     'electric_asset_class_reviewed': False}})
+            with self.assertRaisesRegex(ValueError, 'delivery receipt'):
+                bind_electric(attempt, {**item, 'delivery_receipt': {
+                    **receipt, 'electric_source_binding': {
+                        **receipt['electric_source_binding'], 'blueprint_id': 'vehicle.changed'}}})
+            with self.assertRaisesRegex(ValueError, 'delivery receipt'):
+                bind_electric(attempt, {**item, 'delivery_receipt': {
+                    **receipt, 'human_review_sha256': '0' * 64}})
 
 
 if __name__ == '__main__':

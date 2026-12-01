@@ -76,9 +76,12 @@ def main():
         source_binding = verify_review(lines([review]), positive)
         assert source_binding['source_case_id'] == review['case_id']
         assert positive['rows'][0]['ego_body_vertices_m'] == actors[0]['actors']['ego']['body_xy_m']
+        assert positive['rows'][201]['approaching_traffic'][0]['body_xy_m'] == actors[201]['actors']['approach_1']['body_xy_m']
         (root / 'trace.jsonl').write_bytes(lines(positive['rows']))
         audited = audit(root / 'manifest.json', root / 'trace.jsonl')
         assert audited['passed'] and 150 < audited['first_highway_frame'] < 250
+        assert audited['traffic_actor_ids'] == [2, 3]
+        assert audited['minimum_body_envelope_gap_m'] >= 0
         mutations = {
             'missing_actor': lambda a, f: a[1]['actors'].pop('approach_2'),
             'missing_inventory': lambda a, f: a[1]['all_vehicle_bodies'].pop('3'),
@@ -111,6 +114,20 @@ def main():
                     **review['source_sha256'], 'video_frames.jsonl': '0' * 64}})):
             try:
                 verify_review(lines([altered]), positive)
+            except ValueError as error:
+                rejected[label] = str(error)
+            else:
+                raise AssertionError(label + ' unexpectedly passed')
+        for label, change in (
+                ('bridged_traffic_missing', lambda rows: rows[201]['approaching_traffic'].pop()),
+                ('bridged_traffic_stale_frame', lambda rows: rows[201]['approaching_traffic'][0].update(native_frame=999)),
+                ('bridged_traffic_identity_swap', lambda rows: rows[201]['approaching_traffic'][0].update(actor_id=99)),
+                ('bridged_traffic_speed_changed', lambda rows: rows[201]['approaching_traffic'][0].update(speed_mps=99))):
+            altered = copy.deepcopy(positive['rows'])
+            change(altered)
+            (root / 'trace.jsonl').write_bytes(lines(altered))
+            try:
+                audit(root / 'manifest.json', root / 'trace.jsonl')
             except ValueError as error:
                 rejected[label] = str(error)
             else:

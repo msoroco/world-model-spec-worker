@@ -136,3 +136,54 @@ class ElectricFinalizeTests(unittest.TestCase):
         self.write_sources()
         with self.assertRaisesRegex(ValueError, 'loadable asset source reference'):
             validate_electric_recording(self.root)
+
+    def test_native_shaped_mounted_operator_source_join(self):
+        asset = self.root / 'fixture.uasset'
+        asset.write_bytes(b'Synthetic source gate test asset only.')
+        source = self.root / 'asset-source.txt'
+        source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        asset_ref = {'path': asset.name,
+                     'sha256': hashlib.sha256(asset.read_bytes()).hexdigest()}
+        finding = {'source_path': source.name, 'source_sha256': source_digest,
+                   'locator': 'synthetic review fixture', 'finding': 'synthetic only'}
+        mount = {'source_path': source.name, 'source_sha256': source_digest,
+                 'locator': 'synthetic rider position',
+                 'offset_xyz_m': [0, 0, 1], 'yaw_deg': 0}
+        review = self.config['electric_asset_review']
+        review.update(source_kind='reviewed_native_asset', reviewer='synthetic fixture',
+                      review_date='2026-12-01', classification_conclusion='electric_scooter',
+                      power_source_evidence=finding,
+                      device_geometry_evidence=finding, rider_mount=mount,
+                      loadable_asset_source_ref=asset_ref)
+        review['source_refs'].append(asset_ref)
+        self.config['controlled_behavior'] = 'mounted_sidewalk'
+        self.context.update(controlled_behavior='mounted_sidewalk',
+                            operator_actor_id=43,
+                            operator_blueprint_id='walker.pedestrian.0001',
+                            operator_attachment_mode='rigid_relative',
+                            operator_mount_review=mount)
+        bound = self.context['electric_asset_binding']
+        bound.update(review_sha256=review_digest(review),
+                     review_source_sha256={source.name: source_digest,
+                                           asset.name: asset_ref['sha256']},
+                     loadable_asset_source_ref=asset_ref)
+        self.provenance.update(diagnostic_fixture=False, provenance_kind='native',
+                               controlled_behavior='mounted_sidewalk',
+                               electric_asset_binding=bound)
+        self.row.update(controlled_behavior='mounted_sidewalk',
+                        operator_actor_id=43,
+                        operator_blueprint_id='walker.pedestrian.0001',
+                        operator_xy_m=[0, 0])
+        self.write_sources()
+        result = validate_electric_recording(self.root)
+        self.assertEqual(result['operator_actor_id'], 43)
+        self.assertFalse(result['physical_acceptance_claimed'])
+        self.row['operator_actor_id'] = 99
+        self.write_sources()
+        with self.assertRaisesRegex(ValueError, 'operator pose and actor join'):
+            validate_electric_recording(self.root)
+        self.row['operator_actor_id'] = 43
+        self.context['operator_mount_review'] = {**mount, 'yaw_deg': 5}
+        self.write_sources()
+        with self.assertRaisesRegex(ValueError, 'rider mount review differs'):
+            validate_electric_recording(self.root)

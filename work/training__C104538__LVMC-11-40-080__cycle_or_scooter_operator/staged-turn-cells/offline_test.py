@@ -319,11 +319,22 @@ class SourcePreflightTest(unittest.TestCase):
         exit_heading = 90 if behavior == 'obey' else (0 if direction == 'right' else 180)
         native = [{'native_heading_deg': 90 if i < 300 else exit_heading,
                    'native_center_xy_m': route[i],
-                   'native_road_id': 1 if i < 310 else exit_road} for i in range(600)]
+                   'native_road_id': 1 if i <= 220 else
+                                     (11 if behavior == 'obey' else 12) if i < 300 else
+                                     exit_road} for i in range(600)]
         measured = assess_geometry(native, config)
         self.assertTrue(measured['engineering_geometry_matched'])
         self.assertTrue(measured['continuous_original_trajectory_checked'])
+        self.assertEqual(measured['connector_road_id'], 11 if behavior == 'obey' else 12)
         self.assertFalse(measured['official_sign_authorization_verified'])
+        native[250]['native_road_id'] = 1
+        for row in native:
+            if row['native_road_id'] == (11 if behavior == 'obey' else 12):
+                row['native_road_id'] = 1
+        with self.assertRaisesRegex(ValueError, 'junction connector'):
+            assess_geometry(native, config)
+        for row in native[221:300]:
+            row['native_road_id'] = 11 if behavior == 'obey' else 12
         retained = native[300]['native_center_xy_m']
         native[300]['native_center_xy_m'] = [60.0, 60.0]
         with self.assertRaisesRegex(ValueError, 'trajectory has a discontinuity'):
@@ -353,7 +364,9 @@ class SourcePreflightTest(unittest.TestCase):
             exit_heading = 90 if behavior == 'obey' else (0 if direction == 'right' else 180)
             return [{'native_heading_deg': 90 if i < 300 else exit_heading,
                      'native_center_xy_m': row['body_center_xy_m'],
-                     'native_road_id': 1 if i < 310 else exit_road}
+                     'native_road_id': 1 if i <= 220 else
+                                       (11 if behavior == 'obey' else 12) if i < 300 else
+                                       exit_road}
                     for i, row in enumerate(rows)]
         obey, turn = source('obey'), source('turn')
         obey_config = {**config, 'behavior': 'obey'}
