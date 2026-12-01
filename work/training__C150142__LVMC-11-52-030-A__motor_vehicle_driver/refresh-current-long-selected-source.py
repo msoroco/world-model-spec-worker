@@ -44,8 +44,9 @@ def stage(prior, output):
     manifest = read(manifest_path)
     entry = next(item for item in manifest["cases"]
                  if item["case_id"] == old_selection["case_id"])
-    candidate = next(item for item in entry["candidates"]
-                     if item["id"] == old_selection["candidate_id"])
+    candidate = (entry if old_selection["candidate_id"] == "primary" else
+                 next(item for item in entry["candidates"]
+                      if item["id"] == old_selection["candidate_id"]))
     old_construction = read(old_positive / "construction.json")
     new_construction_path = HERE / candidate["construction"]
     new_construction = read(new_construction_path)
