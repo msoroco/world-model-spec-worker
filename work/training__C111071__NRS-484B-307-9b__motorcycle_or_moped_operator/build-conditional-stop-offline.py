@@ -1,4 +1,4 @@
-"""Materialize exact, unselected stop-reference Native offline bundles."""
+"""Materialize exact selected stop-reference Native primary and fallback bundles."""
 
 import hashlib
 import json
@@ -27,13 +27,15 @@ def sha(path):
 
 def main():
     baseline = json.loads((HERE / 'selected-native/probe_1/construction.json').read_text())
+    proposals = {case['case_id']: case for case in
+                 json.loads((HERE / 'proposals/cases.json').read_text())['cases']}
     entries = []
     for suffix, road_path in SUFFIXES.items():
         case_id = HERE.name + '__' + suffix
         construction = {key: baseline[key] for key in (
             'law_id', 'cell_id', 'actor', 'recording_description', 'entrypoint')}
         construction['case_id'] = case_id
-        construction['status'] = 'conditional_cpu_offline_unselected'
+        construction['status'] = 'selected_delivery_cpu_in_progress'
         files = []
         for item in baseline['files']:
             name = item['path']
@@ -41,7 +43,8 @@ def main():
                 config = json.loads(item['content'])
                 config.update(case_id=case_id, selected_case_id=case_id,
                               supported_case_ids=[case_id], case_variant='two_cycles',
-                              status='conditional_cpu_offline_unselected')
+                              status='selected_delivery_cpu_in_progress',
+                              case=proposals[case_id])
                 files.append({'path': name, 'content': json.dumps(config, indent=2) + '\n'})
             elif name == 'authored-road.xodr':
                 path = HERE / road_path
@@ -116,12 +119,23 @@ def main():
         target = HERE / 'conditional-stop' / suffix / 'construction.json'
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(construction, indent=2) + '\n')
+        fallback = json.loads(json.dumps(construction))
+        live = next(item for item in fallback['files'] if item['path'] == 'live_capture.py')
+        spawn = 'ego = world.spawn_actor(ego_bp, carla.Transform(\n            carla.Location(x=1.75, y=-30, z=1)'
+        if live['content'].count(spawn) != 1:
+            raise ValueError('Fallback spawn insertion point differs')
+        live['content'] = live['content'].replace(spawn, spawn.replace('y=-30', 'y=-28'))
+        fallback_path = HERE / 'conditional-stop' / suffix / 'fallback1-construction.json'
+        fallback_path.write_text(json.dumps(fallback, indent=2) + '\n')
         entries.append({'case_id': case_id, 'kind': 'delivery', 'id': 'primary',
                         'construction': str(target.relative_to(HERE / 'conditional-stop')),
-                        'construction_sha256': sha(target)})
+                        'construction_sha256': sha(target),
+                        'candidates': [{'id': 'fallback1',
+                                        'construction': str(fallback_path.relative_to(HERE / 'conditional-stop')),
+                                        'construction_sha256': sha(fallback_path)}]})
     manifest = {'format': 'worker-execution-manifest', 'assignment_id': HERE.name,
                 'runtime_manifest_sha256': sha(REPO / 'runtime/SOURCE-MANIFEST.json'),
-                'status': 'conditional_cpu_offline_unselected', 'cases': entries}
+                'status': 'selected_delivery_cpu_in_progress', 'cases': entries}
     target = HERE / 'conditional-stop/conditional-execution-manifest.json'
     target.write_text(json.dumps(manifest, indent=2) + '\n')
     print(json.dumps({'cases': len(entries), 'manifest_sha256': sha(target)}))

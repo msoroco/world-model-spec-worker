@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -80,14 +81,36 @@ def stage(staged, full_map, attempt):
         target = attempt / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
+    native = staged / 'capture/native'
+    if sha(native / 'frames.jsonl') != expected['capture/native/frames.jsonl']:
+        raise ValueError('Native frame index differs from retained source')
+    if sum(1 for _ in (native / 'frames.jsonl').open()) != 36122:
+        raise ValueError('Native frame index length differs')
+    shutil.copytree(native, attempt / 'capture/native', copy_function=os.link)
     compact_trace_sha = sha(attempt / 'trace.jsonl')
     expand_trace(staged, attempt / 'full-trace.jsonl')
     (attempt / 'full-trace.jsonl').replace(attempt / 'trace.jsonl')
     for name in ('statutory-context.json', 'native-map-readback.json'):
         shutil.copyfile(HERE / 'current-staged-long-static-source' / name,
                         attempt / name)
+    shutil.copyfile(attempt / 'red-curb-road.xodr', attempt / 'road.xodr')
     shutil.copyfile(full_map, attempt / 'video_frames.jsonl')
     shutil.copytree(staged / 'segments', attempt / 'segments')
+    capture = attempt / 'capture'
+    (capture / 'recorder_info.txt').write_text(
+        'Synthetic CPU diagnostic; CARLA recorder did not run.\n'
+        'Create 1: vehicle.mitsubishi.fusorosa\n'
+        'Create 2: walker.pedestrian.0001\n')
+    capture_manifest = {
+        'extraction_confirmed': True,
+        'frames': 36122,
+        'acquisition': 'synthetic_cpu_fixture',
+        'observation_contract_version': 2,
+        'required_observations': [],
+        'sources': {'road.xodr': sha(attempt / 'road.xodr'),
+                    'trace.jsonl': sha(attempt / 'trace.jsonl')},
+    }
+    (capture / 'manifest.json').write_text(json.dumps(capture_manifest, indent=2) + '\n')
     probes = {}
     for view in VIEWS:
         source = attempt / (view + '.mkv')
@@ -109,6 +132,8 @@ def stage(staged, full_map, attempt):
             'full_frame_map_sha256': sha(full_map),
             'compact_trace_sha256': compact_trace_sha,
             'full_trace_sha256': sha(attempt / 'trace.jsonl'),
+            'native_frame_index_sha256': sha(capture / 'native/frames.jsonl'),
+            'capture_manifest_sha256': sha(capture / 'manifest.json'),
             'staged_source_sha256': {name: sha(staged / name) for name in SOURCES},
             'camera_playlist_sha256': {view: sha(staged / (view + '.mkv'))
                                        for view in VIEWS},

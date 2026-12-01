@@ -90,18 +90,26 @@ def run():
                               'comparison_or_standard': 'original imported-map reference and full-body halt before it',
                               'target_value_or_branch': branch})
             row['variable_assignments']['source_reviewed_stop_reference'] = {
-                'kind': 'environment', 'value': suffix}
+                'kind': 'world_setup', 'value': suffix}
             row['recording_description'] = read(HERE / 'conditional-stop' / suffix / 'construction.json')['recording_description']
             doc['cases'].append(row)
+        for row in doc['cases']:
+            suffix = row['case_id'].split('__')[-1]
+            row['variable_assignments']['source_reviewed_stop_reference'] = {
+                'kind': 'world_setup',
+                'value': suffix if suffix in VARIANTS else 'marked_reference'}
         write(path, doc)
     bindings_path = HERE / 'proposals/bindings.json'
     bindings = read(bindings_path)
     if not any(x['name'] == 'source_reviewed_stop_reference'
                for x in bindings['variable_parameters']):
         bindings['variable_parameters'].append({
-            'name': 'source_reviewed_stop_reference', 'kind': 'environment',
+            'name': 'source_reviewed_stop_reference', 'kind': 'world_setup',
             'range_or_domain': 'source-reviewed sign-only or absence-of-all-reference branch',
             'used_by_laws': [assigned['law_id']]})
+    for variable in bindings['variable_parameters']:
+        if variable['name'] == 'source_reviewed_stop_reference':
+            variable['kind'] = 'world_setup'
     write(bindings_path, bindings)
     index_path = HERE / 'proposals/semantic-index.json'
     index = read(index_path)
@@ -132,7 +140,15 @@ def run():
                                       'output_schema': 'c111071-saved-finalizer-report-v1'},
             'candidate_risk': {'status': 'physical',
                                'reason': 'Imported sign or absent reference may change the achievable full-body stop'},
-            'candidates': [],
+            'candidates': [{
+                'id': 'fallback1',
+                'construction': str((HERE / 'conditional-stop' / row['candidates'][0]['construction']).relative_to(HERE)),
+                'construction_sha256': row['candidates'][0]['construction_sha256'],
+                'trigger': {'source': 'original Native full-body approach readback',
+                            'metric': 'initial reference distance and safe stop progress within 600 frames',
+                            'failure_condition': 'primary spawn fails to reach source-reviewed boundary with enough stopping room'},
+                'changed_knobs': ['motorcycle initial longitudinal spawn y -30 m to -28 m, preserving exact cell and capture contract'],
+            }],
             'native_handoff': {'python_env_var': 'CARLA_PYTHON',
                                'host_env_var': 'CARLA_HOST', 'port_env_var': 'CARLA_PORT'},
         })
