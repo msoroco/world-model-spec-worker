@@ -40,6 +40,34 @@ def require(value, message: str) -> None:
         raise ValueError(message)
 
 
+def original_body_conflict(native: dict, crosswalk_y: float, junction_y: float) -> bool:
+    """Conservative occupancy from retained participant bodies, independent of review."""
+    participants = native.get("other_participant_original_readback")
+    require(isinstance(participants, list),
+            "Conditional turn original participant body stream absent")
+    occupied = False
+    for actor in participants:
+        require(isinstance(actor, dict) and type(actor.get("actor_id")) is int and
+                isinstance(actor.get("type_id"), str),
+                "Conditional turn original participant identity absent")
+        vertices = actor.get("body_vertices_m")
+        require(isinstance(vertices, list) and len(vertices) == 8 and all(
+            isinstance(vertex, list) and len(vertex) == 3 and all(
+                type(value) in (int, float) and math.isfinite(value) for value in vertex)
+            for vertex in vertices),
+            "Conditional turn original participant body absent")
+        xs = [vertex[0] for vertex in vertices]
+        ys = [vertex[1] for vertex in vertices]
+        kind = actor["type_id"]
+        if kind.startswith("walker.pedestrian."):
+            occupied |= (max(xs) >= -3.5 and min(xs) <= 3.5 and
+                         max(ys) >= crosswalk_y - 1 and min(ys) <= crosswalk_y + 1)
+        elif kind.startswith("vehicle."):
+            occupied |= (max(xs) >= -7 and min(xs) <= 7 and
+                         max(ys) >= junction_y and min(ys) <= -junction_y)
+    return occupied
+
+
 def measure_attempt(attempt: Path, diagnostic: bool = False) -> dict:
     attempt = Path(attempt)
     map_bytes, binding = construct()
@@ -51,6 +79,11 @@ def measure_attempt(attempt: Path, diagnostic: bool = False) -> dict:
     require(reference_object is not None, "Conditional turn source stop marking absent")
     stop_y = approach_origin + float(reference_object.get("s"))
     junction_y = approach_origin + float(approach.get("length"))
+    crosswalk = approach.find("objects/object[@id='501']")
+    require(crosswalk is not None and float(crosswalk.get("length")) == 2 and
+            float(crosswalk.get("width")) == 7,
+            "Conditional turn source adjacent crosswalk absent")
+    crosswalk_y = approach_origin + float(crosswalk.get("s"))
     exit_road = road_root.find("road[@id='2']")
     exit_geometry = exit_road.find("planView/geometry")
     exit_lane = exit_road.find("lanes/laneSection/right/lane[@id='-1']/width")
@@ -90,6 +123,22 @@ def measure_attempt(attempt: Path, diagnostic: bool = False) -> dict:
             survey.get("connector_lane_id") == -1 and
             survey.get("governing_face") == EGO_FACE,
             "Conditional turn imported map survey differs")
+    signal_actors = survey.get("signal_actors")
+    devices = survey.get("nearby_imported_devices")
+    expected_heads = {"red": "601", "arrow": "602", "cross": "603"}
+    require(isinstance(signal_actors, list) and len(signal_actors) == 3 and
+            isinstance(devices, list) and
+            survey.get("other_device_prohibition_review_required") is True and
+            {row.get("role"): str(row.get("opendrive_id"))
+             for row in signal_actors if isinstance(row, dict)} == expected_heads and
+            all(type(row.get("id")) is int and
+                str(row.get("type_id", "")).startswith("traffic.traffic_light")
+                for row in signal_actors) and
+            len({row["id"] for row in signal_actors}) == 3 and
+            all(any(device.get("actor_id") == row["id"] and
+                    device.get("type_id") == row["type_id"] for device in devices
+                    if isinstance(device, dict)) for row in signal_actors),
+            "Conditional turn governing signal inventory absent or inconsistent")
     raw = rows(attempt / "native_raw_readback.jsonl")
     frames = rows(attempt / "video_frames.jsonl")
     lawful = review.get("lawful_conflict_by_frame")
@@ -99,6 +148,7 @@ def measure_attempt(attempt: Path, diagnostic: bool = False) -> dict:
     samples, turn_rows = [], []
     prior_exit_station = None
     prior_exit_speed = None
+    body_occupied_frames = []
     first_native = raw[0].get("native_frame")
     require(type(first_native) is int, "Conditional turn first Native frame absent")
     for index, (native, frame, participant) in enumerate(zip(raw, frames, lawful)):
@@ -150,6 +200,10 @@ def measure_attempt(attempt: Path, diagnostic: bool = False) -> dict:
                               relation["entered_intersection_by_body"], True, False,
                               participant["pedestrians_in_crosswalk"],
                               participant["lawful_traffic_conflict"]))
+        if original_body_conflict(native, crosswalk_y, junction_y):
+            body_occupied_frames.append(index)
+            require(not relation["entered_intersection_by_body"],
+                    "Conditional turn entered with original participant body conflict")
         if native.get("road_id") == 15:
             require(native.get("x_m") == center[0] and native.get("y_m") == center[1],
                     "Conditional turn path differs from original actor center")
@@ -200,6 +254,7 @@ def measure_attempt(attempt: Path, diagnostic: bool = False) -> dict:
             "source_review_sha256": digest(attempt / "source-review.json"),
             "frozen_binding": binding, "cycle_measurement": cycle,
             "turn_motion": motion, "actor_eligible_binding_verified": False,
+            "original_body_conflict_frames": body_occupied_frames,
             "camera_pixels_reviewed": False, "physical_completion_claimed": False,
             "legal_verdict_claimed": False}
 

@@ -23,8 +23,55 @@ def digest(path):
     return value.hexdigest()
 
 
-def audit(attempt, *, dimensions=None):
+def verify_native_capture(attempt):
+    """Bind a reused source to a closed original Native acquisition."""
     attempt = Path(attempt).resolve()
+    provenance_path = attempt / 'acquisition-provenance.json'
+    seal_path = attempt / 'capture-seal.json'
+    if not provenance_path.is_file() or not seal_path.is_file():
+        raise ValueError('Original Native capture provenance or seal missing')
+    provenance = json.loads(provenance_path.read_text())
+    seal = json.loads(seal_path.read_text())
+    if (provenance.get('provenance_kind') not in ('native', 'original_native') or
+            provenance.get('diagnostic_fixture') is not False or
+            seal.get('format') != 'worker-sealed-capture' or
+            seal.get('provenance_kind') != 'native' or
+            seal.get('diagnostic_fixture') is not False or
+            seal.get('frames') != 600 or
+            seal.get('events') != ['capture_finished', 'encoders_closed',
+                                   'restoration_verified'] or
+            seal.get('restoration', {}).get('restored') is not True or
+            any(seal.get('encoder_exit_codes', {}).get(view) != 0 for view in VIEWS)):
+        raise ValueError('Original Native capture closure incomplete')
+    sources = seal.get('sources')
+    required = {'acquisition-provenance.json', 'config.json',
+                'private-entry-context.json', 'private-entry-actors.jsonl',
+                'video_frames.jsonl', 'trace.jsonl', 'private-entry-review.json',
+                *(view + '.mkv' for view in VIEWS)}
+    if not isinstance(sources, dict) or not required.issubset(sources):
+        raise ValueError('Original Native capture source inventory missing')
+    for name, source_sha in sources.items():
+        relative = Path(name)
+        path = (attempt / relative).resolve()
+        if (relative.is_absolute() or attempt not in path.parents or
+                not path.is_file() or path.is_symlink() or digest(path) != source_sha):
+            raise ValueError('Sealed original source changed: ' + name)
+    config = json.loads((attempt / 'config.json').read_text())
+    context = json.loads((attempt / 'private-entry-context.json').read_text())
+    case = config.get('case_id')
+    if (not isinstance(case, str) or not case.startswith(
+            'training__C177626__NRS-484B-260__motor_vehicle_driver__') or
+            context.get('case_id') != case or
+            context.get('source_kind') != 'original_native_private_way_entry'):
+        raise ValueError('Sealed original private-entry case identity differs')
+    return {'capture_seal_sha256': digest(seal_path),
+            'acquisition_provenance_sha256': digest(provenance_path),
+            'sealed_source_count': len(sources), 'case_id': case}
+
+
+def audit(attempt, *, dimensions=None, native_required=False):
+    attempt = Path(attempt).resolve()
+    native_binding = verify_native_capture(attempt) if native_required else None
     review_path = attempt / 'private-entry-review.json'
     if not review_path.is_file():
         raise ValueError('Original private-entry source review missing')
@@ -35,6 +82,8 @@ def audit(attempt, *, dimensions=None):
             'training__C177626__NRS-484B-260__motor_vehicle_driver__') or
             not isinstance(expected, dict)):
         raise ValueError('Original private-entry case or source review missing')
+    if native_binding is not None and native_binding['case_id'] != case:
+        raise ValueError('Reviewed private-entry case differs from sealed Native case')
     dimensions = PROFILE if dimensions is None else dimensions
     if set(dimensions) != set(VIEWS):
         raise ValueError('Four camera dimensions required')
@@ -92,7 +141,10 @@ def audit(attempt, *, dimensions=None):
         sources[view] = {'sha256': source_sha, 'frames': 600,
                          'dimensions': list(size), 'rate_hz': 20,
                          'frame_timestamps_verified': True, 'duration_s': 30}
-    return {'format': 'nrs-484b-410-conditional-entry-media-audit-v1',
+    result = {'format': 'nrs-484b-410-conditional-entry-media-audit-v1',
             'source_case_id': case, 'source_review_sha256': digest(review_path),
             'cameras': sources, 'full_video_decode': True,
             'actual_pixels_visible': False, 'physical_acceptance_claimed': False}
+    if native_binding is not None:
+        result['native_capture_binding'] = native_binding
+    return result

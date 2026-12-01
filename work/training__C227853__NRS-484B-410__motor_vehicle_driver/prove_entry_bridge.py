@@ -149,7 +149,7 @@ def main():
         missing_media = subprocess.run(saved_command(root / 'manifest.json', review_path,
                                           root / 'missing-media-output.json', root),
                                        text=True, capture_output=True)
-        assert missing_media.returncode != 0 and 'camera file missing' in missing_media.stderr
+        assert missing_media.returncode != 0 and 'provenance or seal missing' in missing_media.stderr
         changed_review = copy.deepcopy(review)
         changed_review['source_sha256']['private-entry-actors.jsonl'] = '0' * 64
         bad_review_path = root / 'bad-review.json'

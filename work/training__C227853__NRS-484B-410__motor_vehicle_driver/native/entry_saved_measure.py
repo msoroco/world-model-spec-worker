@@ -37,7 +37,7 @@ def measure(actors_path, frame_map_path, source_review_path, manifest_path, outp
                           'private-entry-review.json': source_review_path}
         if any((attempt / name).resolve() != path for name, path in expected_files.items()):
             raise ValueError('Entry measurement sources differ from original attempt')
-        media = audit_media(attempt)
+        media = audit_media(attempt, native_required=True)
     manifest = json.loads(manifest_path.read_text())
     sources = manifest.get('sources')
     names = {'private_origin', 'public_highway', 'boundary', 'pre_movement_review'}

@@ -5,6 +5,7 @@ after each original attempt has a source-bound individual delivery receipt.
 """
 import argparse
 import json
+import math
 from pathlib import Path
 
 from original_comparison_audit import load, sha
@@ -18,6 +19,43 @@ PAIRS = {
     'escooter_pedestrian_yield': ('escooter_signal_yield', 'escooter_no_yield', 'pause_window_frames'),
 }
 SOURCES = ('native_asset', 'legal_class', 'device_type', 'motor_power')
+START_TOLERANCE_M = 0.25
+SHARED_PATH_TOLERANCE_M = 0.5
+SHARED_APPROACH_FRAMES = 80
+
+
+def fixed_original_geometry(a, b):
+    """Check source positions for conditions held fixed across electric attempts."""
+    first, second = a.get('actors'), b.get('actors')
+    if not isinstance(first, list) or not isinstance(second, list) or len(first) != 600 or len(second) != 600:
+        raise ValueError('Electric comparison lacks complete original actor paths')
+    maxima = {'rider_start_m': 0.0, 'pedestrian_start_m': 0.0,
+              'pedestrian_path_m': 0.0, 'rider_approach_m': 0.0}
+    for frame, (left, right) in enumerate(zip(first, second)):
+        if left.get('video_frame') != frame or right.get('video_frame') != frame:
+            raise ValueError('Electric comparison original actor frame order differs')
+        distances = {}
+        for name in ('rider', 'pedestrian'):
+            key = name + '_xyz_m'
+            x, y = left.get(key), right.get(key)
+            if (not isinstance(x, list) or not isinstance(y, list) or len(x) != 3 or len(y) != 3 or
+                    any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)
+                        for v in x + y)):
+                raise ValueError('Electric comparison original actor coordinates invalid')
+            distances[name] = math.dist(x, y)
+        if frame == 0:
+            maxima['rider_start_m'] = distances['rider']
+            maxima['pedestrian_start_m'] = distances['pedestrian']
+        maxima['pedestrian_path_m'] = max(maxima['pedestrian_path_m'], distances['pedestrian'])
+        if frame < SHARED_APPROACH_FRAMES:
+            maxima['rider_approach_m'] = max(maxima['rider_approach_m'], distances['rider'])
+    if maxima['rider_start_m'] > START_TOLERANCE_M or maxima['pedestrian_start_m'] > START_TOLERANCE_M:
+        raise ValueError('Electric comparison changed original start geometry')
+    if maxima['pedestrian_path_m'] > SHARED_PATH_TOLERANCE_M:
+        raise ValueError('Electric comparison changed original pedestrian path')
+    if maxima['rider_approach_m'] > SHARED_PATH_TOLERANCE_M:
+        raise ValueError('Electric comparison changed original shared rider approach')
+    return maxima
 
 
 def bind_electric(attempt, item):
@@ -84,6 +122,7 @@ def compare(pair, a, b):
             {k: v for k, v in bc.items() if k not in ignored} or
             a['road_sha256'] != b['road_sha256'] or a['map'] != b['map']):
         raise ValueError('Electric comparison changed fixed source context')
+    geometry = fixed_original_geometry(a, b)
     am, bm = a['result']['measured_values'], b['result']['measured_values']
     if any(m.get('first_full_ahead_frame') is None for m in (am, bm)):
         raise ValueError('Original electric pass incomplete')
@@ -103,6 +142,9 @@ def compare(pair, a, b):
             'source_result_sha256': [a['source_result_sha256'], b['source_result_sha256']],
             'delivery_receipt_sha256': [a['delivery_receipt_sha256'], b['delivery_receipt_sha256']],
             'electric_evidence_sha256': [a['electric_evidence_sha256'], b['electric_evidence_sha256']],
+            'original_fixed_geometry_max_difference_m': geometry,
+            'start_tolerance_m': START_TOLERANCE_M,
+            'shared_path_tolerance_m': SHARED_PATH_TOLERANCE_M,
             'legal_verdict_claimed': False}
 
 

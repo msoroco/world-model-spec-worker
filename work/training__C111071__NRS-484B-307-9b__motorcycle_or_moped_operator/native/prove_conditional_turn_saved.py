@@ -56,7 +56,15 @@ def fixture(attempt: Path) -> None:
     write(attempt / "map-import-survey.json",
           {"map_sha256": source["map_sha256"], "connector_road_id": 15,
            "connector_lane_id": -1,
-           "governing_face": "circular_red_green_left_arrow"})
+           "governing_face": "circular_red_green_left_arrow",
+           "other_device_prohibition_review_required": True,
+           "signal_actors": [{"role": role, "opendrive_id": id_, "id": 600 + i,
+                              "type_id": "traffic.traffic_light"}
+                             for i, (role, id_) in enumerate((
+                                 ("red", "601"), ("arrow", "602"), ("cross", "603")))],
+           "nearby_imported_devices": [{"actor_id": 600 + i,
+                                         "type_id": "traffic.traffic_light"}
+                                        for i in range(3)]})
     raw, frames, lawful = [], [], []
     turn_speed = source["length_m"] / (74 * .05)
     for index in range(600):
@@ -86,6 +94,7 @@ def fixture(attempt: Path) -> None:
                     "center_m": [x, y, .5], "body_vertices_m": body,
                     "connector_s_m": station, "x_m": x, "y_m": y,
                     "heading_rad": heading,
+                    "other_participant_original_readback": [],
                     "yaw_rate_radps": source["curvature_per_m"] * turn_speed if turn else 0.0})
         frames.append({"native_frame": native_frame, "carla_frame": native_frame,
                        "video_frame": index, "time_s": index / 20,
@@ -140,6 +149,16 @@ def prove() -> dict:
 
         reject("stale_review", stale_review)
         reject("changed_map", lambda p: (p / "road.xodr").write_bytes(b"changed"))
+        def mutate_survey(path: Path, key: str, value) -> None:
+            survey_path = path / "map-import-survey.json"
+            survey = json.loads(survey_path.read_text())
+            survey[key] = value
+            write(survey_path, survey)
+            refresh_review(path)
+        reject("missing_signal_inventory", lambda p: mutate_survey(p, "signal_actors", []))
+        reject("missing_device_inventory", lambda p: mutate_survey(p, "nearby_imported_devices", []))
+        reject("unreviewed_prohibiting_device", lambda p: mutate_survey(
+            p, "other_device_prohibition_review_required", False))
 
         def mutate_raw(path: Path, frame: int, field: str, value) -> None:
             raw_path = path / "native_raw_readback.jsonl"
@@ -156,6 +175,21 @@ def prove() -> dict:
         reject("exit_off_lane", lambda p: mutate_raw(p, 350, "center_m", [10.0, 5.0, .5]))
         reject("exit_wrong_heading", lambda p: mutate_raw(p, 350, "heading_rad", .5))
         reject("exit_speed_progress", lambda p: mutate_raw(p, 350, "speed_mps", 0.0))
+        reject("missing_participant_stream", lambda p: mutate_raw(
+            p, 250, "other_participant_original_readback", None))
+        def occupant(kind: str, x: float, y: float) -> list[dict]:
+            return [{"actor_id": 90, "type_id": kind,
+                     "body_vertices_m": [[x + dx, y + dy, z] for dx in (-.2, .2)
+                                          for dy in (-.2, .2) for z in (0, 1)]}]
+        reject("pedestrian_body_at_entry", lambda p: mutate_raw(
+            p, 250, "other_participant_original_readback",
+            occupant("walker.pedestrian.0001", 0, -10)))
+        reject("traffic_body_at_entry", lambda p: mutate_raw(
+            p, 250, "other_participant_original_readback",
+            occupant("vehicle.audi.a2", 0, 0)))
+        reject("malformed_participant_body", lambda p: mutate_raw(
+            p, 250, "other_participant_original_readback",
+            [{"actor_id": 90, "type_id": "vehicle.audi.a2", "body_vertices_m": []}]))
         reject("changed_body_vertices", lambda p: mutate_raw(p, 100, "body_vertices_m",
                                                              [[0.0, 0.0, 0.0]] * 8))
         reject("early_entry", lambda p: mutate_raw(p, 130, "road_relation_from_original_body",
@@ -170,7 +204,7 @@ def prove() -> dict:
             write(review_path, review)
 
         reject("occupied_entry", changed_participant)
-        if len(rejected) != 14:
+        if len(rejected) != 21:
             raise AssertionError("Conditional turn rejection count differs")
         return {"format": "c111071-conditional-turn-saved-proof-v1",
                 "selected": False, "positive": {

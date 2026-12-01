@@ -39,6 +39,10 @@ class ElectricComparisonChecks(unittest.TestCase):
                 def item(config, measured):
                     return {'config': config, 'result': {'measured_values': measured},
                             'road_sha256': 'road', 'map': {'lane_id': -2},
+                            'actors': [{'video_frame': frame,
+                                        'rider_xyz_m': [float(frame), 0.0, 0.0],
+                                        'pedestrian_xyz_m': [100.0, 0.0, 0.0]}
+                                       for frame in range(600)],
                             'source_result_sha256': 'result',
                             'delivery_receipt_sha256': 'receipt',
                             'electric_evidence_sha256': 'electric'}
@@ -52,6 +56,23 @@ class ElectricComparisonChecks(unittest.TestCase):
                     compare(pair, a, {**b, 'config': {**cb, changed: ca[changed]}})
                 with self.assertRaisesRegex(ValueError, 'exact plan'):
                     compare(pair, a, {**b, 'config': {**cb, 'target_request': ca['target_request']}})
+                self.assertIn('original_fixed_geometry_max_difference_m', compare(pair, a, b))
+                for frame, key, error in ((0, 'rider_xyz_m', 'start geometry'),
+                                          (0, 'pedestrian_xyz_m', 'start geometry'),
+                                          (300, 'pedestrian_xyz_m', 'pedestrian path'),
+                                          (40, 'rider_xyz_m', 'shared rider approach')):
+                    with self.subTest(pair=pair, frame=frame, key=key):
+                        changed_rows = [dict(row) for row in b['actors']]
+                        changed_rows[frame][key] = [500.0, 0.0, 0.0]
+                        with self.assertRaisesRegex(ValueError, error):
+                            compare(pair, a, {**b, 'actors': changed_rows})
+                changed_rows = [dict(row) for row in b['actors']]
+                changed_rows[300]['rider_xyz_m'] = [900.0, 0.0, 0.0]
+                self.assertTrue(compare(pair, a, {**b, 'actors': changed_rows})['passed'])
+                changed_rows = [dict(row) for row in b['actors']]
+                changed_rows[100]['pedestrian_xyz_m'] = [float('nan'), 0.0, 0.0]
+                with self.assertRaisesRegex(ValueError, 'coordinates invalid'):
+                    compare(pair, a, {**b, 'actors': changed_rows})
 
     def test_electric_binding_rejects_stale_actor_and_source(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:

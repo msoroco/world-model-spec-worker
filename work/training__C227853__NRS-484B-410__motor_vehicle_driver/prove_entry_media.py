@@ -47,6 +47,81 @@ def main():
         assert positive['full_video_decode'] and len(positive['cameras']) == 4
         assert not positive['actual_pixels_visible'] and not positive['physical_acceptance_claimed']
         errors = {}
+        errors['missing_native_seal'] = rejected('missing_native_seal',
+            lambda: audit(root, dimensions=small, native_required=True),
+            'provenance or seal missing')
+        for name in ('private-entry-actors.jsonl', 'video_frames.jsonl', 'trace.jsonl'):
+            (root / name).write_text('Synthetic source for seal check.\n')
+        provenance = {'provenance_kind': 'native', 'diagnostic_fixture': False}
+        provenance_path = root / 'acquisition-provenance.json'
+        provenance_path.write_text(json.dumps(provenance, sort_keys=True) + '\n')
+        (root / 'config.json').write_text(json.dumps({'case_id': review['case_id']}) + '\n')
+        (root / 'private-entry-context.json').write_text(json.dumps({
+            'case_id': review['case_id'],
+            'source_kind': 'original_native_private_way_entry'}) + '\n')
+        sealed_names = ('acquisition-provenance.json', 'config.json',
+                        'private-entry-context.json', 'private-entry-actors.jsonl',
+                        'video_frames.jsonl', 'trace.jsonl', 'private-entry-review.json',
+                        *(view + '.mkv' for view in VIEWS))
+        seal = {'format': 'worker-sealed-capture', 'provenance_kind': 'native',
+                'diagnostic_fixture': False, 'frames': 600,
+                'events': ['capture_finished', 'encoders_closed', 'restoration_verified'],
+                'restoration': {'restored': True},
+                'encoder_exit_codes': {view: 0 for view in VIEWS},
+                'sources': {name: hashlib.sha256((root / name).read_bytes()).hexdigest()
+                            for name in sealed_names}}
+        seal_path = root / 'capture-seal.json'
+        seal_path.write_text(json.dumps(seal, sort_keys=True) + '\n')
+        native_positive = audit(root, dimensions=small, native_required=True)
+        assert native_positive['native_capture_binding']['sealed_source_count'] == len(sealed_names)
+        assert native_positive['native_capture_binding']['case_id'] == review['case_id']
+        changed_context = {'case_id': review['case_id'] + '_changed',
+                           'source_kind': 'original_native_private_way_entry'}
+        (root / 'private-entry-context.json').write_text(json.dumps(changed_context) + '\n')
+        seal['sources']['private-entry-context.json'] = hashlib.sha256(
+            (root / 'private-entry-context.json').read_bytes()).hexdigest()
+        seal_path.write_text(json.dumps(seal, sort_keys=True) + '\n')
+        errors['changed_sealed_case'] = rejected('changed_sealed_case',
+            lambda: audit(root, dimensions=small, native_required=True),
+            'case identity differs')
+        (root / 'private-entry-context.json').write_text(json.dumps({
+            'case_id': review['case_id'],
+            'source_kind': 'original_native_private_way_entry'}) + '\n')
+        seal['sources']['private-entry-context.json'] = hashlib.sha256(
+            (root / 'private-entry-context.json').read_bytes()).hexdigest()
+        seal_path.write_text(json.dumps(seal, sort_keys=True) + '\n')
+        changed_review = dict(review, case_id=review['case_id'] + '_changed')
+        review_path.write_text(json.dumps(changed_review, sort_keys=True) + '\n')
+        seal['sources']['private-entry-review.json'] = hashlib.sha256(
+            review_path.read_bytes()).hexdigest()
+        seal_path.write_text(json.dumps(seal, sort_keys=True) + '\n')
+        errors['reviewed_case_differs'] = rejected('reviewed_case_differs',
+            lambda: audit(root, dimensions=small, native_required=True),
+            'Reviewed private-entry case differs')
+        review_path.write_text(json.dumps(review, sort_keys=True) + '\n')
+        seal['sources']['private-entry-review.json'] = hashlib.sha256(
+            review_path.read_bytes()).hexdigest()
+        seal_path.write_text(json.dumps(seal, sort_keys=True) + '\n')
+        seal['restoration']['restored'] = False
+        seal_path.write_text(json.dumps(seal, sort_keys=True) + '\n')
+        errors['failed_native_restoration'] = rejected('failed_native_restoration',
+            lambda: audit(root, dimensions=small, native_required=True),
+            'capture closure incomplete')
+        seal['restoration']['restored'] = True
+        seal['sources']['trace.jsonl'] = '0' * 64
+        seal_path.write_text(json.dumps(seal, sort_keys=True) + '\n')
+        errors['changed_sealed_trace'] = rejected('changed_sealed_trace',
+            lambda: audit(root, dimensions=small, native_required=True),
+            'Sealed original source changed')
+        seal['sources']['trace.jsonl'] = hashlib.sha256((root / 'trace.jsonl').read_bytes()).hexdigest()
+        seal_path.write_text(json.dumps(seal, sort_keys=True) + '\n')
+        provenance['diagnostic_fixture'] = True
+        provenance_path.write_text(json.dumps(provenance, sort_keys=True) + '\n')
+        errors['diagnostic_native_provenance'] = rejected('diagnostic_native_provenance',
+            lambda: audit(root, dimensions=small, native_required=True),
+            'capture closure incomplete')
+        provenance['diagnostic_fixture'] = False
+        provenance_path.write_text(json.dumps(provenance, sort_keys=True) + '\n')
         saved = (root / 'overview.mkv').read_bytes()
         (root / 'overview.mkv').write_bytes(saved + b'damaged-tail')
         errors['stale_camera_hash'] = rejected('stale_camera_hash',

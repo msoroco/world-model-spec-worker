@@ -98,6 +98,8 @@ def check_original_microphone(attempt, result):
         raise ValueError('Original electric microphone source is not live raw PCM')
     source(attempt, metadata['pcm_path'])
     receipt = validate_microphone_source(attempt)
+    if receipt['pcm_bytes'] < 600 * 400 * 2:
+        raise ValueError('Original electric microphone PCM is shorter than 600 frames')
     if (metadata.get('pedestrian_id') != result.get('measured_values', {}).get('pedestrian_id') or
             metadata.get('pcm_encoding') not in (None, 'raw_s16le')):
         raise ValueError('Original electric microphone participant or encoding differs')

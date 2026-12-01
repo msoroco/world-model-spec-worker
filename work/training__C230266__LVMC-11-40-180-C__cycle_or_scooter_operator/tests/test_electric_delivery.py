@@ -52,6 +52,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
             self.config[name + '_sha256'] = digest
             self.evidence['source_hashes'][name] = digest
         self.result = {'measured_values': {'rider_id': 71,
+                                           'pedestrian_id': 72,
                                            'first_rider_pause_frame': 83,
                                            'first_full_ahead_frame': 450,
                                            'first_microphone_pulse_video_frame_approx': 80},
@@ -69,6 +70,19 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                        'electric_type_reviewed': True,
                        'electric_motor_power_reviewed': True,
                        'legal_verdict_claimed': False}
+        pcm = bytes(480000)
+        (self.root / 'pedestrian-microphone.s16le').write_bytes(pcm)
+        write_json(self.root / 'pedestrian-microphone.json', {
+            'source_kind': 'live_external_microphone',
+            'pedestrian_id': 72, 'pcm_path': 'pedestrian-microphone.s16le',
+            'pcm_encoding': 'raw_s16le', 'pcm_sha256': hashlib.sha256(pcm).hexdigest(),
+            'pcm_bytes': len(pcm), 'sample_rate_hz': 8000, 'channels': 1,
+            'start_monotonic_ns': 1, 'first_chunk_monotonic_ns': 2,
+            'device_placement_verified': False})
+        (self.root / 'pedestrian-microphone-frames.jsonl').write_text(''.join(
+            json.dumps({'video_frame': i, 'native_frame': i + 101,
+                        'monotonic_ns': 100 + i * 50000000,
+                        'pedestrian_id': 72}) + '\n' for i in range(600)))
         self.save()
 
     def save(self):
@@ -191,6 +205,46 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         self.result['target_checks'][0]['matched'] = False
         write_json(self.root / 'result.json', self.result)
         with self.assertRaisesRegex(ValueError, 'target check differs'):
+            self.check()
+
+    def test_rejects_synthetic_or_changed_original_microphone(self):
+        path = self.root / 'pedestrian-microphone.json'
+        original = json.loads(path.read_text())
+        changed = dict(original, source_kind='synthetic_cpu')
+        write_json(path, changed)
+        with self.assertRaisesRegex(ValueError, 'not live raw PCM'):
+            self.check()
+        write_json(path, original)
+        with (self.root / 'pedestrian-microphone.s16le').open('ab') as out:
+            out.write(b'\x00\x00')
+        with self.assertRaisesRegex(ValueError, 'bytes changed'):
+            self.check()
+
+    def test_rejects_microphone_clock_and_participant_mismatch(self):
+        path = self.root / 'pedestrian-microphone-frames.jsonl'
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        rows[120]['monotonic_ns'] = rows[119]['monotonic_ns']
+        path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        with self.assertRaisesRegex(ValueError, 'not increasing'):
+            self.check()
+        rows[120]['monotonic_ns'] = 100 + 120 * 50000000
+        path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        metadata = self.root / 'pedestrian-microphone.json'
+        changed = json.loads(metadata.read_text())
+        changed['pedestrian_id'] = 999
+        write_json(metadata, changed)
+        with self.assertRaisesRegex(ValueError, 'participant or encoding differs'):
+            self.check()
+
+    def test_rejects_short_but_rehashed_original_microphone(self):
+        pcm = bytes(80000)
+        (self.root / 'pedestrian-microphone.s16le').write_bytes(pcm)
+        path = self.root / 'pedestrian-microphone.json'
+        metadata = json.loads(path.read_text())
+        metadata['pcm_bytes'] = len(pcm)
+        metadata['pcm_sha256'] = hashlib.sha256(pcm).hexdigest()
+        write_json(path, metadata)
+        with self.assertRaisesRegex(ValueError, 'shorter than 600 frames'):
             self.check()
 
     def test_rejects_requested_pause_without_native_stop(self):
