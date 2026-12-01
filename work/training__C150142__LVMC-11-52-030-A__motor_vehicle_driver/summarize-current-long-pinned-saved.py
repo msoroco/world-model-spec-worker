@@ -55,12 +55,16 @@ def summarize(version, attempt):
         if sources.get(name) != checksum or sha(attempt / name) != checksum:
             raise ValueError('Pinned original source binding differs: ' + name)
     decodes = {}
-    for index, view in enumerate(VIEWS):
+    expected_by_sha = {expected[view]: view for view in VIEWS}
+    if len(expected_by_sha) != len(VIEWS):
+        raise ValueError('Selected camera sources are not distinct')
+    for index in range(len(VIEWS)):
         path = version / f'source-{index}.json'
         data = json.loads(path.read_text())
+        view = expected_by_sha.get(data.get('video_sha256'))
         if (data.get('passed') is not True or data.get('frames') != 36122 or
-                data.get('video_sha256') != expected[view]):
-            raise ValueError('Pinned source video decode differs: ' + view)
+                view is None or view in decodes):
+            raise ValueError('Pinned source video decode differs')
         decodes[view] = sha(path)
     final_path = version / 'final-decode.json'
     final = json.loads(final_path.read_text())
