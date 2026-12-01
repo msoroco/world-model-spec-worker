@@ -34,6 +34,14 @@ def move_traffic_private(rows):
         point[0] -= 4
 
 
+def stall_traffic_before_movement(rows):
+    first = rows[0]['approaching_traffic'][0]
+    for row in rows[1:]:
+        actor = row['approaching_traffic'][0]
+        actor['center_xy_m'] = copy.deepcopy(first['center_xy_m'])
+        actor['body_xy_m'] = copy.deepcopy(first['body_xy_m'])
+
+
 def main():
     scratch = Path(os.environ['TMPDIR']).resolve()
     with tempfile.TemporaryDirectory(prefix='c227853-entry-', dir=scratch) as name:
@@ -76,10 +84,10 @@ def main():
             row['ego_body_vertices_m'] = body(row['ego_boundary_signed_distance_m'])
             row['approaching_traffic'] = [
                 {'native_frame': row['native_frame'], 'actor_id': identifier,
-                 'center_xy_m': [distance, 1],
-                 'body_xy_m': [[distance + dx, 1 + dy]
+                 'center_xy_m': [distance - min(row['frame'], 5) * .1, 1],
+                 'body_xy_m': [[distance - min(row['frame'], 5) * .1 + dx, 1 + dy]
                                for dx in (-.2, .2) for dy in (-.2, .2)],
-                 'velocity_xy_mps': [0, 2], 'speed_mps': 2}
+                 'velocity_xy_mps': [-2, 0], 'speed_mps': 2}
                 for identifier, distance in ((2, 3), (3, 6))]
         mp, tp = root / 'manifest.json', root / 'trace.jsonl'
         tp.write_text(''.join(json.dumps(row, sort_keys=True) + '\n' for row in trace))
@@ -110,6 +118,9 @@ def main():
             'changed_traffic_identity': ('trace', lambda x: x[2]['approaching_traffic'][0].update(actor_id=9)),
             'changed_traffic_time': ('trace', lambda x: x[2]['approaching_traffic'][0].update(native_frame=999)),
             'changed_traffic_velocity': ('trace', lambda x: x[2]['approaching_traffic'][0].update(speed_mps=99)),
+            'traffic_moving_away_before_entry': ('trace', lambda x: x[0]['approaching_traffic'][0].update(
+                velocity_xy_mps=[2, 0])),
+            'stalled_traffic_with_approach_velocity': ('trace', stall_traffic_before_movement),
             'traffic_center_outside_body': ('trace', lambda x: x[2]['approaching_traffic'][0].update(center_xy_m=[999, 1])),
             'traffic_body_collapsed': ('trace', lambda x: x[2]['approaching_traffic'][0].update(body_xy_m=[[3, 1]] * 4)),
             'traffic_teleport': ('trace', lambda x: shift_traffic(x, 2, 20)),

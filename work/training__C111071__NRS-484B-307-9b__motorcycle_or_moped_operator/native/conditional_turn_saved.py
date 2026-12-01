@@ -166,10 +166,34 @@ def measure_attempt(attempt: Path, diagnostic: bool = False) -> dict:
                 native.get("camera_native_frames") == expected_camera,
                 "Conditional turn Native/video four-camera frame join differs")
         signal = native.get("signal_readback", {})
+        observed_signals = native.get("signal_actor_readback")
+        require(isinstance(observed_signals, list) and len(observed_signals) == 3 and
+                {row.get("role") for row in observed_signals if isinstance(row, dict)} ==
+                expected_heads.keys() and
+                all(any(row.get("role") == actor.get("role") and
+                            row.get("actor_id") == actor.get("id") and
+                            row.get("type_id") == actor.get("type_id") and
+                            row.get("state") == signal.get(row.get("role"))
+                            for actor in signal_actors)
+                    for row in observed_signals if isinstance(row, dict)),
+                "Conditional turn original governing signal actor readback differs")
         relation = native.get("road_relation_from_original_body", {})
+        detector_request = native.get("detector_request_present")
+        detector_serviced = native.get("detector_request_serviced")
         blueprint = str(native.get("blueprint_id", "")).lower()
         body = native.get("body_vertices_m")
         center = native.get("center_m")
+        source_refs = participant.get("source_refs") if isinstance(participant, dict) else None
+        required_refs = (
+            {"path": "native_raw_readback.jsonl",
+             "sha256": source_hashes["native_raw_readback.jsonl"],
+             "native_frame": native_frame},
+            {"path": "approach.mkv", "sha256": source_hashes["approach.mkv"],
+             "video_frame": index},
+        )
+        require(isinstance(source_refs, list) and
+                all(ref in source_refs for ref in required_refs),
+                "Conditional turn per-frame original review source references absent or stale")
         require(isinstance(body, list) and len(body) == 8 and all(
             isinstance(vertex, list) and len(vertex) == 3 and all(
                 type(value) in (int, float) and math.isfinite(value) for value in vertex)
@@ -189,6 +213,8 @@ def measure_attempt(attempt: Path, diagnostic: bool = False) -> dict:
                 relation["entered_intersection_by_body"] == (front_y >= junction_y) and
                 type(native.get("speed_mps")) in (int, float) and
                 math.isfinite(native["speed_mps"]) and native["speed_mps"] >= 0 and
+                type(detector_request) is bool and
+                type(detector_serviced) is bool and
                 isinstance(participant, dict) and
                 type(participant.get("pedestrians_in_crosswalk")) is bool and
                 type(participant.get("lawful_traffic_conflict")) is bool and
@@ -197,7 +223,8 @@ def measure_attempt(attempt: Path, diagnostic: bool = False) -> dict:
                 "Conditional turn original signal, actor, body, map or participant source absent")
         samples.append(Sample(index, EGO_FACE, "cross_" + signal["cross"],
                               native["speed_mps"], relation["front_to_stop_reference_m"],
-                              relation["entered_intersection_by_body"], True, False,
+                              relation["entered_intersection_by_body"],
+                              detector_request, detector_serviced,
                               participant["pedestrians_in_crosswalk"],
                               participant["lawful_traffic_conflict"]))
         if original_body_conflict(native, crosswalk_y, junction_y):
@@ -239,6 +266,10 @@ def measure_attempt(attempt: Path, diagnostic: bool = False) -> dict:
         elif native.get("road_id") != 1:
             raise ValueError("Conditional turn route leaves source approach or exit")
     cycle = measure(samples)
+    stop_frame = cycle["stop_start_frame"]
+    require(stop_frame is not None and
+            0 <= samples[stop_frame].front_to_stop_m <= 1.5,
+            "Conditional turn measured halt is away from source stop reference")
     require(cycle["requested_gate_satisfied"],
             "Conditional turn measured stop, two-cycle or yield gate absent")
     motion = audit_motion(samples, source, turn_rows)

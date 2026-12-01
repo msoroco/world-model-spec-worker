@@ -42,6 +42,13 @@ def check(config):
         raise ValueError('Electric signal/yield request differs from exact pending plan')
     if config.get('device_blueprint_filter') != config.get('source_bound_blueprint_id'):
         raise ValueError('Electric blueprint differs from source inventory')
+    review_keys = ('electric_source_review', 'electric_source_inventory')
+    if any(config.get(key + '_sha256') or config.get(key + '_path') for key in review_keys):
+        for key in review_keys:
+            path = Path(config.get(key + '_path', ''))
+            if (not path.is_file() or
+                    hashlib.sha256(path.read_bytes()).hexdigest() != config.get(key + '_sha256')):
+                raise ValueError('Reviewed electric source inventory/review changed: ' + key)
     for prefix in ('native_asset', 'legal_class', 'device_type', 'motor_power'):
         source = Path(config.get(prefix + '_source', ''))
         if not source.is_file() or hashlib.sha256(source.read_bytes()).hexdigest() != config.get(prefix + '_sha256'):

@@ -25,15 +25,19 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             for device_class in ('electric_bicycle', 'electric_scooter'):
                 asset = folder / (device_class + '.uasset')
                 asset.write_text('synthetic fixture for ' + device_class + ', never select')
-                document = folder / (device_class + '.txt')
-                document.write_text('synthetic fixture, never legal evidence')
+                documents = {}
+                for prefix in ('legal_class', 'device_type', 'motor_power'):
+                    document = folder / (device_class + '-' + prefix + '.txt')
+                    document.write_text('Synthetic ' + device_class + ' ' + prefix +
+                                        ' review excerpt; never legal evidence.\n')
+                    documents[prefix] = document
                 registration = folder / (device_class + '-registration.txt')
                 blueprint_id = 'vehicle.custom.' + device_class
                 entry = {'device_class': device_class,
                          'blueprint_id': blueprint_id,
                          'original_class_review_required': True}
-                for prefix, path in (('native_asset', asset), ('legal_class', document),
-                                     ('device_type', document), ('motor_power', document)):
+                for prefix, path in (('native_asset', asset),
+                                     *(documents.items())):
                     entry[prefix + '_source'] = str(path)
                     entry[prefix + '_sha256'] = sha(path)
                 registration.write_text(json.dumps({
@@ -47,7 +51,10 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                              'class_conclusion': device_class,
                              'device_type_reviewed': True,
                              'motor_power_reviewed': True,
-                             'source_findings': 'CPU shape check only',
+                             'source_findings': {prefix: {
+                                 'excerpt': documents[prefix].read_text().strip(),
+                                 'finding': 'Synthetic CPU shape check only'}
+                                 for prefix in documents},
                              'limitations': 'Synthetic fixture; never use as an actual review',
                              'source_sha256': {prefix: entry[prefix + '_sha256'] for prefix in
                                                ('native_asset', 'legal_class', 'device_type', 'motor_power')},
@@ -68,12 +75,21 @@ class ElectricSelectionGateChecks(unittest.TestCase):
 
             self.assertTrue(check()['source_review_passed'])
             bundled = build(inventory, review_path)
+            from electric_runner import check as check_electric_runner
             self.assertTrue(bundled['source_review_passed'])
             self.assertEqual(len(bundled['cases']), 6)
             self.assertTrue(all(case['config']['electric_source_review_sha256'] ==
                                 sha(review_path) for case in bundled['cases']))
+            reviewed_config = bundled['cases'][0]['config']
+            self.assertEqual(reviewed_config['electric_source_review_path'],
+                             str(review_path.resolve()))
+            self.assertEqual(reviewed_config['electric_source_inventory_path'],
+                             str(inventory.resolve()))
+            check_electric_runner(reviewed_config)
             with self.assertRaisesRegex(ValueError, 'stale inventory'):
                 check({**review, 'inventory_sha256': '0' * 64})
+            with self.assertRaisesRegex(ValueError, 'Reviewed electric source inventory/review changed'):
+                check_electric_runner(reviewed_config)
             with self.assertRaisesRegex(ValueError, 'stale inventory'):
                 build(inventory, review_path)
             with self.assertRaisesRegex(ValueError, 'Independent reviewer'):
@@ -85,6 +101,17 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'review source changed'):
                 check({**review, 'classes': [{**rows[0], 'source_sha256': {
                     **rows[0]['source_sha256'], 'motor_power': '0' * 64}}, rows[1]]})
+            with self.assertRaisesRegex(ValueError, 'review excerpt not in source: motor_power'):
+                changed = {**rows[0], 'source_findings': {
+                    **rows[0]['source_findings'], 'motor_power': {
+                        'excerpt': 'Invented motor power value', 'finding': 'Unsupported value'}}}
+                check({**review, 'classes': [changed, rows[1]]})
+            with self.assertRaisesRegex(ValueError, 'review excerpt not in source: legal_class'):
+                changed = {**rows[0], 'source_findings': {
+                    **rows[0]['source_findings'], 'legal_class': {
+                        'excerpt': rows[1]['source_findings']['legal_class']['excerpt'],
+                        'finding': 'Wrong device class'}}}
+                check({**review, 'classes': [changed, rows[1]]})
             with self.assertRaisesRegex(ValueError, 'registration source missing'):
                 check({**review, 'classes': [{**rows[0], 'native_blueprint_registration': {
                     **rows[0]['native_blueprint_registration'], 'blueprint_id': 'vehicle.wrong'}}, rows[1]]})
@@ -103,6 +130,8 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             assets[1]['native_asset_source'] = assets[0]['native_asset_source']
             assets[1]['native_asset_sha256'] = assets[0]['native_asset_sha256']
             inventory.write_text(json.dumps({'assets': assets}))
+            with self.assertRaisesRegex(ValueError, 'Reviewed electric source inventory/review changed'):
+                check_electric_runner(reviewed_config)
             with self.assertRaisesRegex(ValueError, 'Distinct original Native asset bytes'):
                 check({**review, 'inventory_sha256': sha(inventory)})
 

@@ -217,6 +217,24 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'participant footprint missing'):
             self.check()
 
+    def test_rejects_rehashed_silent_pcm_with_saved_signal(self):
+        pcm = bytes(480000)
+        (self.root / 'pedestrian-microphone.s16le').write_bytes(pcm)
+        path = self.root / 'pedestrian-microphone.json'
+        metadata = json.loads(path.read_text())
+        metadata['pcm_sha256'] = hashlib.sha256(pcm).hexdigest()
+        write_json(path, metadata)
+        with self.assertRaisesRegex(ValueError, 'pulse differs from original PCM and clock'):
+            self.check()
+
+    def test_rejects_changed_microphone_clock_with_same_pcm(self):
+        path = self.root / 'pedestrian-microphone.json'
+        metadata = json.loads(path.read_text())
+        metadata['first_chunk_monotonic_ns'] += 50000000
+        write_json(path, metadata)
+        with self.assertRaisesRegex(ValueError, 'pulse differs from original PCM and clock'):
+            self.check()
+
     def test_rejects_silent_contrast_with_observed_pulse(self):
         planned = PLAN['cases'][1]
         self.case = planned['case_id']

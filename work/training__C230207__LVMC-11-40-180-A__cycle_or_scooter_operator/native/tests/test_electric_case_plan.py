@@ -38,8 +38,7 @@ class ElectricCasePlanTests(unittest.TestCase):
                 'format': 'worker-c230207-native-blueprint-registration-v1',
                 'source_kind': 'original_native_registry_export',
                 'blueprint_id': blueprint_id,
-                'loadable_asset_sha256': asset_ref['sha256'],
-                'fixture_only': True}) + '\n')
+                'loadable_asset_sha256': asset_ref['sha256']}) + '\n')
             registration_ref = {'path': registration.name,
                                 'sha256': hashlib.sha256(registration.read_bytes()).hexdigest()}
             self.reviews[kind] = {

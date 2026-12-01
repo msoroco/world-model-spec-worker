@@ -27,6 +27,11 @@ class Blueprint:
             raise ValueError(name)
         self.role_name = value
 
+    def get_attribute(self, name):
+        if not self.has_attribute(name):
+            raise ValueError(name)
+        return self.role_name
+
 
 class Library:
     def __init__(self, blueprint_id):
@@ -40,9 +45,10 @@ class Library:
 
 
 class Actor:
-    def __init__(self, blueprint_id):
+    def __init__(self, blueprint_id, role_name=None):
         self.id = 42
         self.type_id = blueprint_id
+        self.attributes = {'role_name': role_name} if role_name is not None else {}
         self.destroyed = False
 
     def destroy(self):
@@ -60,7 +66,7 @@ class World:
 
     def spawn_actor(self, blueprint, transform):
         self.spawned_blueprint = blueprint
-        self.spawned = Actor(self.actor_id)
+        self.spawned = Actor(self.actor_id, blueprint.role_name)
         return self.spawned
 
 
@@ -82,8 +88,7 @@ class ElectricAssetTests(unittest.TestCase):
             'format': 'worker-c230207-native-blueprint-registration-v1',
             'source_kind': 'original_native_registry_export',
             'blueprint_id': 'vehicle.reviewed.ebike',
-            'loadable_asset_sha256': asset_ref['sha256'],
-            'fixture_only': True}) + '\n')
+            'loadable_asset_sha256': asset_ref['sha256']}) + '\n')
         registration_ref = {'path': registration.name,
                             'sha256': hashlib.sha256(registration.read_bytes()).hexdigest()}
         self.review = {
@@ -146,6 +151,7 @@ class ElectricAssetTests(unittest.TestCase):
         original = json.loads(source.read_text())
         for replacement in ({'blueprint_id': 'vehicle.other'},
                             {'loadable_asset_sha256': '0' * 64},
+                            {'fixture_only': True},
                             {'source_kind': 'self_declared_placeholder'}):
             with self.subTest(replacement=replacement):
                 source.write_text(json.dumps({**original, **replacement}) + '\n')
@@ -222,6 +228,38 @@ class ElectricAssetTests(unittest.TestCase):
                                        self.root, object())
         self.assertTrue(world.spawned.destroyed)
 
+    def test_spawn_readback_rejects_lost_assignment_role(self):
+        world = World(self.review['blueprint_id'])
+        original_spawn = world.spawn_actor
+
+        def lose_role(blueprint, transform):
+            actor = original_spawn(blueprint, transform)
+            actor.attributes.pop('role_name')
+            return actor
+
+        world.spawn_actor = lose_role
+        with self.assertRaisesRegex(ValueError, 'Spawned electric role differs'):
+            electric_asset.spawn_asset(world, 'electric_bicycle', self.review,
+                                       self.root, object(),
+                                       role_name='c230207_reviewed_electric_subject')
+        self.assertTrue(world.spawned.destroyed)
+
+    def test_blueprint_role_readback_rejects_changed_assignment_role(self):
+        world = World(self.review['blueprint_id'])
+        original_find = world.library.find
+
+        def changed_blueprint(blueprint_id):
+            blueprint = original_find(blueprint_id)
+            blueprint.get_attribute = lambda name: 'c230207_changed_role'
+            return blueprint
+
+        world.library.find = changed_blueprint
+        with self.assertRaisesRegex(ValueError, 'blueprint role readback changed'):
+            electric_asset.spawn_asset(world, 'electric_bicycle', self.review,
+                                       self.root, object(),
+                                       role_name='c230207_reviewed_electric_subject')
+        self.assertIsNone(world.spawned)
+
     def test_both_class_source_preflight_is_read_only_and_not_live_proof(self):
         scooter_source = self.root / 'scooter-review.txt'
         scooter_source.write_text('motor review: synthetic scooter motor\ndeck review: standing deck evidence\nsynthetic standing placement diagram\n')
@@ -234,8 +272,7 @@ class ElectricAssetTests(unittest.TestCase):
             'format': 'worker-c230207-native-blueprint-registration-v1',
             'source_kind': 'original_native_registry_export',
             'blueprint_id': 'vehicle.reviewed.escooter',
-            'loadable_asset_sha256': scooter_asset_ref['sha256'],
-            'fixture_only': True}) + '\n')
+            'loadable_asset_sha256': scooter_asset_ref['sha256']}) + '\n')
         scooter_registration_ref = {'path': scooter_registration.name,
                                     'sha256': hashlib.sha256(scooter_registration.read_bytes()).hexdigest()}
         scooter = dict(self.review,
@@ -276,8 +313,7 @@ class ElectricAssetTests(unittest.TestCase):
             'format': 'worker-c230207-native-blueprint-registration-v1',
             'source_kind': 'original_native_registry_export',
             'blueprint_id': scooter['blueprint_id'],
-            'loadable_asset_sha256': scooter_asset_ref['sha256'],
-            'fixture_only': True}) + '\n')
+            'loadable_asset_sha256': scooter_asset_ref['sha256']}) + '\n')
         scooter_registration_ref['sha256'] = hashlib.sha256(
             scooter_registration.read_bytes()).hexdigest()
         scooter_path.write_text(json.dumps(scooter) + '\n')

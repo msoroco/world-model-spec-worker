@@ -74,13 +74,21 @@ def validate(inventory_path, review_path):
                 row.get('device_type_reviewed') is True and
                 row.get('motor_power_reviewed') is True,
                 'Independent electric type, power and class review incomplete: ' + device_class)
-        require(row.get('source_findings') and row.get('limitations'),
+        findings = row.get('source_findings')
+        require(isinstance(findings, dict) and row.get('limitations'),
                 'Original source findings and limitations required: ' + device_class)
         refs = row.get('source_sha256') or {}
         for prefix in SOURCES:
             require(refs.get(prefix) == asset[prefix + '_sha256'] and
                     sha(asset[prefix + '_source']) == refs.get(prefix),
                     'Original electric review source changed: ' + prefix)
+        for prefix in ('legal_class', 'device_type', 'motor_power'):
+            finding = findings.get(prefix)
+            require(isinstance(finding, dict) and
+                    isinstance(finding.get('excerpt'), str) and len(finding['excerpt']) >= 8 and
+                    isinstance(finding.get('finding'), str) and finding['finding'].strip() and
+                    finding['excerpt'].encode('utf-8') in Path(asset[prefix + '_source']).read_bytes(),
+                    'Original electric review excerpt not in source: ' + prefix)
         registration = row.get('native_blueprint_registration') or {}
         source = registration.get('source')
         require(source and Path(source).is_file() and

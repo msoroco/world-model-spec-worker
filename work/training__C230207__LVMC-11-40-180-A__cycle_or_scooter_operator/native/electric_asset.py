@@ -111,6 +111,7 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
     if (not isinstance(registry, dict) or
             registry.get('format') != 'worker-c230207-native-blueprint-registration-v1' or
             registry.get('source_kind') != 'original_native_registry_export' or
+            registry.get('fixture_only') is True or
             registry.get('blueprint_id') != blueprint_id or
             registry.get('loadable_asset_sha256') != asset_ref['sha256']):
         raise ValueError('Native blueprint registration does not bind exact asset bytes')
@@ -149,9 +150,14 @@ def spawn_asset(world, machine_class: str, review: dict, source_root: Path, tran
         if not role_name.startswith('c230207_') or not blueprint.has_attribute('role_name'):
             raise ValueError('Electric Native role attribute unavailable')
         blueprint.set_attribute('role_name', role_name)
+        if str(blueprint.get_attribute('role_name')) != role_name:
+            raise ValueError('Electric Native blueprint role readback changed')
     actor = world.spawn_actor(blueprint, transform)
     if actor is None or actor.type_id != bound['blueprint_id']:
         if actor is not None:
             actor.destroy()
         raise ValueError('Spawned device differs from reviewed electric blueprint')
+    if role_name is not None and actor.attributes.get('role_name') != role_name:
+        actor.destroy()
+        raise ValueError('Spawned electric role differs from reviewed assignment')
     return actor, {**bound, 'native_actor_id': actor.id}

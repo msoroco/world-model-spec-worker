@@ -269,7 +269,8 @@ def execute(config, output_dir, host, port):
                 stderr=subprocess.PIPE)
         with FrameMap(output / 'video_frames.jsonl') as frame_map, \
                 (output / 'actor-poses.jsonl').open('x') as poses, \
-                (output / 'trace.jsonl').open('x') as trace:
+                (output / 'trace.jsonl').open('x') as trace, \
+                (output / 'device-poses.jsonl').open('x') as device_poses:
             initial_time = None
             for index in range(FRAMES):
                 request = control(config, index, subject)
@@ -283,6 +284,16 @@ def execute(config, output_dir, host, port):
                     initial_time = snap.timestamp.elapsed_seconds
                 time_s = snap.timestamp.elapsed_seconds - initial_time
                 capture.capture(native_frame, time_s)
+                if not sign.is_alive:
+                    raise RuntimeError('Original exit sign actor disappeared')
+                current_sign = sign.get_transform()
+                device_poses.write(json.dumps({
+                    'native_frame': native_frame, 'video_frame': index,
+                    'time_s': time_s, 'device_actor_id': sign.id,
+                    'device_blueprint_id': sign.type_id,
+                    'location_m': [current_sign.location.x,
+                                   current_sign.location.y,
+                                   current_sign.location.z]}) + '\n')
                 camera_frames = {}
                 for name, q in camera_queues.items():
                     image = q.get(timeout=30)

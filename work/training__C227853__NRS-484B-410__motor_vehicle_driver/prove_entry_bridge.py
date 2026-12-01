@@ -62,6 +62,14 @@ def move_bridged_traffic_private(rows):
         point[1] -= 3
 
 
+def stall_bridged_traffic(rows):
+    first = rows[0]['approaching_traffic'][0]
+    for row in rows[1:]:
+        item = row['approaching_traffic'][0]
+        item['center_xy_m'] = copy.deepcopy(first['center_xy_m'])
+        item['body_xy_m'] = copy.deepcopy(first['body_xy_m'])
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='c227853-bridge-',
                                      dir=Path(os.environ['TMPDIR']).resolve()) as name:
@@ -214,6 +222,11 @@ def main():
                 ('bridged_traffic_speed_changed', lambda rows: rows[201]['approaching_traffic'][0].update(speed_mps=99)),
                 ('bridged_traffic_center_outside_body', lambda rows: rows[201]['approaching_traffic'][0].update(center_xy_m=[999, 2])),
                 ('bridged_traffic_teleport', lambda rows: shift_traffic(rows, 201, 20)),
+                ('bridged_traffic_moving_away', lambda rows: [
+                    row['approaching_traffic'][0].update(velocity_xy_mps=[
+                        -2 if row['approaching_traffic'][0]['center_xy_m'][0] < 0 else 2, 0])
+                    for row in rows[:150]]),
+                ('bridged_stalled_approaching_traffic', stall_bridged_traffic),
                 ('private_side_bridged_traffic', move_bridged_traffic_private),
                 ('bridged_delayed_movement_flag', lambda rows: rows[150].update(ego_moving=False))):
             altered = copy.deepcopy(positive['rows'])

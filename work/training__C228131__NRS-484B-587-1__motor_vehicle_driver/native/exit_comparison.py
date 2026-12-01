@@ -70,6 +70,13 @@ def compare_facts(indicated, outside):
                     or not geometry['indicated_exit_x_interval_m'][0] <=
                         profile['location_m'][0] <= geometry['indicated_exit_x_interval_m'][1]):
                 raise ValueError(label + ' original exit device profile missing')
+            device_pose = facts.get('original_device_pose_join')
+            if (not isinstance(device_pose, dict)
+                    or device_pose.get('joined_frames') != 600
+                    or device_pose.get('device_actor_id') != facts.get('device_actor_id')
+                    or device_pose.get('device_pose_sha256') !=
+                        facts.get('source_sha256', {}).get('device-poses.jsonl')):
+                raise ValueError(label + ' original exit device pose join missing')
             binding = facts.get('original_capture_binding')
             expected_mode = 'indicated_exit' if label == 'indicated' else 'outside_exit'
             if (not isinstance(binding, dict)
@@ -103,6 +110,14 @@ def compare_facts(indicated, outside):
                         or not receipt.get('rgb_sequence_sha256')
                         or not receipt.get('auditor_sha256')):
                     raise ValueError(label + ' original exit source decode differs: ' + name)
+            overview_size = decoded['overview'].get('dimensions')
+            if (not isinstance(overview_size, (list, tuple)) or len(overview_size) != 2
+                    or any(type(value) is not int or value <= 0 for value in overview_size)):
+                raise ValueError(label + ' original exit overview dimensions missing')
+            left, top, right, bottom = review['bbox_xyxy_px']
+            if not (0 <= left < right <= overview_size[0] and
+                    0 <= top < bottom <= overview_size[1]):
+                raise ValueError(label + ' original exit reviewed region outside decoded frame')
             motion = facts.get('motion_trace_join')
             if (not isinstance(motion, dict) or motion.get('joined_frames') != 600
                     or motion.get('trace_sha256') != facts.get('source_sha256', {}).get('trace.jsonl')):

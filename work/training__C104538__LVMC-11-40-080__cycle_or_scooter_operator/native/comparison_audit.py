@@ -16,7 +16,8 @@ KINDS = {
                          'electric_scooter_dismount'),
 }
 SOURCE_FILES = ('native_samples.jsonl', 'rider_native_samples.jsonl',
-                'rider-review.jsonl', 'sign-review.json', 'pixel_review.jsonl')
+                'rider-review.jsonl', 'sign-review.json', 'pixel_review.jsonl',
+                'capture-seal.json', 'result.json')
 
 
 def require(ok, reason):
@@ -49,10 +50,18 @@ def check_group(machine, samples, labels, approach_frames=221):
                     type(label.get('mounted')) is bool and
                     type(label.get('u_turn_active')) is bool and
                     type(label.get('walking_machine')) is bool and
-                    all(type(sample.get(field)) is bool and
-                        sample[field] == label[field] for field in
-                        ('mounted', 'walking_machine', 'u_turn_active')),
+                    all(sample.get(field) is None for field in
+                        ('mounted', 'walking_machine', 'u_turn_active')) and
+                    sample.get('posture_source') == 'original_pixel_review_pending' and
+                    sample.get('turn_source') == 'saved_geometry_review_pending',
                     'Original comparison class, frame or rider labels differ')
+            center = sample.get('native_center_xy_m')
+            rider_xy = [sample.get('x_m'), sample.get('y_m')]
+            require(isinstance(center, list) and len(center) == 2 and
+                    all(isinstance(value, (int, float)) and math.isfinite(value)
+                        for value in center + rider_xy) and
+                    math.dist(center, rider_xy) <= 1e-5,
+                    'Original rider position differs from Native center')
     for i in range(600):
         fixed = [tuple(samples[k][i].get(field) for field in
                        ('sign_id', 'road_id', 'approach_lane_id'))
@@ -117,6 +126,9 @@ def audit(machine, attempts):
         require(reviews[kind]['passed'] is True and
                 reviews[kind]['case_id'] == case,
                 'Original delivery audit did not pass')
+        require(reviews[kind].get('capture_seal_sha256') ==
+                sha(source(attempt, 'capture-seal.json')),
+                'Original comparison capture seal differs from delivery audit')
         rider_samples = rows(source(attempt, 'rider_native_samples.jsonl'))
         native_samples = rows(source(attempt, 'native_samples.jsonl'))
         require(len(rider_samples) == len(native_samples) == 600,

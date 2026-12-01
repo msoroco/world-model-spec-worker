@@ -1,10 +1,13 @@
 """Source-shaped mutations for the original Native comparison gate."""
 import sys
+import json
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'native'))
-from comparison_audit import check_group
+from comparison_audit import ASSIGNMENT, audit, check_group, sha
 
 
 def fixture(machine):
@@ -19,10 +22,12 @@ def fixture(machine):
                 'road_id': 1, 'approach_lane_id': -1,
                 'native_road_id': 1, 'native_lane_id': -1,
                 'native_center_xy_m': [i * 0.1, 4.0],
+                'x_m': i * 0.1, 'y_m': 4.0,
                 'native_forward_xy': [1.0, 0.0],
-                'mounted': not (kind == 'dismount' and i >= 300),
-                'walking_machine': kind == 'dismount' and i >= 300,
-                'u_turn_active': kind != 'obey' and i >= 350})
+                'mounted': None, 'walking_machine': None,
+                'u_turn_active': None,
+                'posture_source': 'original_pixel_review_pending',
+                'turn_source': 'saved_geometry_review_pending'})
             dismounted = kind == 'dismount' and i >= 300
             labels[kind].append({
                 'frame': i, 'mounted': not dismounted,
@@ -63,6 +68,7 @@ class OriginalComparisonTest(unittest.TestCase):
     def test_changed_approach_pose_rejected(self):
         samples, labels = fixture('electric_bicycle')
         samples['turn'][100]['native_center_xy_m'][0] += 0.6
+        samples['turn'][100]['x_m'] += 0.6
         with self.assertRaisesRegex(ValueError, 'approach pose'):
             check_group('electric_bicycle', samples, labels)
         samples, labels = fixture('electric_bicycle')
@@ -70,15 +76,27 @@ class OriginalComparisonTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'approach pose'):
             check_group('electric_bicycle', samples, labels)
 
+    def test_rider_position_native_join_rejected(self):
+        samples, labels = fixture('electric_bicycle')
+        samples['turn'][400]['x_m'] += 0.02
+        with self.assertRaisesRegex(ValueError, 'rider position'):
+            check_group('electric_bicycle', samples, labels)
+
     def test_posture_order_rejected(self):
         samples, labels = fixture('electric_scooter')
         labels['dismount'][350]['mounted'] = True
+        with self.assertRaisesRegex(ValueError, 'walking conduct'):
+            check_group('electric_scooter', samples, labels)
+
+    def test_fabricated_source_label_rejected(self):
+        samples, labels = fixture('electric_scooter')
+        samples['turn'][400]['u_turn_active'] = True
         with self.assertRaisesRegex(ValueError, 'rider labels'):
             check_group('electric_scooter', samples, labels)
 
-    def test_review_label_mismatch_rejected(self):
+    def test_wrong_pending_source_rejected(self):
         samples, labels = fixture('electric_scooter')
-        labels['turn'][400]['u_turn_active'] = False
+        samples['turn'][400]['posture_source'] = 'synthetic_timing_plan'
         with self.assertRaisesRegex(ValueError, 'rider labels'):
             check_group('electric_scooter', samples, labels)
 
@@ -90,9 +108,50 @@ class OriginalComparisonTest(unittest.TestCase):
             with self.subTest(kind=kind):
                 samples, labels = fixture('electric_bicycle')
                 labels[kind][100].update(change)
-                samples[kind][100].update(change)
                 with self.assertRaisesRegex(ValueError, 'shared approach'):
                     check_group('electric_bicycle', samples, labels)
+
+    def test_three_original_attempt_source_wrapper(self):
+        samples, labels = fixture('bicycle')
+        scratch = Path(__file__).resolve().parents[3] / '.runtime-work'
+        with tempfile.TemporaryDirectory(dir=scratch, prefix='c104538-comparison-') as tmp:
+            attempts = {}
+            for kind in ('obey', 'turn', 'dismount'):
+                attempt = Path(tmp) / kind
+                attempt.mkdir()
+                attempts[kind] = attempt
+                rider = [{key: value for key, value in row.items()
+                          if not key.startswith('native_')} for row in samples[kind]]
+                native = [{'native_center_xy_m': row['native_center_xy_m'],
+                           'native_forward_xy': row['native_forward_xy'],
+                           'native_road_id': row['native_road_id'],
+                           'native_lane_id': row['native_lane_id']}
+                          for row in samples[kind]]
+                for name, content in (
+                    ('rider_native_samples.jsonl', ''.join(json.dumps(row) + '\n' for row in rider)),
+                    ('native_samples.jsonl', ''.join(json.dumps(row) + '\n' for row in native)),
+                    ('rider-review.jsonl', ''.join(json.dumps(row) + '\n' for row in labels[kind])),
+                    ('sign-review.json', '{}\n'), ('pixel_review.jsonl', '{}\n'),
+                    ('capture-seal.json', '{}\n'), ('result.json', '{}\n'),
+                ):
+                    (attempt / name).write_text(content)
+            with patch('comparison_audit.check_sources', side_effect=lambda _attempt, case:
+                       {'passed': True, 'case_id': case,
+                        'capture_seal_sha256': sha(Path(_attempt) / 'capture-seal.json')}):
+                result = audit('bicycle', attempts)
+                self.assertTrue(result['passed'])
+                self.assertEqual(result['case_ids'][0], ASSIGNMENT + '__controlled_1')
+                self.assertEqual(len(result['original_source_hashes']), 3)
+                self.assertEqual(result['original_source_hashes']['obey']['result.json'],
+                                 sha(attempts['obey'] / 'result.json'))
+                (attempts['turn'] / 'rider-review.jsonl').unlink()
+                with self.assertRaisesRegex(ValueError, 'Missing delivery source'):
+                    audit('bicycle', attempts)
+            with patch('comparison_audit.check_sources', side_effect=lambda _attempt, case:
+                       {'passed': True, 'case_id': case,
+                        'capture_seal_sha256': '0' * 64}):
+                with self.assertRaisesRegex(ValueError, 'capture seal differs'):
+                    audit('bicycle', attempts)
 
 
 if __name__ == '__main__':

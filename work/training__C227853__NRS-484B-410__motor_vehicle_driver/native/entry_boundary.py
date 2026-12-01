@@ -81,6 +81,9 @@ def audit(manifest_path, trace_path):
     previous_ego_center = None
     previous_time = None
     measured_gaps = []
+    pre_movement_closing = [False, False]
+    pre_movement_observed_closing = [False, False]
+    movement_seen = False
     for row in rows:
         body = row.get('ego_body_vertices_m')
         if (not isinstance(body, list) or len(body) not in (4, 8) or
@@ -99,6 +102,7 @@ def audit(manifest_path, trace_path):
                            math.dist(ego_center, previous_ego_center) > 1e-6)
         if row['ego_moving'] != measured_moving:
             raise ValueError('Entry movement flag differs from original body displacement')
+        earlier_ego_center = previous_ego_center
         previous_ego_center = ego_center
         if (type(row.get('ego_boundary_signed_distance_m')) not in (int, float) or
                 not math.isfinite(row['ego_boundary_signed_distance_m']) or
@@ -113,7 +117,7 @@ def audit(manifest_path, trace_path):
             raise ValueError('Original approaching traffic bodies missing')
         identities = []
         gaps = []
-        for actor in traffic:
+        for traffic_index, actor in enumerate(traffic):
             if (not isinstance(actor, dict) or actor.get('native_frame') != row['native_frame'] or
                     type(actor.get('actor_id')) is not int or
                     type(actor.get('speed_mps')) not in (int, float) or
@@ -143,6 +147,12 @@ def audit(manifest_path, trace_path):
             if any((vertex[0] - point[0]) * normal[0] +
                    (vertex[1] - point[1]) * normal[1] < 0 for vertex in other):
                 raise ValueError('Original approaching traffic body is outside public-highway side')
+            if not movement_seen and not row['ego_moving']:
+                toward_ego = [ego_center[axis] - center[axis] for axis in (0, 1)]
+                closing = sum(actor['velocity_xy_mps'][axis] * toward_ego[axis]
+                              for axis in (0, 1))
+                if closing > 1e-6:
+                    pre_movement_closing[traffic_index] = True
             dx = max(0, min(p[0] for p in other) - max(p[0] for p in body),
                      min(p[0] for p in body) - max(p[0] for p in other))
             dy = max(0, min(p[1] for p in other) - max(p[1] for p in body),
@@ -154,15 +164,24 @@ def audit(manifest_path, trace_path):
             elapsed = row['time_s'] - previous_time
             if elapsed <= 0:
                 raise ValueError('Entry time is not increasing')
-            for actor, earlier in zip(traffic, previous_traffic):
+            for traffic_index, (actor, earlier) in enumerate(zip(traffic, previous_traffic)):
                 moved = math.dist(actor['center_xy_m'], earlier['center_xy_m'])
                 limit = max(actor['speed_mps'], earlier['speed_mps']) * elapsed
                 if moved > limit + 1e-5:
                     raise ValueError('Approaching traffic displacement exceeds saved speed')
+                if not movement_seen and earlier_ego_center is not None:
+                    toward_ego = [earlier_ego_center[axis] - earlier['center_xy_m'][axis]
+                                  for axis in (0, 1)]
+                    displacement = [actor['center_xy_m'][axis] - earlier['center_xy_m'][axis]
+                                    for axis in (0, 1)]
+                    if sum(displacement[axis] * toward_ego[axis]
+                           for axis in (0, 1)) > 1e-6:
+                        pre_movement_observed_closing[traffic_index] = True
         traffic_ids = identities
         previous_traffic = traffic
         previous_time = row['time_s']
         measured_gaps.append(min(gaps))
+        movement_seen = movement_seen or row['ego_moving']
     if any(b['native_frame'] <= a['native_frame'] or b['time_s'] <= a['time_s']
            for a, b in zip(rows, rows[1:])):
         raise ValueError('Entry time or Native frame is not increasing')
@@ -183,6 +202,10 @@ def audit(manifest_path, trace_path):
     moving = next((r for r in rows if r['ego_moving']), None)
     if moving is None or moving['frame'] == 0 or moving['frame'] > first['frame']:
         raise ValueError('Pre-movement interval missing')
+    if not all(pre_movement_closing):
+        raise ValueError('Original traffic did not approach ego before movement')
+    if not all(pre_movement_observed_closing):
+        raise ValueError('Original traffic trajectory did not approach ego before movement')
     if (review['completed_native_frame'] >= moving['native_frame'] or
             review['completed_time_s'] >= moving['time_s']):
         raise ValueError('Cited safety review did not precede original movement')

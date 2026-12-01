@@ -18,7 +18,8 @@ SOURCES = ('road.xodr', 'access-review.json', 'device-review.json',
            'access-inventory.json', 'actor-poses.jsonl', 'video_frames.jsonl', *AUTHORITY,
            *(name + '.mkv' for name in CAMERAS))
 CAPTURED = ('road.xodr', 'access-inventory.json', 'actor-poses.jsonl',
-            'video_frames.jsonl', 'trace.jsonl', *(name + '.mkv' for name in CAMERAS))
+            'video_frames.jsonl', 'trace.jsonl', 'device-poses.jsonl',
+            *(name + '.mkv' for name in CAMERAS))
 
 
 def _required(root, name):
@@ -140,6 +141,32 @@ def _original_device_profile(inventory, indicated_interval):
     return {'blueprint_id': blueprint, 'location_m': location}
 
 
+def _verify_original_device_trace(raw, frame_raw, inventory):
+    """Require the captured sign actor at its inventoried pose on every frame."""
+    records = [json.loads(line) for line in raw.splitlines() if line.strip()]
+    frames = [json.loads(line) for line in frame_raw.splitlines() if line.strip()]
+    if len(records) != len(frames) or len(records) != 600:
+        raise ValueError('Original exit device pose trace coverage missing')
+    expected = inventory.get('device_location_m')
+    for index, (record, frame) in enumerate(zip(records, frames)):
+        location = record.get('location_m')
+        time_s = record.get('time_s')
+        frame_time = frame.get('time_s')
+        if (record.get('video_frame') != index
+                or record.get('native_frame') != frame.get('native_frame')
+                or record.get('device_actor_id') != inventory.get('device_actor_id')
+                or record.get('device_blueprint_id') != inventory.get('device_blueprint_id')
+                or not isinstance(location, list) or len(location) != 3
+                or not isinstance(expected, list) or len(expected) != 3
+                or any(type(value) not in (int, float) or not math.isfinite(value)
+                       for value in (*location, *expected, time_s, frame_time))
+                or any(abs(a - b) > 1e-5 for a, b in zip(location, expected))
+                or abs(time_s - frame_time) > 1e-8):
+            raise ValueError('Original exit device pose/frame join differs')
+    return {'device_pose_sha256': _sha(raw), 'joined_frames': 600,
+            'device_actor_id': inventory['device_actor_id']}
+
+
 def _decode_original_sources(paths, frame_map_sha256):
     """Require exact-profile full decodes before reporting original video facts."""
     from worker_exchange.media import audit, check_four_view_sources
@@ -234,6 +261,8 @@ def observation(root):
     if not diagnostic:
         trace_raw = _required(root, 'trace.jsonl').read_bytes()
         source_sha256['trace.jsonl'] = _sha(trace_raw)
+        device_pose_raw = _required(root, 'device-poses.jsonl').read_bytes()
+        source_sha256['device-poses.jsonl'] = _sha(device_pose_raw)
     capture_binding = None if diagnostic else _verify_original_capture(
         root, source_sha256, inventory.get('exit_mode'))
     required_status = 'synthetic_diagnostic' if diagnostic else 'independently_reviewed'
@@ -302,6 +331,8 @@ def observation(root):
     else:
         facts['original_device_profile'] = _original_device_profile(
             inventory, device.get('indicated_exit_x_interval_m'))
+        facts['original_device_pose_join'] = _verify_original_device_trace(
+            device_pose_raw, raw['video_frames.jsonl'], inventory)
         facts['original_capture_binding'] = capture_binding
         facts['motion_trace_join'] = _verify_motion_trace(
             trace_raw, raw['actor-poses.jsonl'], raw['video_frames.jsonl'])

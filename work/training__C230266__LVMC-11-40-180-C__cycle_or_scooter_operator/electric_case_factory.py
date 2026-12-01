@@ -66,6 +66,8 @@ def build(inventory_path, review_path=None):
         if reviewed is not None:
             config['electric_source_review_sha256'] = reviewed['review_sha256']
             config['electric_source_inventory_sha256'] = reviewed['inventory_sha256']
+            config['electric_source_review_path'] = str(Path(review_path).resolve())
+            config['electric_source_inventory_path'] = str(Path(inventory_path).resolve())
         entries.append({'case_id': case_id, 'device_class': device_class,
                         'config': config, 'status': 'conditional_unselected'})
     if len(entries) != 6 or {e['device_class'] for e in entries} != set(REQUIRED):

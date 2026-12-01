@@ -13,7 +13,8 @@ from exit_candidate import CAMERAS, FRAMES, ROUTE_ROADS, measure, target
 import exit_geometry
 from exit_geometry import check as geometry_check, open_drive
 from exit_finalize import (AUTHORITY, CAPTURED, _original_device_profile,
-                           _review_frame_rgb_evidence, _verify_original_capture,
+                           _review_frame_rgb_evidence, _verify_original_device_trace,
+                           _verify_original_capture,
                            _verify_motion_trace, observation)
 from exit_comparison import compare_facts
 from exit_runner import (check as runner_check, config_sha256, control as exit_control,
@@ -55,6 +56,32 @@ def make_sources(mode):
 
 
 class ExitCandidate(unittest.TestCase):
+    def test_original_device_trace_joins_all_native_frames_and_inventory(self):
+        _, frames_raw, _, _ = make_sources('indicated_exit')
+        frames = [json.loads(line) for line in frames_raw.splitlines()]
+        inventory = {'device_actor_id': 99,
+                     'device_blueprint_id': 'static.prop.traffic_sign',
+                     'device_location_m': [0.0, -5.0, 1.0]}
+        records = [{'native_frame': frame['native_frame'],
+                    'video_frame': frame['video_frame'],
+                    'time_s': frame['time_s'], 'device_actor_id': 99,
+                    'device_blueprint_id': inventory['device_blueprint_id'],
+                    'location_m': inventory['device_location_m']}
+                   for frame in frames]
+        encode = lambda rows: ''.join(json.dumps(row) + '\n' for row in rows).encode()
+        joined = _verify_original_device_trace(encode(records), frames_raw, inventory)
+        self.assertEqual(joined['joined_frames'], 600)
+        for change in ({'native_frame': 777}, {'device_actor_id': 100},
+                       {'device_blueprint_id': 'static.prop.other'},
+                       {'location_m': [1, -5, 1]}, {'time_s': 99}):
+            damaged = json.loads(json.dumps(records))
+            damaged[300].update(change)
+            with self.subTest(change=change), self.assertRaisesRegex(
+                    ValueError, 'device pose/frame join differs'):
+                _verify_original_device_trace(encode(damaged), frames_raw, inventory)
+        with self.assertRaisesRegex(ValueError, 'device pose trace coverage missing'):
+            _verify_original_device_trace(encode(records[:-1]), frames_raw, inventory)
+
     def test_original_reviewed_sign_region_uses_decoded_rgb_pixels(self):
         rgb = bytes(range(36))
         decoded = SimpleNamespace(returncode=0, stdout=rgb, stderr=b'')
@@ -371,6 +398,12 @@ class ExitCandidate(unittest.TestCase):
                 (mode + name).encode()).hexdigest() for name in CAMERAS})
             facts['source_sha256']['trace.jsonl'] = hashlib.sha256(
                 (mode + 'trace').encode()).hexdigest()
+            facts['source_sha256']['device-poses.jsonl'] = hashlib.sha256(
+                (mode + 'device').encode()).hexdigest()
+            facts['device_actor_id'] = 99
+            facts['original_device_pose_join'] = {
+                'device_pose_sha256': facts['source_sha256']['device-poses.jsonl'],
+                'joined_frames': 600, 'device_actor_id': 99}
             facts['device_visual_review'] = {
                 'video_frame': 100, 'native_frame': 200, 'time_s': 5,
                 'overview_sha256': facts['source_sha256']['overview.mkv'],
@@ -393,7 +426,8 @@ class ExitCandidate(unittest.TestCase):
             facts['video_decode_verified'] = True
             facts['source_decode_receipts'] = {name: {
                 'frames': 600, 'video_sha256': facts['source_sha256'][name + '.mkv'],
-                'rgb_sequence_sha256': 'a' * 64, 'auditor_sha256': 'b' * 64}
+                'rgb_sequence_sha256': 'a' * 64, 'auditor_sha256': 'b' * 64,
+                'dimensions': [1920, 1080] if name == 'overview' else [1280, 720]}
                 for name in CAMERAS}
             facts['motion_trace_join'] = {
                 'trace_sha256': facts['source_sha256']['trace.jsonl'],
@@ -414,8 +448,16 @@ class ExitCandidate(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'reviewed pixels missing'):
             compare_facts(indicated, altered)
         altered = json.loads(json.dumps(outside))
+        altered['original_device_pose_join']['device_pose_sha256'] = '0' * 64
+        with self.assertRaisesRegex(ValueError, 'device pose join missing'):
+            compare_facts(indicated, altered)
+        altered = json.loads(json.dumps(outside))
         altered['device_visual_review']['bbox_xyxy_px'] = [1.5, 1, 2, 2]
         with self.assertRaisesRegex(ValueError, 'reviewed pixels missing'):
+            compare_facts(indicated, altered)
+        altered = json.loads(json.dumps(outside))
+        altered['device_visual_review']['bbox_xyxy_px'] = [1900, 1, 1930, 2]
+        with self.assertRaisesRegex(ValueError, 'region outside decoded frame'):
             compare_facts(indicated, altered)
         altered = json.loads(json.dumps(outside))
         altered['original_device_profile']['location_m'][0] = .5
@@ -496,6 +538,11 @@ class ExitCandidate(unittest.TestCase):
         original_shaped['original_device_profile'] = {
             'blueprint_id': 'static.prop.trafficwarning',
             'location_m': [0.0, -5.0, 1.0]}
+        original_shaped['source_sha256']['device-poses.jsonl'] = 'f' * 64
+        original_shaped['device_actor_id'] = 99
+        original_shaped['original_device_pose_join'] = {
+            'device_pose_sha256': 'f' * 64, 'joined_frames': 600,
+            'device_actor_id': 99}
         with self.assertRaisesRegex(ValueError, 'capture binding missing'):
             compare_facts(original_shaped, original_shaped)
         original_shaped['original_capture_binding'] = {
@@ -517,7 +564,8 @@ class ExitCandidate(unittest.TestCase):
         original_shaped['video_decode_verified'] = True
         original_shaped['source_decode_receipts'] = {
             name: {'frames': 600, 'video_sha256': hashlib.sha256(name.encode()).hexdigest(),
-                   'rgb_sequence_sha256': 'a' * 64, 'auditor_sha256': 'b' * 64}
+                   'rgb_sequence_sha256': 'a' * 64, 'auditor_sha256': 'b' * 64,
+                   'dimensions': [1920, 1080] if name == 'overview' else [1280, 720]}
             for name in CAMERAS}
         original_shaped['source_sha256'].update({
             name + '.mkv': hashlib.sha256(name.encode()).hexdigest() for name in CAMERAS})
