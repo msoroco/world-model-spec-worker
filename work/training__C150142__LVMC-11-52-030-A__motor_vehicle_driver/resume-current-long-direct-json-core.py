@@ -106,6 +106,7 @@ def run(root, attempt, validator):
     request = {"case": proposal_case, "cell": {"cell_id": config["cell_id"]},
                "actor": config["actor"]}
     final_video = render(positive, converted, request["case"])
+    (positive / "final-decode.json").unlink(missing_ok=True)
     final_decode = media_audit(final_video["video"], count,
                                receipt=positive / "final-decode.json")
     contract_path = HERE / entry["measurement_contract"]

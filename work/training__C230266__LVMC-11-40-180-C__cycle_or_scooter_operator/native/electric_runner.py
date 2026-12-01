@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import queue
 import subprocess
+import time
 import xml.etree.ElementTree as ET
 
 from audio_source import LiveMicrophone
@@ -111,13 +112,13 @@ class RiderPolicy:
 
 
 def execute(config, output_dir, host, port):
+    check(config)
     import carla
     from pipeline_capture import PipelineCapture
     from worker_exchange.native_output import FrameMap, seal_capture
     from worker_exchange.saved_processing import record_native_exit
     from worker_exchange.world_restore import snapshot, restore
 
-    check(config)
     output = Path(output_dir).resolve()
     if not output.is_dir() or (output/'sidewalk-actors.jsonl').exists():
         raise ValueError('New materialized original attempt required')
@@ -218,7 +219,8 @@ def execute(config, output_dir, host, port):
                                 required_observations=[])
         with FrameMap(output/'video_frames.jsonl') as frame_map, \
                 (output/'sidewalk-actors.jsonl').open('x') as actors, \
-                (output/'camera-frames.jsonl').open('x') as camera_rows:
+                (output/'camera-frames.jsonl').open('x') as camera_rows, \
+                (output/'rider-signal-playback.jsonl').open('x') as signal_rows:
             initial_time=None
             for index in range(600):
                 request=policy.request(index)
@@ -229,14 +231,27 @@ def execute(config, output_dir, host, port):
                 if request['audible_signal_request']:
                     # This emits through a live rider-positioned output device.
                     # Independent review must verify placement and actual sound.
+                    playback_started_ns=time.monotonic_ns()
                     subprocess.run(['ffmpeg','-nostdin','-hide_banner','-loglevel',
                         'error','-f','lavfi','-i','sine=frequency=1000:duration=0.25',
                         '-f','alsa',speaker_device],
                         check=True,timeout=10)
+                    playback_finished_ns=time.monotonic_ns()
                 native_frame=world.tick()
                 snap=world.get_snapshot()
                 if snap.frame!=native_frame:
                     raise RuntimeError('Native snapshot/frame mismatch')
+                if request['audible_signal_request']:
+                    signal_rows.write(json.dumps({
+                        'source_kind':'live_alsa_rider_signal_playback',
+                        'video_frame':index,'native_frame':native_frame,
+                        'rider_id':bicycle.id,'blueprint_id':bicycle.type_id,
+                        'speaker_device_sha256':hashlib.sha256(
+                            speaker_device.encode('utf-8')).hexdigest(),
+                        'waveform':'sine_1000_hz_0.25_s',
+                        'ffmpeg_exit_code':0,
+                        'playback_started_monotonic_ns':playback_started_ns,
+                        'playback_finished_monotonic_ns':playback_finished_ns})+'\n')
                 if initial_time is None:initial_time=snap.timestamp.elapsed_seconds
                 time_s=snap.timestamp.elapsed_seconds-initial_time
                 image_frames={}

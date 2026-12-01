@@ -74,6 +74,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         self.review = {'electric_asset_class_reviewed': True,
                        'electric_type_reviewed': True,
                        'electric_motor_power_reviewed': True,
+                       'rider_signal_playback_reviewed': True,
                        'legal_verdict_claimed': False}
         write_json(self.root / 'pedestrian-microphone.json', {
             'source_kind': 'live_external_microphone',
@@ -99,6 +100,20 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         write_json(self.root / 'config.json', self.config)
         write_json(self.root / 'result.json', self.result)
         write_json(self.root / 'electric-device-evidence.json', self.evidence)
+        playback = []
+        if self.config['target_request']['signal_requested']:
+            playback = [{'source_kind': 'live_alsa_rider_signal_playback',
+                         'video_frame': 80, 'native_frame': 181,
+                         'rider_id': 71, 'blueprint_id': 'vehicle.source.ebike',
+                         'speaker_device_sha256': '1' * 64,
+                         'waveform': 'sine_1000_hz_0.25_s',
+                         'ffmpeg_exit_code': 0,
+                         'playback_started_monotonic_ns': 1_000_000_000,
+                         'playback_finished_monotonic_ns': 1_300_000_000}]
+        signal_path = self.root / 'rider-signal-playback.jsonl'
+        signal_path.write_text(''.join(json.dumps(row) + '\n' for row in playback))
+        self.review['rider_signal_playback_sha256'] = hashlib.sha256(
+            signal_path.read_bytes()).hexdigest()
         self.review['electric_device_evidence_sha256'] = hashlib.sha256(
             (self.root / 'electric-device-evidence.json').read_bytes()).hexdigest()
         write_json(self.root / 'independent-sidewalk-review.json', self.review)
@@ -253,6 +268,50 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         self.result['target_checks'][0]['matched'] = False
         write_json(self.root / 'result.json', self.result)
         with self.assertRaisesRegex(ValueError, 'target check differs'):
+            self.check()
+
+    def test_rejects_missing_or_changed_original_rider_playback(self):
+        path = self.root / 'rider-signal-playback.jsonl'
+        path.write_text('')
+        with self.assertRaisesRegex(ValueError, 'playback review missing'):
+            self.check()
+        self.save()
+        row = json.loads(path.read_text())
+        for changed in ({'native_frame': 182}, {'rider_id': 999},
+                        {'ffmpeg_exit_code': 1},
+                        {'playback_finished_monotonic_ns': 0}):
+            with self.subTest(changed=changed):
+                path.write_text(json.dumps({**row, **changed}) + '\n')
+                self.review['rider_signal_playback_sha256'] = hashlib.sha256(
+                    path.read_bytes()).hexdigest()
+                write_json(self.root / 'independent-sidewalk-review.json', self.review)
+                with self.assertRaisesRegex(ValueError, 'playback source differs'):
+                    self.check()
+        self.save()
+        self.review['rider_signal_playback_reviewed'] = False
+        write_json(self.root / 'independent-sidewalk-review.json', self.review)
+        with self.assertRaisesRegex(ValueError, 'playback review missing'):
+            self.check()
+
+    def test_rejects_playback_in_no_signal_case(self):
+        planned = PLAN['cases'][1]
+        self.case = planned['case_id']
+        self.config['case_id'] = self.case
+        self.config['target_request']['signal_requested'] = False
+        self.config['signal_frame'] = None
+        self.result['measured_values']['first_microphone_pulse_video_frame_approx'] = None
+        self.result['measured_values']['first_microphone_pulse_window'] = None
+        self.result['target_checks'][0]['requested']['signal_requested'] = False
+        self.result['target_checks'][0]['measured']['audio_pulse_observed'] = False
+        self.save()
+        (self.root / 'sidewalk-actors.jsonl').write_text(''.join(json.dumps(
+            self.actor_row(i, signal=False)) + '\n' for i in range(600)))
+        self.assertEqual(self.check()['original_rider_signal_playback']['playback_rows'], 0)
+        path = self.root / 'rider-signal-playback.jsonl'
+        path.write_text('{"source_kind":"synthetic"}\n')
+        self.review['rider_signal_playback_sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
+        write_json(self.root / 'independent-sidewalk-review.json', self.review)
+        with self.assertRaisesRegex(ValueError, 'playback count differs'):
             self.check()
 
     def test_rejects_synthetic_or_changed_original_microphone(self):

@@ -18,6 +18,9 @@ KINDS = {
 SOURCE_FILES = ('native_samples.jsonl', 'rider_native_samples.jsonl',
                 'rider-review.jsonl', 'sign-review.json', 'pixel_review.jsonl',
                 'capture-seal.json', 'result.json')
+AUDITED_SOURCE_FILES = ('trace.jsonl', 'video_frames.jsonl',
+                        'native_samples.jsonl', 'rider_native_samples.jsonl',
+                        'sign-review.json', 'pixel_review.jsonl')
 
 
 def require(ok, reason):
@@ -128,12 +131,22 @@ def audit(machine, attempts):
         attempt = Path(attempts[kind]).resolve()
         case = ASSIGNMENT + '__' + suffix
         reviews[kind] = check_sources(attempt, case)
-        require(reviews[kind]['passed'] is True and
-                reviews[kind]['case_id'] == case,
+        require(reviews[kind].get('format') == 'worker-delivery-audit' and
+                reviews[kind].get('passed') is True and
+                reviews[kind].get('case_id') == case,
                 'Original delivery audit did not pass')
+        audited = reviews[kind].get('source_hashes')
+        require(isinstance(audited, dict) and
+                all(audited.get(name) == sha(source(attempt, name))
+                    for name in AUDITED_SOURCE_FILES),
+                'Original comparison source differs from delivery audit')
         require(reviews[kind].get('capture_seal_sha256') ==
                 sha(source(attempt, 'capture-seal.json')),
                 'Original comparison capture seal differs from delivery audit')
+        sign_review = json.loads(source(attempt, 'sign-review.json').read_text())
+        require(sign_review.get('rider_review_sha256') ==
+                sha(source(attempt, 'rider-review.jsonl')),
+                'Original comparison rider review differs from sign review')
         rider_samples = rows(source(attempt, 'rider_native_samples.jsonl'))
         native_samples = rows(source(attempt, 'native_samples.jsonl'))
         require(len(rider_samples) == len(native_samples) == 600,

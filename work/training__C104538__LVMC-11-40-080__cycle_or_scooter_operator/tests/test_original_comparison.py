@@ -147,11 +147,28 @@ class OriginalComparisonTest(unittest.TestCase):
                     ('rider-review.jsonl', ''.join(json.dumps(row) + '\n' for row in labels[kind])),
                     ('sign-review.json', '{}\n'), ('pixel_review.jsonl', '{}\n'),
                     ('capture-seal.json', '{}\n'), ('result.json', '{}\n'),
+                    ('trace.jsonl', '{}\n'), ('video_frames.jsonl', '{}\n'),
                 ):
                     (attempt / name).write_text(content)
-            with patch('comparison_audit.check_sources', side_effect=lambda _attempt, case:
-                       {'passed': True, 'case_id': case,
-                        'capture_seal_sha256': sha(Path(_attempt) / 'capture-seal.json')}):
+                (attempt / 'sign-review.json').write_text(json.dumps({
+                    'rider_review_sha256': sha(attempt / 'rider-review.jsonl')}) + '\n')
+            def review_from_sources(attempt, case):
+                return {'format': 'worker-delivery-audit', 'passed': True,
+                        'case_id': case,
+                        'source_hashes': {name: sha(Path(attempt) / name)
+                                          for name in ('trace.jsonl', 'video_frames.jsonl',
+                                                       'native_samples.jsonl',
+                                                       'rider_native_samples.jsonl',
+                                                       'sign-review.json', 'pixel_review.jsonl')},
+                        'capture_seal_sha256': sha(Path(attempt) / 'capture-seal.json')}
+            retained_reviews = {kind: review_from_sources(path, ASSIGNMENT + '__' + suffix)
+                                for kind, path, suffix in zip(
+                                    ('obey', 'turn', 'dismount'),
+                                    (attempts[k] for k in ('obey', 'turn', 'dismount')),
+                                    ('controlled_1', 'controlled_2', 'controlled_3'))}
+            def passing_review(attempt, case):
+                return retained_reviews[Path(attempt).name]
+            with patch('comparison_audit.check_sources', side_effect=passing_review):
                 result = audit('bicycle', attempts)
                 self.assertTrue(result['passed'])
                 self.assertEqual(result['case_ids'][0], ASSIGNMENT + '__controlled_1')
@@ -161,9 +178,28 @@ class OriginalComparisonTest(unittest.TestCase):
                 (attempts['turn'] / 'rider-review.jsonl').unlink()
                 with self.assertRaisesRegex(ValueError, 'Missing delivery source'):
                     audit('bicycle', attempts)
-            with patch('comparison_audit.check_sources', side_effect=lambda _attempt, case:
-                       {'passed': True, 'case_id': case,
-                        'capture_seal_sha256': '0' * 64}):
+                (attempts['turn'] / 'rider-review.jsonl').write_text(''.join(
+                    json.dumps(row) + '\n' for row in labels['turn']))
+                rider_review_path = attempts['turn'] / 'rider-review.jsonl'
+                original_review = rider_review_path.read_text()
+                rider_review_path.write_text(' ' + original_review)
+                with self.assertRaisesRegex(ValueError, 'rider review differs from sign review'):
+                    audit('bicycle', attempts)
+                rider_review_path.write_text(original_review)
+                (attempts['turn'] / 'native_samples.jsonl').write_text('{}\n')
+                with self.assertRaisesRegex(ValueError, 'source differs from delivery audit'):
+                    audit('bicycle', attempts)
+            (attempts['turn'] / 'native_samples.jsonl').write_text(''.join(
+                json.dumps({'native_center_xy_m': row['native_center_xy_m'],
+                            'native_forward_xy': row['native_forward_xy'],
+                            'native_road_id': row['native_road_id'],
+                            'native_lane_id': row['native_lane_id']}) + '\n'
+                for row in samples['turn']))
+            def stale_seal(attempt, case):
+                review = passing_review(attempt, case)
+                review['capture_seal_sha256'] = '0' * 64
+                return review
+            with patch('comparison_audit.check_sources', side_effect=stale_seal):
                 with self.assertRaisesRegex(ValueError, 'capture seal differs'):
                     audit('bicycle', attempts)
 

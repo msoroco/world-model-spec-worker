@@ -9,6 +9,7 @@ from bisect import bisect_left
 import json
 import math
 from pathlib import Path
+import re
 import struct
 
 from delivery_audit import audit as base_audit, sha, source
@@ -121,6 +122,36 @@ def check_observed_signal(result, planned, overlap):
     return pulse
 
 
+def check_original_playback(attempt, actors, planned, evidence, review):
+    """Join the live output command to the original rider and requested frame."""
+    path = source(attempt, 'rider-signal-playback.jsonl')
+    if (review.get('rider_signal_playback_sha256') != sha(path) or
+            review.get('rider_signal_playback_reviewed') is not True):
+        raise ValueError('Independent original rider signal playback review missing')
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    if len(rows) != (1 if planned['requested_signal'] else 0):
+        raise ValueError('Original rider signal playback count differs')
+    if not rows:
+        return {'requested': False, 'playback_rows': 0, 'source_sha256': sha(path)}
+    row = rows[0]
+    start, finish = row.get('playback_started_monotonic_ns'), row.get(
+        'playback_finished_monotonic_ns')
+    if (row.get('source_kind') != 'live_alsa_rider_signal_playback' or
+            row.get('video_frame') != 80 or
+            row.get('native_frame') != actors[80]['native_frame'] or
+            row.get('rider_id') != evidence['actor_id'] or
+            row.get('blueprint_id') != evidence['blueprint_id'] or
+            row.get('waveform') != 'sine_1000_hz_0.25_s' or
+            row.get('ffmpeg_exit_code') != 0 or
+            not isinstance(row.get('speaker_device_sha256'), str) or
+            not re.fullmatch(r'[0-9a-f]{64}', row['speaker_device_sha256']) or
+            type(start) is not int or type(finish) is not int or
+            not 0 < start < finish <= start + 10_000_000_000):
+        raise ValueError('Original rider signal playback source differs')
+    return {'requested': True, 'playback_rows': 1, 'source_sha256': sha(path),
+            'video_frame': 80, 'native_frame': actors[80]['native_frame']}
+
+
 def check_original_microphone(attempt, result):
     """Bind the saved participant to original raw PCM and its Native clock map."""
     metadata = json.loads(source(attempt, 'pedestrian-microphone.json').read_text())
@@ -204,6 +235,7 @@ def validate(attempt, case, review_name):
     elif observed_pause is not None:
         raise ValueError('Original electric no-yield contrast includes rider pause')
     observed_pulse = check_observed_signal(result, planned, overlap)
+    playback = check_original_playback(attempt, actors, planned, evidence, review)
     microphone = check_original_microphone(attempt, result)
     for index, row in enumerate(actors):
         speed = row.get('requested_speed_mps')
@@ -232,7 +264,8 @@ def validate(attempt, case, review_name):
             'observed_microphone_pulse_frame': observed_pulse,
             'original_footprint_overlap_frame': overlap,
             'original_full_ahead_frame': full_ahead,
-            'original_microphone_pcm_sha256': microphone['pcm_sha256']}
+            'original_microphone_pcm_sha256': microphone['pcm_sha256'],
+            'original_rider_signal_playback': playback}
 
 
 def audit(args):
