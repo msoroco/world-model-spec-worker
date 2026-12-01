@@ -92,6 +92,7 @@ def build():
                     if behavior == 'mounted_sidewalk' else [],
                 'mounted_pose_geometry_join_required': behavior == 'mounted_sidewalk',
                 'saved_device_operator_motion_continuity_required': True,
+                'saved_device_operator_one_second_displacement_join_required': True,
                 'motion_continuity_auditor': 'electric_delivery_audit.py',
                 'original_pixel_review_required': True,
                 'selected_for_delivery': False,
@@ -124,6 +125,7 @@ def build():
                 'source-bound rider placement and distinct operator actor required for mounted cases',
                 'per-frame mounted operator position joined to rotated reviewed rider placement',
                 'adjacent original device and operator positions checked against saved velocity',
+                'one-second original displacement checked against integrated saved velocity',
                 'original Native actor pose, operator association and four cameras',
                 'named sidewalk/sign survey and physical pixels require local review',
             ]

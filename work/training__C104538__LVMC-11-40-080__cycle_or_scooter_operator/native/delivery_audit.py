@@ -70,6 +70,28 @@ def check_pixel_presence(marks):
                 'Original pixel review lacks visible ' + field)
 
 
+def check_original_capture_binding(attempt, review, videos):
+    """Independently bind the review to every sealed original camera/source."""
+    camera_hashes = {view + '.mkv': videos[view]['sha256'] for view in VIEWS}
+    require(review.get('camera_source_sha256') == camera_hashes,
+            'Original four-camera review source binding differs')
+    seal = json.loads(source(attempt, 'capture-seal.json').read_text())
+    require(seal.get('format') == 'worker-sealed-capture' and
+            seal.get('provenance_kind') == 'native' and
+            seal.get('diagnostic_fixture') is False and
+            seal.get('frames') == 600 and
+            seal.get('restoration', {}).get('restored') is True,
+            'Original Native capture seal differs')
+    originals = ('rider_native_samples.jsonl', 'native_samples.jsonl',
+                 'video_frames.jsonl', 'authored-sign.json', 'trace.jsonl',
+                 'body_history.jsonl', 'capture/evidence.jsonl',
+                 *(view + '.mkv' for view in VIEWS))
+    for name in originals:
+        require(seal.get('sources', {}).get(name) == sha(source(attempt, name)),
+                'Original Native sealed source differs: ' + name)
+    return sha(source(attempt, 'capture-seal.json'))
+
+
 def check_sources(attempt, case, diagnostic=False):
     suffix = case.rsplit('__', 1)[-1]
     require(case == ASSIGNMENT + '__' + suffix and suffix in KINDS, 'Wrong delivery case')
@@ -152,15 +174,18 @@ def check_sources(attempt, case, diagnostic=False):
     primary = decode(source(attempt, 'raw.mkv'))
     require(review.get('approach_video_sha256') == videos['approach']['sha256'],
             'Original approach pixels differ from review')
+    seal_hash = check_original_capture_binding(attempt, review, videos)
     result = json.loads(source(attempt, 'result.json').read_text())
     require(result.get('case_id') == case and result.get('provenance_kind') != 'synthetic_fixture'
             and result.get('maneuver_completed') is True,
             'Original Native physical completion unverified')
     return {'format': 'worker-delivery-audit', 'case_id': case, 'passed': True,
             'checks': ['native_source', 'all_participants', 'time_join',
-                       'full_video_decode', 'actual_pixels', 'physical_completion'],
+                       'full_video_decode', 'four_camera_review_binding',
+                       'sealed_original_sources', 'actual_pixels', 'physical_completion'],
             'source_hashes': {name: sha(path) for name, path in paths.items()},
             'source_decodes': videos, 'primary_decode': primary,
+            'capture_seal_sha256': seal_hash,
             'legal_verdict_claimed': False}
 
 

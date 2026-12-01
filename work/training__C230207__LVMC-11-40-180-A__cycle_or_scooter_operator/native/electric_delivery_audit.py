@@ -100,7 +100,7 @@ def check_mounted_pose_geometry(poses, context):
 
 
 def check_saved_motion_continuity(poses):
-    """Reject actor jumps unsupported by adjacent original velocity samples."""
+    """Reject jumps and sustained displacement inconsistent with saved velocities."""
     require(len(poses) == 600, 'Original electric motion source incomplete')
     for previous, current in zip(poses, poses[1:]):
         dt = current.get('time_s', -1) - previous.get('time_s', 0)
@@ -119,6 +119,21 @@ def check_saved_motion_continuity(poses):
             speed_bound = max(math.hypot(*old_v), math.hypot(*new_v))
             require(math.dist(old_xy, new_xy) <= speed_bound * dt + 0.75,
                     f'Original electric {actor} position jumps beyond saved velocity')
+    for actor, position_key, velocity_key in (
+            ('device', 'rider_xy_m', 'velocity_xy_mps'),
+            ('operator', 'operator_xy_m', 'operator_velocity_xy_mps')):
+        for start in range(0, len(poses) - 20):
+            stop = start + 20
+            expected = [0.0, 0.0]
+            for previous, current in zip(poses[start:stop], poses[start + 1:stop + 1]):
+                dt = current['time_s'] - previous['time_s']
+                old_v, new_v = previous[velocity_key], current[velocity_key]
+                for axis in (0, 1):
+                    expected[axis] += 0.5 * (old_v[axis] + new_v[axis]) * dt
+            first, last = poses[start][position_key], poses[stop][position_key]
+            observed = [last[axis] - first[axis] for axis in (0, 1)]
+            require(math.dist(observed, expected) <= 1.25,
+                    f'Original electric {actor} one-second motion differs from saved velocity')
 
 
 def audit(attempt, case):

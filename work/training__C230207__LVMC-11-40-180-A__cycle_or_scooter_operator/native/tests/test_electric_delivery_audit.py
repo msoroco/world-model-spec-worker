@@ -128,3 +128,23 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
             with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, expected):
                 check_saved_motion_continuity(rows[:300] +
                                               [{**rows[300], **changed}] + rows[301:])
+
+    def test_original_velocity_cannot_report_sustained_travel_without_displacement(self):
+        rows = [{'time_s': i / 20, 'rider_xy_m': [i * 0.1, 0.0],
+                 'velocity_xy_mps': [2.0, 0.0],
+                 'operator_xy_m': [i * 0.1 + 0.5, 0.0],
+                 'operator_velocity_xy_mps': [2.0, 0.0]}
+                for i in range(600)]
+        self.assertIsNone(check_saved_motion_continuity(rows))
+        for actor, position_key, expected in (
+                ('device', 'rider_xy_m', 'device one-second motion'),
+                ('operator', 'operator_xy_m', 'operator one-second motion')):
+            with self.subTest(actor=actor), self.assertRaisesRegex(ValueError, expected):
+                changed = [dict(row) for row in rows]
+                origin = changed[200][position_key]
+                for i in range(201, 241):
+                    changed[i][position_key] = [origin[0] + (i - 200) * 0.02, origin[1]]
+                for i in range(241, 600):
+                    changed[i][position_key] = [rows[i][position_key][0] - 3.2,
+                                                rows[i][position_key][1]]
+                check_saved_motion_continuity(changed)

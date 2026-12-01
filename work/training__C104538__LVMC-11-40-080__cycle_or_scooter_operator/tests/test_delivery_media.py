@@ -16,6 +16,37 @@ spec.loader.exec_module(audit)
 
 
 class DeliveryMediaTest(unittest.TestCase):
+    def test_original_capture_binds_all_cameras_and_sealed_sources(self):
+        scratch = ROOT.parents[1] / '.runtime-work'
+        with tempfile.TemporaryDirectory(dir=scratch) as temporary:
+            stage = Path(temporary)
+            names = ('rider_native_samples.jsonl', 'native_samples.jsonl',
+                     'video_frames.jsonl', 'authored-sign.json', 'trace.jsonl',
+                     'body_history.jsonl', 'capture/evidence.jsonl',
+                     *(view + '.mkv' for view in audit.VIEWS))
+            for name in names:
+                path = stage / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(name)
+            videos = {view: {'sha256': audit.sha(stage / (view + '.mkv'))}
+                      for view in audit.VIEWS}
+            review = {'camera_source_sha256': {
+                view + '.mkv': videos[view]['sha256'] for view in audit.VIEWS}}
+            seal = {'format': 'worker-sealed-capture', 'provenance_kind': 'native',
+                    'diagnostic_fixture': False, 'frames': 600,
+                    'restoration': {'restored': True},
+                    'sources': {name: audit.sha(stage / name) for name in names}}
+            (stage / 'capture-seal.json').write_text(json.dumps(seal))
+            self.assertEqual(audit.check_original_capture_binding(stage, review, videos),
+                             audit.sha(stage / 'capture-seal.json'))
+            review['camera_source_sha256']['driver_reference.mkv'] = 'wrong'
+            with self.assertRaisesRegex(ValueError, 'four-camera'):
+                audit.check_original_capture_binding(stage, review, videos)
+            review['camera_source_sha256']['driver_reference.mkv'] = videos['driver_reference']['sha256']
+            (stage / 'capture/evidence.jsonl').write_text('changed')
+            with self.assertRaisesRegex(ValueError, 'sealed source differs'):
+                audit.check_original_capture_binding(stage, review, videos)
+
     def test_pixel_review_requires_each_visible_source(self):
         marks = [{'sign_visible': True, 'rider_visible': True,
                   'machine_visible': True}]

@@ -60,8 +60,15 @@ def main() -> None:
         for candidate in ('primary', 'fallback1'):
             scratch = SCRATCH / ('c104538-refresh-' + suffix + '-' + candidate)
             saved = SCRATCH / ('c104538-refresh-saved-' + suffix + '-' + candidate)
-            if scratch.exists() and not (scratch / 'compatibility.json').is_file():
+            stale = False
+            if scratch.exists():
+                selection_path = scratch / 'candidate-selection.json'
+                stale = (not selection_path.is_file() or
+                         json.loads(selection_path.read_text()).get('manifest_sha256') != manifest_hash)
+            if scratch.exists() and (stale or not (scratch / 'compatibility.json').is_file()):
                 shutil.rmtree(scratch)
+            if stale and saved.exists():
+                shutil.rmtree(saved)
             if not scratch.exists():
                 log = SCRATCH / ('c104538-refresh-' + suffix + '-' + candidate + '.log')
                 run(['compatibility', '--manifest', str(MANIFEST), '--case', entry['case_id'],
