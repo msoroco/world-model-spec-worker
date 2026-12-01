@@ -114,7 +114,10 @@ def materialize_presealed(repo, recipe, output, paths=None):
             projection['projected_graph_sequence_sha256'] ==
             '2fba30f4ec30b99e398bd7231ca670152f93e19e98ac92c8ed2e7586b710bcad',
             'Projected Native graph sequence differs')
-    shutil.copyfile(output / 'red-curb-road.xodr', output / 'road.xodr')
+    road_source = HERE / 'current-long-isolated-red-curb-road.xodr'
+    require(sha(road_source) == '0041dcfb9f50cd7685327fbcf86fb57dccc81deaef2d66fa518cd7c48879e076',
+            'Changed selected long road source')
+    shutil.copyfile(road_source, output / 'road.xodr')
     capture = output / 'capture'
     (capture / 'recorder_info.txt').write_text(
         'Synthetic CPU diagnostic; CARLA recorder did not run.\n'
