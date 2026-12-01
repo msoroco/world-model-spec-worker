@@ -236,7 +236,8 @@ def _review_frame_rgb_sha256(video_path, index, dimensions):
     return _review_frame_rgb_evidence(video_path, index, dimensions)['frame_rgb_sha256']
 
 
-def _reviewed_device_frame(device, frame_map_raw, exit_event):
+def _reviewed_device_frame(device, frame_map_raw, exit_event,
+                           inventory=None, device_pose_raw=None):
     """Bind the reviewed sign observation to source video before the exit."""
     review = device.get('visual_observation')
     if not isinstance(review, dict) or review.get('device_visible') is not True or \
@@ -257,9 +258,27 @@ def _reviewed_device_frame(device, frame_map_raw, exit_event):
             abs(review_time - source_time) > 1e-8 or \
             row.get('camera_native_frames', {}).get('overview') != row.get('native_frame'):
         raise ValueError('Exit device visual review source frame differs')
-    return {'video_frame': index, 'native_frame': row['native_frame'],
+    actor_id = None
+    if inventory is not None or device_pose_raw is not None:
+        if inventory is None or device_pose_raw is None:
+            raise ValueError('Exit device visual review actor source missing')
+        actor_id = inventory.get('device_actor_id')
+        pose_rows = [json.loads(line) for line in device_pose_raw.splitlines() if line.strip()]
+        if (type(actor_id) is not int or actor_id <= 0
+                or review.get('device_actor_id') != actor_id
+                or len(pose_rows) != 600
+                or pose_rows[index].get('device_actor_id') != actor_id
+                or pose_rows[index].get('video_frame') != index
+                or pose_rows[index].get('native_frame') != row['native_frame']
+                or pose_rows[index].get('time_s') != source_time):
+            raise ValueError('Exit device visual review actor/frame source differs')
+    result = {'video_frame': index, 'native_frame': row['native_frame'],
             'time_s': row['time_s'], 'overview_sha256': device['overview_sha256'],
             'device_visible': True, 'exit_indication_visible': True}
+    if actor_id is not None:
+        result['device_actor_id'] = actor_id
+        result['device_pose_sha256'] = _sha(device_pose_raw)
+    return result
 
 
 def observation(root):
@@ -336,7 +355,8 @@ def observation(root):
     facts = measure(raw['actor-poses.jsonl'], raw['video_frames.jsonl'],
                     json.dumps(context, sort_keys=True).encode(), raw['road.xodr'])
     facts['device_visual_review'] = _reviewed_device_frame(
-        device, raw['video_frames.jsonl'], facts['exit_events'][0])
+        device, raw['video_frames.jsonl'], facts['exit_events'][0],
+        None if diagnostic else inventory, None if diagnostic else device_pose_raw)
     facts['source_sha256'] = source_sha256
     facts['subject_actor_id'] = inventory['subject_id']
     facts['device_actor_id'] = inventory['device_actor_id']

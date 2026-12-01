@@ -61,11 +61,15 @@ def audit(manifest_path, trace_path):
             not math.isfinite(review['completed_time_s']) or
             not isinstance(review.get('reviewer'), str) or not review['reviewer'].strip()):
         raise ValueError('Cited pre-movement review record invalid')
+    if review.get('boundary_sha256') != sources['boundary']['sha256']:
+        raise ValueError('Cited pre-movement review binds a different boundary')
     trace_path = Path(trace_path).resolve()
     trace_bytes = trace_path.read_bytes()
     if (not isinstance(manifest.get('trace_sha256'), str) or
             hashlib.sha256(trace_bytes).hexdigest() != manifest['trace_sha256']):
         raise ValueError('Entry trace differs from source-bound manifest')
+    if review.get('trace_sha256') != manifest['trace_sha256']:
+        raise ValueError('Cited pre-movement review binds a different entry trace')
     rows = [json.loads(line) for line in trace_bytes.decode('utf-8').splitlines() if line]
     if len(rows) != 600 or [r.get('frame') for r in rows] != list(range(600)):
         raise ValueError('Entry trace requires 600 ordered frames')

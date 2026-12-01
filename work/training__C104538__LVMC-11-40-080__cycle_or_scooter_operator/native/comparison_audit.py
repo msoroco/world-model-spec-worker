@@ -40,6 +40,30 @@ def pose(sample):
     return xy, math.atan2(forward[1], forward[0])
 
 
+def movement(samples):
+    """Measure original Native heading, lane arrival and junction crossing."""
+    positions, headings = [], []
+    for sample in samples:
+        require(sample.get('native_road_id') == 1,
+                'Original comparison Native path leaves governed road')
+        xy, heading = pose(sample)
+        positions.append(xy)
+        headings.append((math.cos(heading), math.sin(heading)))
+    require(all(math.dist(a, b) <= 1.5 for a, b in
+                zip(positions, positions[1:])),
+            'Original comparison Native path discontinuous')
+    first = [sum(v[j] for v in headings[:20]) for j in (0, 1)]
+    last = [sum(v[j] for v in headings[-20:]) for j in (0, 1)]
+    denominator = math.hypot(*first) * math.hypot(*last)
+    require(denominator >= 1, 'Original comparison endpoint heading unstable')
+    cosine = sum(a * b for a, b in zip(first, last)) / denominator
+    change = math.degrees(math.acos(max(-1, min(1, cosine))))
+    crossing = sum(abs(y) < 1 and -12 <= x <= 12 for x, y in positions)
+    return {'heading_change_deg': round(change, 6),
+            'center_crossing_frames': crossing,
+            'end_lane_id': samples[-1].get('native_lane_id')}
+
+
 def check_group(machine, samples, labels, approach_frames=221):
     """Compare reviewed behavior and original Native approach pose, not legal outcome."""
     require(machine in KINDS and set(samples) == set(labels) ==
@@ -113,10 +137,27 @@ def check_group(machine, samples, labels, approach_frames=221):
                 for row in dismount[first_dismount:]) and
             any(row['u_turn_active'] for row in dismount[first_dismount:]),
             'Original dismount ordering or walking conduct differs')
+    geometry = {kind: movement(samples[kind]) for kind in samples}
+    require(geometry['obey']['heading_change_deg'] <= 30 and
+            geometry['obey']['end_lane_id'] == -1 and
+            geometry['obey']['center_crossing_frames'] < 5,
+            'Original obey Native path differs from straight movement')
+    require(all(geometry[kind]['heading_change_deg'] >= 150 and
+                geometry[kind]['end_lane_id'] == 1 and
+                geometry[kind]['center_crossing_frames'] >= 5
+                for kind in ('turn', 'dismount')),
+            'Original turn Native path lacks U-turn geometry')
+    for kind in ('turn', 'dismount'):
+        require(any(label['u_turn_active'] and
+                    abs(sample['native_center_xy_m'][1]) < 1 and
+                    -12 <= sample['native_center_xy_m'][0] <= 12
+                    for sample, label in zip(samples[kind], labels[kind])),
+                'Original reviewed turn does not overlap Native crossing')
     return {'machine_class': machine, 'approach_frames_checked': approach_frames,
             'dismount_frame': first_dismount, 'first_dismounted_turn_frame': first_turn,
             'mounted_turn_frames': sum(row['u_turn_active'] for row in turn),
             'dismounted_turn_frames': sum(row['u_turn_active'] for row in dismount),
+            'native_movement': geometry,
             'approach_position_tolerance_m': 0.5,
             'approach_heading_tolerance_deg': 5,
             'engineering_tolerances_not_legal_cutoffs': True,

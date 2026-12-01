@@ -13,7 +13,8 @@ from exit_candidate import CAMERAS, FRAMES, ROUTE_ROADS, measure, target
 import exit_geometry
 from exit_geometry import check as geometry_check, open_drive
 from exit_finalize import (AUTHORITY, CAPTURED, _original_device_profile,
-                           _review_frame_rgb_evidence, _verify_original_device_trace,
+                           _review_frame_rgb_evidence, _reviewed_device_frame,
+                           _verify_original_device_trace,
                            _verify_original_capture,
                            _verify_motion_trace, observation)
 from exit_comparison import compare_facts
@@ -56,6 +57,37 @@ def make_sources(mode):
 
 
 class ExitCandidate(unittest.TestCase):
+    def test_original_reviewed_frame_binds_captured_sign_actor(self):
+        _, frames_raw, _, _ = make_sources('indicated_exit')
+        frame_rows = [json.loads(line) for line in frames_raw.splitlines()]
+        poses = [{'video_frame': frame['video_frame'],
+                  'native_frame': frame['native_frame'],
+                  'time_s': frame['time_s'], 'device_actor_id': 99}
+                 for frame in frame_rows]
+        encode = lambda rows: ''.join(json.dumps(row) + '\n' for row in rows).encode()
+        review = {'video_frame': 100, 'native_frame': 200, 'time_s': 5,
+                  'device_actor_id': 99, 'device_visible': True,
+                  'exit_indication_visible': True}
+        device = {'overview_sha256': 'a' * 64, 'visual_observation': review}
+        inventory = {'device_actor_id': 99}
+        event = {'video_frame': 172}
+        facts = _reviewed_device_frame(device, frames_raw, event,
+                                       inventory, encode(poses))
+        self.assertEqual(facts['device_actor_id'], 99)
+        self.assertEqual(facts['device_pose_sha256'], hashlib.sha256(encode(poses)).hexdigest())
+        damaged = json.loads(json.dumps(device))
+        damaged['visual_observation']['device_actor_id'] = 101
+        with self.assertRaisesRegex(ValueError, 'actor/frame source differs'):
+            _reviewed_device_frame(damaged, frames_raw, event, inventory, encode(poses))
+        damaged_poses = json.loads(json.dumps(poses))
+        damaged_poses[100]['device_actor_id'] = 101
+        with self.assertRaisesRegex(ValueError, 'actor/frame source differs'):
+            _reviewed_device_frame(device, frames_raw, event, inventory, encode(damaged_poses))
+        damaged_poses = json.loads(json.dumps(poses))
+        damaged_poses[100]['native_frame'] += 1
+        with self.assertRaisesRegex(ValueError, 'actor/frame source differs'):
+            _reviewed_device_frame(device, frames_raw, event, inventory, encode(damaged_poses))
+
     def test_original_device_trace_joins_all_native_frames_and_inventory(self):
         _, frames_raw, _, _ = make_sources('indicated_exit')
         frames = [json.loads(line) for line in frames_raw.splitlines()]
@@ -422,6 +454,8 @@ class ExitCandidate(unittest.TestCase):
             facts['device_visual_review'] = {
                 'video_frame': 100, 'native_frame': 200, 'time_s': 5,
                 'overview_sha256': facts['source_sha256']['overview.mkv'],
+                'device_actor_id': 99,
+                'device_pose_sha256': facts['source_sha256']['device-poses.jsonl'],
                 'frame_rgb_sha256': 'c' * 64,
                 'region_rgb_sha256': 'd' * 64,
                 'bbox_xyxy_px': [10, 10, 20, 20],
@@ -466,6 +500,14 @@ class ExitCandidate(unittest.TestCase):
         altered = json.loads(json.dumps(outside))
         altered['original_device_pose_join']['device_pose_sha256'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'device pose join missing'):
+            compare_facts(indicated, altered)
+        altered = json.loads(json.dumps(outside))
+        altered['device_visual_review']['device_actor_id'] = 100
+        with self.assertRaisesRegex(ValueError, 'reviewed actor/frame source missing'):
+            compare_facts(indicated, altered)
+        altered = json.loads(json.dumps(outside))
+        altered['device_visual_review']['device_pose_sha256'] = '0' * 64
+        with self.assertRaisesRegex(ValueError, 'reviewed actor/frame source missing'):
             compare_facts(indicated, altered)
         altered = json.loads(json.dumps(outside))
         altered['device_visual_review']['bbox_xyxy_px'] = [1.5, 1, 2, 2]
@@ -572,6 +614,8 @@ class ExitCandidate(unittest.TestCase):
         original_shaped['original_device_pose_join'] = {
             'device_pose_sha256': 'f' * 64, 'joined_frames': 600,
             'device_actor_id': 99}
+        original_shaped['device_visual_review']['device_actor_id'] = 99
+        original_shaped['device_visual_review']['device_pose_sha256'] = 'f' * 64
         with self.assertRaisesRegex(ValueError, 'capture binding missing'):
             compare_facts(original_shaped, original_shaped)
         original_shaped['original_capture_binding'] = {

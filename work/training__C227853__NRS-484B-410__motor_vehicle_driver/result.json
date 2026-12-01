@@ -9,9 +9,9 @@
     "delivery_audit_proof": "delivery-audit-proof.json",
     "draft_manifest": "draft-departure-manifest.json",
     "entry_boundary_audit": "native/entry_boundary.py",
-    "entry_boundary_audit_sha256": "11b8900b2c5ba68b042405fe8315d8b33f1de679530f917d3a0ccb9ecbec5891",
-    "entry_boundary_proof": "entry-boundary-body-motion-proof.log",
-    "entry_boundary_proof_sha256": "f94aa5ddc4c4facf0f4581dedb10b3379858af36db7aa7dd7686fb0e53a1c6ea",
+    "entry_boundary_audit_sha256": "dfebb28bd9c7a65e984b7e4fc47daf4dc1c5a47de822c40245d7e7461f2f9616",
+    "entry_boundary_proof": "entry-boundary-review-binding-proof.log",
+    "entry_boundary_proof_sha256": "532a453074750108f8cf272c90cb996ff7b2860aecdb1ccdd9c7dd7cd2d095e8",
     "entry_media_auditor": "native/entry_media_audit.py",
     "entry_media_auditor_sha256": "daff7a960eda2b4129baf0d362b0296f4a97c250417fb3545358d1597495b39d",
     "entry_media_exact_frame_timing": true,
@@ -22,8 +22,8 @@
     "entry_saved_measure": "native/entry_saved_measure.py",
     "entry_saved_measure_sha256": "f9525fb0b0cdb160bc086b9b36b6df58d81dbcf032b2288763a2299a31621dc4",
     "entry_source_bridge": "native/bridge_entry_source.py",
-    "entry_source_bridge_proof": "entry-bridge-body-motion-proof.log",
-    "entry_source_bridge_proof_sha256": "9b2e6028f48272be4818d0c55a10f1df0077ea9b70eb1239b2467aa5ed8a2b16",
+    "entry_source_bridge_proof": "entry-bridge-review-binding-proof.log",
+    "entry_source_bridge_proof_sha256": "b8a6d129f9ae555e9173ae65608084d84947e831c6da0df4af6a6aa609452584",
     "entry_source_bridge_sha256": "50d091bbe90d5e2b696bab89632b2d6497b76fed54a63c1e3d6a31c5d5ac31bd",
     "entry_trace_sha256_manifest_binding": true,
     "execution_manifest": "execution-manifest.json",
@@ -239,7 +239,7 @@
   "input_sha256": "acca6021e437486078618522fe9c529401e0b7fd555c6bd41631057c86489ed9",
   "planned_case_count": 12,
   "readiness_kind": "implementation_checkpoint",
-  "reason": "Twelve selected highway-start cases retain current-runtime CPU proofs. The conditional off-highway entry auditor now measures traffic-body approach before movement and rejects a shifted center within a stationary body; 600-frame positives and 37 boundary/31 bridge negative mutations pass. The frozen supplemental registry has no actor-eligible motor_vehicle_driver entry cell and omits C177626, so entry selection and delivery proofs remain unproved. Original Native boundary, physical motion and legal safety remain unverified.",
+  "reason": "Twelve selected highway-start cases retain current-runtime CPU proofs. The conditional off-highway entry auditor now binds the independent pre-movement review to the exact saved trace and Nevada boundary hashes, with 600-frame positives and 39 boundary/32 bridge negative mutations passing. The frozen supplemental registry has no actor-eligible motor_vehicle_driver entry cell and omits C177626, so entry selection and delivery proofs remain unproved. Original Native boundary, physical motion and legal safety remain unverified.",
   "reuse_count": 0,
   "source_law_review": "Exact law text and witness inspected; summary is recovered_requires_source_review",
   "status": "partial",
@@ -333,6 +333,18 @@
       "exit_code": 0,
       "log": "entry-bridge-body-motion-proof.log",
       "sha256": "9b2e6028f48272be4818d0c55a10f1df0077ea9b70eb1239b2467aa5ed8a2b16"
+    },
+    {
+      "command": "SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/c227853-dec03-review/output TMPDIR=$PWD/.runtime-work/c227853-dec03-review/tmp MPLCONFIGDIR=$PWD/.runtime-work/c227853-dec03-review/mpl PYTHONDONTWRITEBYTECODE=1 .venv-cpu/bin/python -B work/training__C227853__NRS-484B-410__motor_vehicle_driver/prove_entry_boundary.py",
+      "exit_code": 0,
+      "log": "entry-boundary-review-binding-proof.log",
+      "sha256": "532a453074750108f8cf272c90cb996ff7b2860aecdb1ccdd9c7dd7cd2d095e8"
+    },
+    {
+      "command": "SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/c227853-dec03-review/output TMPDIR=$PWD/.runtime-work/c227853-dec03-review/tmp MPLCONFIGDIR=$PWD/.runtime-work/c227853-dec03-review/mpl PYTHONDONTWRITEBYTECODE=1 .venv-cpu/bin/python -B work/training__C227853__NRS-484B-410__motor_vehicle_driver/prove_entry_bridge.py",
+      "exit_code": 0,
+      "log": "entry-bridge-review-binding-proof.log",
+      "sha256": "b8a6d129f9ae555e9173ae65608084d84947e831c6da0df4af6a6aa609452584"
     }
   ],
   "unresolved_branch_count": 1,
@@ -358,6 +370,32 @@
     "scoped_strict": {
       "exit_code": 1,
       "log": "entry-body-scoped-strict.log",
+      "sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba",
+      "reason": "Preparation acceptance failed: partial/missing packages remain"
+    }
+  },
+  "entry_review_binding_checkpoint": {
+    "auditor_sha256": "dfebb28bd9c7a65e984b7e4fc47daf4dc1c5a47de822c40245d7e7461f2f9616",
+    "boundary_proof_script_sha256": "240c4c29686b8244929f634b1fd54eb5a38427b020b6ac77e8498fbfc2885415",
+    "boundary_proof_log": "entry-boundary-review-binding-proof.log",
+    "boundary_proof_sha256": "532a453074750108f8cf272c90cb996ff7b2860aecdb1ccdd9c7dd7cd2d095e8",
+    "boundary_negative_count": 39,
+    "bridge_proof_script_sha256": "9d5a012db9d503d305c4c181c17a85d9ce054fa30aaeaca694f0488496865b7d",
+    "bridge_proof_log": "entry-bridge-review-binding-proof.log",
+    "bridge_proof_sha256": "b8a6d129f9ae555e9173ae65608084d84947e831c6da0df4af6a6aa609452584",
+    "bridge_negative_count": 32,
+    "proposed_binding_sha256": "38635a7f1985b9f872cec3b96709d6fc4de690de3dd060c383cce9edc6a59d3a",
+    "source_authorized_binding": false,
+    "selected": false,
+    "original_native_observed": false,
+    "scoped_complete": {
+      "exit_code": 0,
+      "log": "entry-review-scoped.log",
+      "sha256": "0e950eb060fd050374cc7070bee603a62f2485b59b3ef35a3dafb7773c3e1163"
+    },
+    "scoped_strict": {
+      "exit_code": 1,
+      "log": "entry-review-scoped-strict.log",
       "sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba",
       "reason": "Preparation acceptance failed: partial/missing packages remain"
     }

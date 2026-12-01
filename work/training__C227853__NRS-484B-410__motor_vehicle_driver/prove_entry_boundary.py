@@ -101,6 +101,11 @@ def main():
         mp, tp = root / 'manifest.json', root / 'trace.jsonl'
         tp.write_text(''.join(json.dumps(row, sort_keys=True) + '\n' for row in trace))
         manifest['trace_sha256'] = hashlib.sha256(tp.read_bytes()).hexdigest()
+        review['trace_sha256'] = manifest['trace_sha256']
+        review['boundary_sha256'] = sources['boundary']['sha256']
+        review_path = root / 'pre_movement_review.txt'
+        write(review_path, review)
+        sources['pre_movement_review']['sha256'] = hashlib.sha256(review_path.read_bytes()).hexdigest()
         write(mp, manifest)
         positive = audit(mp, tp)
         assert set(positive['bound_sources']) == set(sources)
@@ -117,6 +122,8 @@ def main():
             'review_at_movement': ('review', lambda x: x.update(completed_native_frame=102)),
             'review_after_movement_time': ('review', lambda x: x.update(completed_time_s=0.1)),
             'review_conclusion_mismatch': ('review', lambda x: x.update(conclusion='reviewed_safe')),
+            'review_boundary_mismatch': ('review', lambda x: x.update(boundary_sha256='0' * 64)),
+            'review_trace_mismatch': ('review', lambda x: x.update(trace_sha256='0' * 64)),
             'reviewer_missing': ('review', lambda x: x.update(reviewer='')),
             'starts_highway': ('trace', lambda x: x[0].update(
                 ego_origin_side=False, ego_highway_side=True,
@@ -158,11 +165,15 @@ def main():
             m, t, rv = copy.deepcopy(manifest), copy.deepcopy(trace), copy.deepcopy(review)
             mutate(m if target == 'manifest' else t if target == 'trace' else rv)
             review_path = root / 'pre_movement_review.txt'
-            write(review_path, rv)
-            m['sources']['pre_movement_review']['sha256'] = hashlib.sha256(review_path.read_bytes()).hexdigest()
             tp.write_text(''.join(json.dumps(row, sort_keys=True) + '\n' for row in t))
             if label != 'stale_trace_binding':
                 m['trace_sha256'] = hashlib.sha256(tp.read_bytes()).hexdigest()
+            if label != 'review_trace_mismatch':
+                rv['trace_sha256'] = m['trace_sha256']
+            if label != 'review_boundary_mismatch':
+                rv['boundary_sha256'] = sources['boundary']['sha256']
+            write(review_path, rv)
+            m['sources']['pre_movement_review']['sha256'] = hashlib.sha256(review_path.read_bytes()).hexdigest()
             write(mp, m)
             try:
                 audit(mp, tp)

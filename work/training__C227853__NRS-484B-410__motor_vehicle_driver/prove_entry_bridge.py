@@ -89,9 +89,10 @@ def main():
         for label in ('private_origin', 'public_highway'):
             sources[label] = source(root, label + '.txt',
                                    ('synthetic ' + label + '\n').encode())
-        sources['pre_movement_review'] = source(root, 'review.json', lines([{
+        boundary_review = {
             'conclusion': 'undetermined', 'completed_native_frame': 101,
-            'completed_time_s': 0, 'reviewer': 'synthetic CPU reviewer'}]))
+            'completed_time_s': 0, 'reviewer': 'synthetic CPU reviewer'}
+        sources['pre_movement_review'] = source(root, 'review.json', lines([boundary_review]))
         manifest = {'format': 'nrs-484b-410-entry-boundary-v1', 'state': 'Nevada',
                     'boundary_coordinate_system': 'local_xy_m', 'sources': sources,
                     'review_conclusion': 'undetermined',
@@ -136,6 +137,10 @@ def main():
         assert bridge(slow_actors, frames)['rows'][1]['ego_moving']
         (root / 'trace.jsonl').write_bytes(lines(positive['rows']))
         manifest['trace_sha256'] = hashlib.sha256((root / 'trace.jsonl').read_bytes()).hexdigest()
+        boundary_review.update(trace_sha256=manifest['trace_sha256'],
+                               boundary_sha256=sources['boundary']['sha256'])
+        (root / 'review.json').write_bytes(lines([boundary_review]))
+        sources['pre_movement_review']['sha256'] = hashlib.sha256((root / 'review.json').read_bytes()).hexdigest()
         (root / 'manifest.json').write_text(json.dumps(manifest) + '\n')
         audited = audit(root / 'manifest.json', root / 'trace.jsonl')
         assert audited['passed'] and 150 < audited['first_highway_frame'] < 250
@@ -237,12 +242,17 @@ def main():
                     for row in rows[:150]]),
                 ('bridged_stalled_approaching_traffic', stall_bridged_traffic),
                 ('bridged_center_moves_but_body_does_not', move_bridged_center_without_body),
+                ('bridged_review_binds_other_trace', lambda rows: None),
                 ('private_side_bridged_traffic', move_bridged_traffic_private),
                 ('bridged_delayed_movement_flag', lambda rows: rows[150].update(ego_moving=False))):
             altered = copy.deepcopy(positive['rows'])
             change(altered)
             (root / 'trace.jsonl').write_bytes(lines(altered))
             manifest['trace_sha256'] = hashlib.sha256((root / 'trace.jsonl').read_bytes()).hexdigest()
+            boundary_review['trace_sha256'] = ('0' * 64 if label == 'bridged_review_binds_other_trace'
+                                                else manifest['trace_sha256'])
+            (root / 'review.json').write_bytes(lines([boundary_review]))
+            sources['pre_movement_review']['sha256'] = hashlib.sha256((root / 'review.json').read_bytes()).hexdigest()
             (root / 'manifest.json').write_text(json.dumps(manifest) + '\n')
             try:
                 audit(root / 'manifest.json', root / 'trace.jsonl')

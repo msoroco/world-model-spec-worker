@@ -1,6 +1,7 @@
 """Source-shaped mutations for the original Native comparison gate."""
 import sys
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,14 +17,24 @@ def fixture(machine):
         samples[kind] = []
         labels[kind] = []
         for i in range(600):
+            if kind == 'obey' or i <= 220:
+                x, y, forward, lane = -22 + i * 0.1, 4.0, [1.0, 0.0], -1
+            elif i <= 350:
+                x, y, forward, lane = 0.0, 4.0, [1.0, 0.0], -1
+            elif i <= 430:
+                angle = math.pi / 2 - math.pi * (i - 350) / 80
+                x, y = 4 * math.cos(angle), 4 * math.sin(angle)
+                forward, lane = [math.sin(angle), -math.cos(angle)], (-1 if y >= 0 else 1)
+            else:
+                x, y, forward, lane = -(i - 430) * 0.1, -4.0, [-1.0, 0.0], 1
             samples[kind].append({
                 'frame': i, 'machine_class': machine,
                 'sign_id': 'c104538-no-u-turn-1',
                 'road_id': 1, 'approach_lane_id': -1,
-                'native_road_id': 1, 'native_lane_id': -1,
-                'native_center_xy_m': [i * 0.1, 4.0],
-                'x_m': i * 0.1, 'y_m': 4.0,
-                'native_forward_xy': [1.0, 0.0],
+                'native_road_id': 1, 'native_lane_id': lane,
+                'native_center_xy_m': [x, y],
+                'x_m': x, 'y_m': y,
+                'native_forward_xy': forward,
                 'mounted': None, 'walking_machine': None,
                 'u_turn_active': None,
                 'posture_source': 'original_pixel_review_pending',
@@ -61,9 +72,45 @@ class OriginalComparisonTest(unittest.TestCase):
 
     def test_turn_can_change_original_lane_after_approach(self):
         samples, labels = fixture('bicycle')
-        for i in range(350, 600):
-            samples['turn'][i]['native_lane_id'] = 1
-        self.assertEqual(check_group('bicycle', samples, labels)['approach_frames_checked'], 221)
+        result = check_group('bicycle', samples, labels)
+        self.assertEqual(result['native_movement']['turn']['end_lane_id'], 1)
+        self.assertGreaterEqual(result['native_movement']['turn']['center_crossing_frames'], 5)
+
+    def test_wrong_original_native_movement_rejected(self):
+        for kind, field, value in (
+            ('turn', 'native_lane_id', -1),
+            ('obey', 'native_lane_id', 1),
+        ):
+            with self.subTest(kind=kind, field=field):
+                samples, labels = fixture('bicycle')
+                samples[kind][-1][field] = value
+                with self.assertRaisesRegex(ValueError, 'Native path'):
+                    check_group('bicycle', samples, labels)
+        samples, labels = fixture('bicycle')
+        for sample in samples['dismount'][-20:]:
+            sample['native_forward_xy'] = [1.0, 0.0]
+        with self.assertRaisesRegex(ValueError, 'Native path'):
+            check_group('bicycle', samples, labels)
+
+    def test_native_path_teleport_rejected(self):
+        samples, labels = fixture('bicycle')
+        samples['turn'][400]['native_center_xy_m'][0] += 4
+        samples['turn'][400]['x_m'] += 4
+        with self.assertRaisesRegex(ValueError, 'path discontinuous'):
+            check_group('bicycle', samples, labels)
+
+    def test_native_path_leaves_governed_road_rejected(self):
+        samples, labels = fixture('bicycle')
+        samples['turn'][400]['native_road_id'] = 2
+        with self.assertRaisesRegex(ValueError, 'leaves governed road'):
+            check_group('bicycle', samples, labels)
+
+    def test_reviewed_turn_must_overlap_native_crossing(self):
+        samples, labels = fixture('bicycle')
+        for row in labels['turn']:
+            row['u_turn_active'] = row['frame'] >= 500
+        with self.assertRaisesRegex(ValueError, 'does not overlap Native crossing'):
+            check_group('bicycle', samples, labels)
 
     def test_changed_approach_pose_rejected(self):
         samples, labels = fixture('electric_bicycle')

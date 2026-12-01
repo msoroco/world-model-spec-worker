@@ -59,6 +59,10 @@ def compare_facts(indicated, outside):
                 or review.get('overview_sha256') != facts.get('source_sha256', {}).get('overview.mkv')):
             raise ValueError(label + ' source-bound exit device visual review missing')
         if facts.get('source_kind') == 'original_native':
+            if (review.get('device_actor_id') != facts.get('device_actor_id')
+                    or review.get('device_pose_sha256') !=
+                    facts.get('source_sha256', {}).get('device-poses.jsonl')):
+                raise ValueError(label + ' original exit reviewed actor/frame source missing')
             profile = facts.get('original_device_profile')
             if (not isinstance(profile, dict)
                     or not isinstance(profile.get('blueprint_id'), str)
