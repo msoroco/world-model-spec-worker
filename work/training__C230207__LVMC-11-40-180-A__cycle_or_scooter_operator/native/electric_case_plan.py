@@ -22,7 +22,7 @@ def build(library, reviews: dict, source_root: Path) -> dict:
     bindings = {kind: bind_asset(library, kind, reviews[kind], source_root)
                 for kind in CLASSES}
     for kind in CLASSES:
-        bindings[kind]['rider_mount_review'] = mounted_operator_plan(reviews[kind], bindings[kind])
+        bindings[kind]['rider_mount_review'] = mounted_operator_plan(reviews[kind], bindings[kind], source_root)
     if bindings[CLASSES[0]]['blueprint_id'] == bindings[CLASSES[1]]['blueprint_id']:
         raise ValueError('Distinct electric device class assets required')
     if (bindings[CLASSES[0]]['loadable_asset_source_ref']['sha256'] ==

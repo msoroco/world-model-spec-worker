@@ -10,6 +10,7 @@ from pathlib import Path
 
 from exit_candidate import CAMERAS, ROUTE_ROADS
 from exit_finalize import AUTHORITY, observation
+from exit_geometry import open_drive
 
 
 def _config_sha256(mode):
@@ -67,7 +68,9 @@ def compare_facts(indicated, outside):
                     or len(binding['acquisition_provenance_sha256']) != 64
                     or not isinstance(binding.get('acquisition_context_sha256'), str)
                     or len(binding['acquisition_context_sha256']) != 64
-                    or binding.get('candidate_config_sha256') != _config_sha256(expected_mode)):
+                    or binding.get('candidate_config_sha256') != _config_sha256(expected_mode)
+                    or binding.get('authored_road_sha256') != hashlib.sha256(
+                        open_drive().encode()).hexdigest()):
                 raise ValueError(label + ' original exit capture binding missing')
             if (facts.get('original_device_pixels_verified') is not True
                     or not isinstance(review.get('frame_rgb_sha256'), str)

@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 from conditional_opposite_turn import construct
 from conditional_turn_controller import arc_source, lane_center
@@ -29,6 +30,16 @@ class TurnDrive:
         if map_bytes != expected:
             raise ValueError("Conditional turn controller binds another source map")
         self.source = arc_source(map_bytes)
+        exit_road = ET.fromstring(map_bytes).find("road[@id='2']")
+        exit_geometry = exit_road.find("planView/geometry")
+        exit_width = exit_road.find("lanes/laneSection/right/lane[@id='-1']/width")
+        if (exit_geometry.find("line") is None or
+                abs(float(exit_geometry.get("hdg"))) > 1e-6 or
+                abs(float(exit_width.get("a")) - 3.5) > 1e-6):
+            raise ValueError("Conditional turn source exit lane differs")
+        self.exit_x = float(exit_geometry.get("x"))
+        self.exit_y = float(exit_geometry.get("y")) - 1.75
+        self.exit_length = float(exit_road.get("length"))
         self.prior_frame = None
         self.prior_phase = None
         self.stop_count = 0
@@ -40,6 +51,7 @@ class TurnDrive:
         self.prior_road_id = None
         self.prior_station = None
         self.prior_speed = None
+        self.prior_exit_station = None
 
     def step(self, row: dict) -> dict:
         frame = row.get("video_frame")
@@ -130,9 +142,24 @@ class TurnDrive:
             steer = 0.0
             if road_id == 1 and self.prior_road_id in (15, 2):
                 raise ValueError("Conditional turn returned to approach after body entry")
-            if road_id == 2 and (self.prior_road_id != 15 or
-                                 self.prior_station < self.source["length_m"] - .5):
-                raise ValueError("Conditional turn reached exit before connector completion")
+            if road_id == 2:
+                exit_station = center[0] - self.exit_x
+                if (not 0 <= exit_station <= self.exit_length or
+                        abs(center[1] - self.exit_y) > .75 or
+                        abs(wrap(heading)) > .2):
+                    raise ValueError("Conditional turn original actor leaves source exit lane")
+                if self.prior_road_id == 15:
+                    if (self.prior_station < self.source["length_m"] - .5 or
+                            exit_station > .5):
+                        raise ValueError("Conditional turn reached exit before connector completion")
+                elif self.prior_road_id == 2:
+                    step = exit_station - self.prior_exit_station
+                    if (step <= 0 or step > 2 or
+                            abs(speed - step * 20) > .25 or
+                            abs(self.prior_speed - step * 20) > .25):
+                        raise ValueError("Conditional turn exit progress and speed differ")
+                else:
+                    raise ValueError("Conditional turn exit has no connector")
         if hold:
             throttle, brake = (0.0, 1.0) if front <= max(1.0, speed * speed / 8 + 1) else (.2, 0.0)
         else:
@@ -140,6 +167,7 @@ class TurnDrive:
         self.prior_frame = frame
         self.prior_road_id = road_id
         self.prior_station = station if road_id == 15 else None
+        self.prior_exit_station = exit_station if road_id == 2 else None
         self.prior_speed = speed
         return {"throttle": throttle, "brake": brake, "steer": steer,
                 "observed_cycles": self.cycles, "measured_halt_verified": self.halt_verified,
@@ -174,20 +202,23 @@ def prove() -> dict:
     actor = FakeActor()
     drive = TurnDrive(map_bytes)
     rows = []
-    for frame in range(325):
+    for frame in range(600):
         phase = ("cross_green", "cross_yellow", "cross_red")[(frame % 120) // 40]
-        turn = frame >= 250
+        turn = 250 <= frame <= 324
+        exit_road = frame >= 325
         station = source["length_m"] * (frame - 250) / 74 if turn else None
-        x, y, heading = lane_center(source, station) if turn else (1.75, -15.0, math.pi / 2)
+        x, y, heading = (lane_center(source, station) if turn else
+                         (7.0 + .15 * (frame - 324), -1.75, 0.0) if exit_road else
+                         (1.75, -15.0, math.pi / 2))
         rows.append({"video_frame": frame, "time_s": frame / 20,
                      "source_map_sha256": source["map_sha256"],
                      "ego_face_observed": "circular_red_green_left_arrow",
-                     "cross_phase_observed": phase, "road_id": 15 if turn else 1,
+                     "cross_phase_observed": phase, "road_id": 15 if turn else 2 if exit_road else 1,
                      "lane_id": -1, "center_m": [x, y, .5],
-                     "speed_mps": source["length_m"] / 3.7 if turn else 0.0 if frame >= 15 else 3.0,
-                     "front_to_stop_reference_m": -1.0 if turn else .5,
+                     "speed_mps": source["length_m"] / 3.7 if turn else 3.0 if exit_road or frame < 15 else 0.0,
+                     "front_to_stop_reference_m": -1.0 if turn or exit_road else .5,
                      "heading_rad": heading, "connector_s_m": station,
-                     "entered_intersection_by_body": turn,
+                     "entered_intersection_by_body": turn or exit_road,
                      "conflict_body_occupied": False,
                      "detector_request_present": True,
                      "detector_request_serviced": False})
@@ -225,6 +256,11 @@ def prove() -> dict:
     reject("jumped_station", 270, {"connector_s_m": source["length_m"]})
     reject("speed_progress_mismatch", 270, {"speed_mps": 0.0})
     reject("premature_exit", 270, {"road_id": 2})
+    reject("exit_off_lane", 350, {"center_m": [11.0, 5.0, .5]})
+    reject("exit_wrong_heading", 350, {"heading_rad": .5})
+    reject("exit_speed_progress_mismatch", 350, {"speed_mps": 0.0})
+    reject("exit_teleport", 350, {"center_m": [30.0, -1.75, .5]})
+    reject("approach_reentry", 350, {"road_id": 1, "entered_intersection_by_body": False})
     return {"format": "c111071-conditional-turn-drive-proof-v1",
             "selected": False, "map_sha256": source["map_sha256"],
             "frozen_binding": binding, "requested_frames": len(requests),

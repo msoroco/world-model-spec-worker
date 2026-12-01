@@ -10,6 +10,7 @@ import math
 from pathlib import Path
 
 from delivery_audit import audit as base_audit, sha, source
+from native.audio_source import validate_source as validate_microphone_source
 
 HERE = Path(__file__).resolve().parent
 PREFIX = HERE.name + '__'
@@ -64,6 +65,45 @@ def check_original_motion(rows):
     return observed_pause
 
 
+def check_observed_signal(result, planned):
+    """Require saved microphone observation to match the exact request and pass order."""
+    measured = result.get('measured_values', {})
+    pulse = measured.get('first_microphone_pulse_video_frame_approx')
+    passed = measured.get('first_full_ahead_frame')
+    if type(passed) is not int or not 0 <= passed < 600:
+        raise ValueError('Original electric pedestrian pass frame missing')
+    if planned['requested_signal']:
+        if type(pulse) is not int or not 0 <= pulse < passed:
+            raise ValueError('Original electric audible signal not observed before pass')
+    elif pulse is not None:
+        raise ValueError('Original electric no-signal contrast includes microphone pulse')
+    checks = result.get('target_checks', [])
+    request = {'signal_requested': planned['requested_signal'],
+               'pause_requested': planned['requested_yield_pause']}
+    if (len(checks) != 1 or checks[0].get('requested') != request or
+            checks[0].get('matched') is not True or
+            checks[0].get('measured') != {
+                'pause_observed': planned['requested_yield_pause'],
+                'audio_pulse_observed': planned['requested_signal'],
+                'full_pass_frame': passed}):
+        raise ValueError('Saved electric signal/yield target check differs')
+    return pulse
+
+
+def check_original_microphone(attempt, result):
+    """Bind the saved participant to original raw PCM and its Native clock map."""
+    metadata = json.loads(source(attempt, 'pedestrian-microphone.json').read_text())
+    if metadata.get('source_kind') != 'live_external_microphone' or not isinstance(
+            metadata.get('pcm_path'), str):
+        raise ValueError('Original electric microphone source is not live raw PCM')
+    source(attempt, metadata['pcm_path'])
+    receipt = validate_microphone_source(attempt)
+    if (metadata.get('pedestrian_id') != result.get('measured_values', {}).get('pedestrian_id') or
+            metadata.get('pcm_encoding') not in (None, 'raw_s16le')):
+        raise ValueError('Original electric microphone participant or encoding differs')
+    return receipt
+
+
 def validate(attempt, case, review_name):
     attempt = Path(attempt).resolve()
     config = json.loads(source(attempt, 'config.json').read_text())
@@ -106,6 +146,8 @@ def validate(attempt, case, review_name):
             raise ValueError('Original electric requested yield pause was not realized')
     elif observed_pause is not None:
         raise ValueError('Original electric no-yield contrast includes rider pause')
+    observed_pulse = check_observed_signal(result, planned)
+    microphone = check_original_microphone(attempt, result)
     for index, row in enumerate(actors):
         speed = row.get('requested_speed_mps')
         expected_speed = 0.0 if planned['requested_yield_pause'] and 80 <= index < 110 else 1.4
@@ -129,7 +171,9 @@ def validate(attempt, case, review_name):
         raise ValueError('Electric review cannot prelabel legal outcome')
     return {'case_id': case, 'electric_evidence_sha256': sha(evidence_path),
             'device_class': config['device_class'], 'blueprint_id': evidence['blueprint_id'],
-            'source_hashes': evidence['source_hashes']}
+            'source_hashes': evidence['source_hashes'],
+            'observed_microphone_pulse_frame': observed_pulse,
+            'original_microphone_pcm_sha256': microphone['pcm_sha256']}
 
 
 def audit(args):

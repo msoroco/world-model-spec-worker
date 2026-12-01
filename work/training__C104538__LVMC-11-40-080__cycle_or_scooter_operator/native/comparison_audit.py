@@ -1,0 +1,144 @@
+"""Independent original-source contrast for each selected U-turn rider class."""
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+
+from delivery_audit import ASSIGNMENT, check_sources, rows, sha, source
+
+
+KINDS = {
+    'bicycle': ('controlled_1', 'controlled_2', 'controlled_3'),
+    'electric_bicycle': ('electric_bicycle_obey', 'electric_bicycle_turn',
+                         'electric_bicycle_dismount'),
+    'electric_scooter': ('electric_scooter_obey', 'electric_scooter_turn',
+                         'electric_scooter_dismount'),
+}
+SOURCE_FILES = ('native_samples.jsonl', 'rider_native_samples.jsonl',
+                'rider-review.jsonl', 'sign-review.json', 'pixel_review.jsonl')
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def pose(sample):
+    xy = sample.get('native_center_xy_m')
+    forward = sample.get('native_forward_xy')
+    require(isinstance(xy, list) and len(xy) == 2 and
+            isinstance(forward, list) and len(forward) == 2 and
+            all(isinstance(v, (int, float)) and math.isfinite(v)
+                for v in xy + forward), 'Original comparison pose missing')
+    norm = math.hypot(*forward)
+    require(norm > 0.1, 'Original comparison heading missing')
+    return xy, math.atan2(forward[1], forward[0])
+
+
+def check_group(machine, samples, labels, approach_frames=221):
+    """Compare reviewed behavior and original Native approach pose, not legal outcome."""
+    require(machine in KINDS and set(samples) == set(labels) ==
+            {'obey', 'turn', 'dismount'}, 'Original comparison group incomplete')
+    require(all(len(samples[k]) == len(labels[k]) == 600 for k in samples),
+            'Original comparison frame count differs')
+    for kind in samples:
+        for i, (sample, label) in enumerate(zip(samples[kind], labels[kind])):
+            require(sample.get('machine_class') == machine and
+                    label.get('frame') == sample.get('frame') == i and
+                    type(label.get('mounted')) is bool and
+                    type(label.get('u_turn_active')) is bool and
+                    type(label.get('walking_machine')) is bool,
+                    'Original comparison class, frame or rider labels differ')
+    for i in range(600):
+        fixed = [tuple(samples[k][i].get(field) for field in
+                       ('sign_id', 'road_id', 'approach_lane_id'))
+                 for k in ('obey', 'turn', 'dismount')]
+        require(len(set(fixed)) == 1 and fixed[0] ==
+                ('c104538-no-u-turn-1', 1, -1),
+                'Original comparison sign or approach changed')
+    for i in range(approach_frames):
+        anchor_xy, anchor_heading = pose(samples['obey'][i])
+        for kind in ('turn', 'dismount'):
+            xy, heading = pose(samples[kind][i])
+            separation = math.dist(anchor_xy, xy)
+            difference = abs(math.atan2(math.sin(heading-anchor_heading),
+                                        math.cos(heading-anchor_heading)))
+            require(separation <= 0.5 and difference <= math.radians(5),
+                    'Original comparison approach pose differs')
+    obey = labels['obey']
+    turn = labels['turn']
+    dismount = labels['dismount']
+    require(all(row['mounted'] and not row['u_turn_active'] for row in obey),
+            'Original obey behavior differs')
+    require(all(row['mounted'] for row in turn) and
+            any(row['u_turn_active'] for row in turn),
+            'Original mounted-turn behavior differs')
+    first_dismount = next((i for i, row in enumerate(dismount)
+                           if not row['mounted']), None)
+    first_turn = next((i for i, row in enumerate(dismount)
+                       if row['u_turn_active']), None)
+    require(first_dismount is not None and first_turn is not None and
+            first_dismount < first_turn and
+            all(not row['mounted'] and row['walking_machine']
+                for row in dismount[first_dismount:]) and
+            any(row['u_turn_active'] for row in dismount[first_dismount:]),
+            'Original dismount ordering or walking conduct differs')
+    return {'machine_class': machine, 'approach_frames_checked': approach_frames,
+            'dismount_frame': first_dismount, 'first_dismounted_turn_frame': first_turn,
+            'mounted_turn_frames': sum(row['u_turn_active'] for row in turn),
+            'dismounted_turn_frames': sum(row['u_turn_active'] for row in dismount),
+            'approach_position_tolerance_m': 0.5,
+            'approach_heading_tolerance_deg': 5,
+            'engineering_tolerances_not_legal_cutoffs': True,
+            'physical_or_legal_acceptance_claimed': False}
+
+
+def audit(machine, attempts):
+    require(machine in KINDS and set(attempts) == {'obey', 'turn', 'dismount'},
+            'Original comparison attempt inventory differs')
+    samples, labels, sources, reviews = {}, {}, {}, {}
+    for kind, suffix in zip(('obey', 'turn', 'dismount'), KINDS[machine]):
+        attempt = Path(attempts[kind]).resolve()
+        case = ASSIGNMENT + '__' + suffix
+        reviews[kind] = check_sources(attempt, case)
+        require(reviews[kind]['passed'] is True and
+                reviews[kind]['case_id'] == case,
+                'Original delivery audit did not pass')
+        rider_samples = rows(source(attempt, 'rider_native_samples.jsonl'))
+        native_samples = rows(source(attempt, 'native_samples.jsonl'))
+        require(len(rider_samples) == len(native_samples) == 600,
+                'Original comparison source join incomplete')
+        samples[kind] = [dict(rider, native_center_xy_m=native['native_center_xy_m'],
+                              native_forward_xy=native['native_forward_xy'])
+                         for rider, native in zip(rider_samples, native_samples)]
+        labels[kind] = rows(source(attempt, 'rider-review.jsonl'))
+        sources[kind] = {name: sha(source(attempt, name)) for name in SOURCE_FILES}
+        sources[kind]['delivery_audit_sha256'] = hashlib.sha256(
+            json.dumps(reviews[kind], sort_keys=True).encode()).hexdigest()
+    result = check_group(machine, samples, labels)
+    return {'format': 'c104538-original-controlled-comparison-v1',
+            'passed': True, 'case_ids': [ASSIGNMENT + '__' + suffix
+                                          for suffix in KINDS[machine]],
+            'original_source_hashes': sources,
+            'delivery_audit_source_sha256': sha(Path(__file__).with_name('delivery_audit.py')),
+            'comparison_source_sha256': sha(Path(__file__)),
+            'comparison': result,
+            'physical_or_legal_acceptance_claimed': False}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--machine', choices=tuple(KINDS), required=True)
+    for kind in ('obey', 'turn', 'dismount'):
+        parser.add_argument('--' + kind, type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    result = audit(args.machine, {kind: getattr(args, kind)
+                                  for kind in ('obey', 'turn', 'dismount')})
+    args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + '\n')
+    print(json.dumps({'passed': True, 'output_sha256': sha(args.output)}, sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()

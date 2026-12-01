@@ -1,5 +1,7 @@
 """CPU acquisition gates for an electric asset, without CARLA connection."""
 import unittest
+from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -73,19 +75,26 @@ class ElectricRunnerTests(unittest.TestCase):
                              actor, readback, 'walk_cycle', None, plan)
 
     def test_mounted_operator_requires_source_bound_placement(self):
+        scratch = Path(__file__).resolve().parents[4] / '.runtime-work' / 'c230207-electric-tests'
+        scratch.mkdir(parents=True, exist_ok=True)
+        temporary = tempfile.TemporaryDirectory(dir=scratch)
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        (root / 'asset_geometry.json').write_text('{"mount": "mounting diagram figure 2"}\n')
         bound = {'review_source_sha256': {'asset_geometry.json': 'a' * 64}}
         mount = {'source_path': 'asset_geometry.json', 'source_sha256': 'a' * 64,
                  'locator': 'mounting diagram figure 2',
                  'offset_xyz_m': [0.0, 0.0, 1.1], 'yaw_deg': 0.0}
-        self.assertEqual(mounted_operator_plan({'rider_mount': mount}, bound), mount)
+        self.assertEqual(mounted_operator_plan({'rider_mount': mount}, bound, root), mount)
         for changed in ({**mount, 'source_sha256': 'b' * 64},
                         {**mount, 'locator': ''},
+                        {**mount, 'locator': 'unreviewed mounting figure'},
                         {**mount, 'offset_xyz_m': [float('nan'), 0, 1]},
                         {**mount, 'offset_xyz_m': [0, 0, 4]}):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
-                mounted_operator_plan({'rider_mount': changed}, bound)
+                mounted_operator_plan({'rider_mount': changed}, bound, root)
         with self.assertRaisesRegex(ValueError, 'mount plan required'):
-            mounted_operator_plan({}, bound)
+            mounted_operator_plan({}, bound, root)
         actor = Actor(17, 'vehicle.reviewed.escooter')
         joined = {**bound, 'machine_class': 'electric_scooter',
                   'blueprint_id': actor.type_id, 'native_actor_id': actor.id,

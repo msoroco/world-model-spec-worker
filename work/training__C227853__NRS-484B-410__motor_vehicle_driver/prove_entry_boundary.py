@@ -68,6 +68,10 @@ def main():
                   'ego_origin_side': False, 'ego_highway_side': True, 'ego_moving': True,
                   'ego_boundary_signed_distance_m': 0.5,
                   'approaching_traffic_native_frame': 103}]
+        trace.extend({**trace[2], 'frame': index, 'native_frame': 101 + index,
+                      'time_s': index / 20, 'ego_moving': False,
+                      'approaching_traffic_native_frame': 101 + index}
+                     for index in range(3, 600))
         for row in trace:
             row['ego_body_vertices_m'] = body(row['ego_boundary_signed_distance_m'])
             row['approaching_traffic'] = [
@@ -111,19 +115,17 @@ def main():
             'traffic_teleport': ('trace', lambda x: shift_traffic(x, 2, 20)),
             'private_side_traffic': ('trace', move_traffic_private),
             'bad_time': ('trace', lambda x: x[2].update(time_s=0.04)),
+            'missing_last_frame': ('trace', lambda x: x.pop()),
+            'skipped_native_frame': ('trace', lambda x: x[300].update(native_frame=999)),
             'nonfinite_time': ('trace', lambda x: x[2].update(time_s=float('nan'))),
             'missing_movement_observation': ('trace', lambda x: x[1].pop('ego_moving')),
             'delayed_movement_flag': ('trace', lambda x: x[1].update(ego_moving=False)),
             'false_initial_movement': ('trace', lambda x: x[0].update(ego_moving=True)),
             'side_distance_mismatch': ('trace', lambda x: x[2].update(ego_boundary_signed_distance_m=-0.5)),
-            'return_off_highway': ('trace', lambda x: x.append({
-                **x[2], 'frame': 3, 'native_frame': 104, 'time_s': 0.15,
-                'ego_origin_side': True, 'ego_highway_side': False,
-                'ego_boundary_signed_distance_m': -0.5,
-                'ego_body_vertices_m': body(-0.5),
-                'approaching_traffic_native_frame': 104,
-                'approaching_traffic': [dict(actor, native_frame=104)
-                                        for actor in x[2]['approaching_traffic']]})),
+            'return_off_highway': ('trace', lambda x: x[-1].update(
+                ego_origin_side=True, ego_highway_side=False, ego_moving=True,
+                ego_boundary_signed_distance_m=-0.5,
+                ego_body_vertices_m=body(-0.5))),
             'missing_body': ('trace', lambda x: x[2].pop('ego_body_vertices_m')),
             'changed_body': ('trace', lambda x: x[2]['ego_body_vertices_m'][0].__setitem__(0, -1.0)),
             'changed_origin_side': ('trace', lambda x: x[0].update(ego_origin_side=False)),

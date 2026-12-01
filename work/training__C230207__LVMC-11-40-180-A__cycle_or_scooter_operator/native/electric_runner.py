@@ -54,7 +54,7 @@ def electric_config(config):
     return machine_class, review, Path(source_root)
 
 
-def mounted_operator_plan(review, binding):
+def mounted_operator_plan(review, binding, source_root):
     """Bind the proposed rider placement to reviewed device geometry bytes."""
     mount = review.get('rider_mount') if isinstance(review, dict) else None
     if not isinstance(mount, dict) or set(mount) != {
@@ -65,6 +65,17 @@ def mounted_operator_plan(review, binding):
             binding.get('review_source_sha256', {}).get(path) != mount['source_sha256'] or
             not isinstance(mount['locator'], str) or not mount['locator'].strip()):
         raise ValueError('Electric rider mount source binding missing')
+    source = (Path(source_root).resolve() / path).resolve()
+    root = Path(source_root).resolve()
+    if (root not in source.parents or not source.is_file() or
+            source.suffix.lower() not in {'.txt', '.md', '.json', '.py'}):
+        raise ValueError('Electric rider mount review source unavailable')
+    try:
+        content = source.read_text(encoding='utf-8')
+    except UnicodeError as error:
+        raise ValueError('Electric rider mount review source unreadable') from error
+    if mount['locator'] not in content:
+        raise ValueError('Electric rider mount locator absent from reviewed source')
     offset = mount['offset_xyz_m']
     yaw = mount['yaw_deg']
     if (not isinstance(offset, list) or len(offset) != 3 or
@@ -186,7 +197,7 @@ def execute(output_dir, host, port, behavior):
         blueprints = world.get_blueprint_library()
         asset_bound = bind_asset(blueprints, machine_class, review, source_root)
         if behavior == 'mounted_sidewalk':
-            plan['operator_mount_review'] = mounted_operator_plan(review, asset_bound)
+            plan['operator_mount_review'] = mounted_operator_plan(review, asset_bound, source_root)
         bicycle, spawned_bound = spawn_asset(world, machine_class, review, source_root,
             carla.Transform(carla.Location(x=plan['cycle_start_xy_m'][0],
                                            y=plan['cycle_start_xy_m'][1], z=1),

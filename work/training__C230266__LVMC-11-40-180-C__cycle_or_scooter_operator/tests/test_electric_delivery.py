@@ -52,7 +52,16 @@ class ElectricDeliverySourceTest(unittest.TestCase):
             self.config[name + '_sha256'] = digest
             self.evidence['source_hashes'][name] = digest
         self.result = {'measured_values': {'rider_id': 71,
-                                           'first_rider_pause_frame': 83},
+                                           'first_rider_pause_frame': 83,
+                                           'first_full_ahead_frame': 450,
+                                           'first_microphone_pulse_video_frame_approx': 80},
+                       'target_checks': [{
+                           'requested': {'signal_requested': True,
+                                         'pause_requested': True},
+                           'measured': {'pause_observed': True,
+                                        'audio_pulse_observed': True,
+                                        'full_pass_frame': 450},
+                           'matched': True}],
                        'electric_device_evidence': {
                            'blueprint_id': 'vehicle.source.ebike',
                            'source_hashes': dict(self.evidence['source_hashes'])}}
@@ -141,12 +150,48 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                     [80, 110] if planned['requested_yield_pause'] else [0, 0])
                 self.result['measured_values']['first_rider_pause_frame'] = (
                     83 if planned['requested_yield_pause'] else None)
+                self.result['measured_values']['first_microphone_pulse_video_frame_approx'] = (
+                    80 if planned['requested_signal'] else None)
+                self.result['target_checks'][0] = {
+                    'requested': dict(self.config['target_request']),
+                    'measured': {'pause_observed': planned['requested_yield_pause'],
+                                 'audio_pulse_observed': planned['requested_signal'],
+                                 'full_pass_frame': 450},
+                    'matched': True}
                 self.save()
                 (self.root / 'sidewalk-actors.jsonl').write_text(''.join(json.dumps(
                     self.actor_row(i, planned['requested_signal'],
                                    planned['requested_yield_pause'])) + '\n'
                     for i in range(600)))
                 self.assertEqual(self.check()['case_id'], self.case)
+
+    def test_rejects_missing_or_late_microphone_pulse(self):
+        for pulse in (None, 450, 601):
+            with self.subTest(pulse=pulse):
+                self.result['measured_values']['first_microphone_pulse_video_frame_approx'] = pulse
+                write_json(self.root / 'result.json', self.result)
+                with self.assertRaisesRegex(ValueError, 'audible signal not observed before pass'):
+                    self.check()
+
+    def test_rejects_silent_contrast_with_observed_pulse(self):
+        planned = PLAN['cases'][1]
+        self.case = planned['case_id']
+        self.config['case_id'] = self.case
+        self.config['target_request']['signal_requested'] = False
+        self.config['signal_frame'] = None
+        self.result['target_checks'][0]['requested']['signal_requested'] = False
+        self.result['target_checks'][0]['measured']['audio_pulse_observed'] = False
+        self.save()
+        (self.root / 'sidewalk-actors.jsonl').write_text(''.join(json.dumps(
+            self.actor_row(i, signal=False)) + '\n' for i in range(600)))
+        with self.assertRaisesRegex(ValueError, 'no-signal contrast includes microphone pulse'):
+            self.check()
+
+    def test_rejects_saved_target_check_mismatch(self):
+        self.result['target_checks'][0]['matched'] = False
+        write_json(self.root / 'result.json', self.result)
+        with self.assertRaisesRegex(ValueError, 'target check differs'):
+            self.check()
 
     def test_rejects_requested_pause_without_native_stop(self):
         rows = [self.actor_row(i, pause=False) for i in range(600)]

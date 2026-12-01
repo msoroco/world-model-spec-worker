@@ -89,7 +89,7 @@ def validate_electric_recording(attempt):
                 source_bound['loadable_asset_source_ref']):
             raise ValueError('Original Native loadable asset source binding differs')
         if behavior == 'mounted_sidewalk':
-            mount = mounted_operator_plan(review, bound)
+            mount = mounted_operator_plan(review, bound, root)
             if (context.get('operator_mount_review') != mount or
                     context.get('operator_attachment_mode') != 'rigid_relative'):
                 raise ValueError('Original electric rider mount review differs')

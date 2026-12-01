@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from exit_geometry import open_drive
 import subprocess
 
 from exit_candidate import CAMERAS, measure
@@ -47,7 +48,8 @@ def _verify_original_capture(root, source_sha256, exit_mode):
     config = json.loads(config_path.read_text())
     config_hash = _sha(json.dumps(config, sort_keys=True, separators=(',', ':')).encode())
     expected = {'case_id': config['case_id'], 'candidate_id': config['candidate_id'],
-                'exit_mode': exit_mode, 'config_sha256': config_hash}
+                'exit_mode': exit_mode, 'config_sha256': config_hash,
+                'authored_road_sha256': _sha(open_drive().encode())}
     provenance_path = _required(root, 'acquisition-provenance.json')
     context_path = _required(root, 'acquisition-context.json')
     seal_path = _required(root, 'capture-seal.json')
@@ -80,7 +82,8 @@ def _verify_original_capture(root, source_sha256, exit_mode):
     return {'capture_seal_sha256': _file_sha(seal_path),
             'acquisition_provenance_sha256': _file_sha(provenance_path),
             'acquisition_context_sha256': _file_sha(context_path),
-            'candidate_config_sha256': config_hash}
+            'candidate_config_sha256': config_hash,
+            'authored_road_sha256': expected['authored_road_sha256']}
 
 
 def _verify_motion_trace(trace_raw, poses_raw, frames_raw):

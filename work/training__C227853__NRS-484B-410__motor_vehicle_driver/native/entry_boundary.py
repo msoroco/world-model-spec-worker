@@ -63,13 +63,18 @@ def audit(manifest_path, trace_path):
             hashlib.sha256(trace_bytes).hexdigest() != manifest['trace_sha256']):
         raise ValueError('Entry trace differs from source-bound manifest')
     rows = [json.loads(line) for line in trace_bytes.decode('utf-8').splitlines() if line]
-    if len(rows) < 3 or [r.get('frame') for r in rows] != list(range(len(rows))):
-        raise ValueError('Entry trace frame sequence missing')
+    if len(rows) != 600 or [r.get('frame') for r in rows] != list(range(600)):
+        raise ValueError('Entry trace requires 600 ordered frames')
     if any(type(r.get('native_frame')) is not int or type(r.get('time_s')) not in (int, float)
            or not math.isfinite(r['time_s']) or type(r.get('ego_moving')) is not bool
            or type(r.get('ego_origin_side')) is not bool or type(r.get('ego_highway_side')) is not bool
            for r in rows):
         raise ValueError('Original entry side observations missing')
+    first_native, first_time = rows[0]['native_frame'], rows[0]['time_s']
+    if any(row['native_frame'] != first_native + index or
+           abs(row['time_s'] - first_time - index / 20) > 1e-6
+           for index, row in enumerate(rows)):
+        raise ValueError('Entry trace 20 Hz Native timing differs')
     first_contact = None
     traffic_ids = None
     previous_traffic = None

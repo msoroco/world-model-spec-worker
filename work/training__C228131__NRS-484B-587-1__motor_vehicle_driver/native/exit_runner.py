@@ -170,6 +170,8 @@ def execute(config, output_dir, host, port):
     from worker_exchange.world_restore import snapshot, restore
 
     check(config)
+    authored_road = open_drive()
+    authored_road_sha256 = hashlib.sha256(authored_road.encode()).hexdigest()
     output = Path(output_dir).resolve()
     if not output.is_dir() or (output / 'actor-poses.jsonl').exists():
         raise ValueError('Fresh materialized attempt required')
@@ -184,7 +186,7 @@ def execute(config, output_dir, host, port):
     capture = None
     changed = complete = False
     try:
-        world = client.generate_opendrive_world(open_drive(), carla.OpendriveGenerationParameters(
+        world = client.generate_opendrive_world(authored_road, carla.OpendriveGenerationParameters(
             vertex_distance=.5, max_road_length=25, wall_height=0, additional_width=0,
             smooth_junctions=False, enable_mesh_visibility=True,
             enable_pedestrian_navigation=False))
@@ -204,6 +206,7 @@ def execute(config, output_dir, host, port):
             'provenance_kind': 'native', 'diagnostic_fixture': False,
             'case_id': config['case_id'], 'candidate_id': config['candidate_id'],
             'exit_mode': config['exit_mode'], 'config_sha256': config_sha256(config),
+            'authored_road_sha256': authored_road_sha256,
             'official_access_authority_reviewed': False,
             'physical_acceptance_claimed': False}, indent=2) + '\n')
         library = world.get_blueprint_library()
@@ -341,6 +344,7 @@ def execute(config, output_dir, host, port):
                 encoder_exit_codes={name: process.returncode for name, process in encoders.items()},
                 context={'case_id': config['case_id'], 'candidate_id': config['candidate_id'],
                          'exit_mode': config['exit_mode'], 'config_sha256': config_sha256(config),
+                         'authored_road_sha256': authored_road_sha256,
                          'access_and_device_authority': 'pending_independent_review', 'candidate_selection': 'unselected_scope_proposal'})
 
 

@@ -51,6 +51,16 @@ def measure_attempt(attempt: Path, diagnostic: bool = False) -> dict:
     require(reference_object is not None, "Conditional turn source stop marking absent")
     stop_y = approach_origin + float(reference_object.get("s"))
     junction_y = approach_origin + float(approach.get("length"))
+    exit_road = road_root.find("road[@id='2']")
+    exit_geometry = exit_road.find("planView/geometry")
+    exit_lane = exit_road.find("lanes/laneSection/right/lane[@id='-1']/width")
+    require(exit_geometry.find("line") is not None and
+            abs(float(exit_geometry.get("hdg"))) <= 1e-6 and
+            abs(float(exit_lane.get("a")) - 3.5) <= 1e-6,
+            "Conditional turn source exit geometry differs")
+    exit_x = float(exit_geometry.get("x"))
+    exit_y = float(exit_geometry.get("y")) - 1.75
+    exit_length = float(exit_road.get("length"))
     require((attempt / "road.xodr").is_file() and
             (attempt / "road.xodr").read_bytes() == map_bytes,
             "Conditional turn source map missing or changed")
@@ -87,6 +97,8 @@ def measure_attempt(attempt: Path, diagnostic: bool = False) -> dict:
             isinstance(lawful, list) and len(lawful) == FRAMES,
             "Conditional turn 600-frame source coverage absent")
     samples, turn_rows = [], []
+    prior_exit_station = None
+    prior_exit_speed = None
     first_native = raw[0].get("native_frame")
     require(type(first_native) is int, "Conditional turn first Native frame absent")
     for index, (native, frame, participant) in enumerate(zip(raw, frames, lawful)):
@@ -148,7 +160,29 @@ def measure_attempt(attempt: Path, diagnostic: bool = False) -> dict:
                               "heading_rad": native.get("heading_rad"),
                               "time_s": time_s, "speed_mps": native["speed_mps"],
                               "yaw_rate_radps": native.get("yaw_rate_radps")})
-        elif native.get("road_id") not in (1, 2):
+        elif native.get("road_id") == 2:
+            exit_station = center[0] - exit_x
+            heading = native.get("heading_rad")
+            require(native.get("lane_id") == -1 and
+                    type(heading) in (int, float) and math.isfinite(heading) and
+                    0 <= exit_station <= exit_length and
+                    abs(center[1] - exit_y) <= .5 and
+                    abs(heading) <= .2 and
+                    native.get("x_m") == center[0] and
+                    native.get("y_m") == center[1],
+                    "Conditional turn original actor leaves source exit lane")
+            if prior_exit_station is None:
+                require(exit_station <= .5,
+                        "Conditional turn exit begins beyond connector")
+            else:
+                step = exit_station - prior_exit_station
+                require(0 < step <= 2 and
+                        abs(native["speed_mps"] - step * 20) <= .25 and
+                        abs(prior_exit_speed - step * 20) <= .25,
+                        "Conditional turn exit progress and speed differ")
+            prior_exit_station = exit_station
+            prior_exit_speed = native["speed_mps"]
+        elif native.get("road_id") != 1:
             raise ValueError("Conditional turn route leaves source approach or exit")
     cycle = measure(samples)
     require(cycle["requested_gate_satisfied"],

@@ -66,8 +66,10 @@ def fixture(attempt: Path) -> None:
         if turn:
             station = source["length_m"] * (index - 250) / 74
             x, y, heading = lane_center(source, station)
+        elif index >= 325:
+            station, x, y, heading = None, 7 + .15 * (index - 324), -1.75, 0.0
         else:
-            station, x, y, heading = None, 1.75, -19 if index < 15 else -15 if index < 250 else 2, 1.5707963267948966
+            station, x, y, heading = None, 1.75, -19 if index < 15 else -15, 1.5707963267948966
         body = [[x + dx, y + dy, z] for dx in (-.2, .2)
                 for dy in (-.5, .5) for z in (0, 1)]
         front_y = max(vertex[1] for vertex in body)
@@ -151,6 +153,9 @@ def prove() -> dict:
         reject("wrong_turn_lane", lambda p: mutate_raw(p, 270, "lane_id", 1))
         reject("wrong_yaw_readback", lambda p: mutate_raw(p, 270, "yaw_rate_radps", 0.0))
         reject("changed_actor_center", lambda p: mutate_raw(p, 270, "center_m", [9.0, 9.0, .5]))
+        reject("exit_off_lane", lambda p: mutate_raw(p, 350, "center_m", [10.0, 5.0, .5]))
+        reject("exit_wrong_heading", lambda p: mutate_raw(p, 350, "heading_rad", .5))
+        reject("exit_speed_progress", lambda p: mutate_raw(p, 350, "speed_mps", 0.0))
         reject("changed_body_vertices", lambda p: mutate_raw(p, 100, "body_vertices_m",
                                                              [[0.0, 0.0, 0.0]] * 8))
         reject("early_entry", lambda p: mutate_raw(p, 130, "road_relation_from_original_body",
@@ -165,7 +170,7 @@ def prove() -> dict:
             write(review_path, review)
 
         reject("occupied_entry", changed_participant)
-        if len(rejected) != 11:
+        if len(rejected) != 14:
             raise AssertionError("Conditional turn rejection count differs")
         return {"format": "c111071-conditional-turn-saved-proof-v1",
                 "selected": False, "positive": {

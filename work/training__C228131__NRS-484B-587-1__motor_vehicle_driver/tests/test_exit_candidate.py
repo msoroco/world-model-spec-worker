@@ -126,7 +126,8 @@ class ExitCandidate(unittest.TestCase):
             config = json.loads((Path(__file__).resolve().parents[1] /
                 'exit-candidate' / 'indicated_exit.json').read_text())
             binding = {'case_id': config['case_id'], 'candidate_id': config['candidate_id'],
-                       'exit_mode': config['exit_mode'], 'config_sha256': config_sha256(config)}
+                       'exit_mode': config['exit_mode'], 'config_sha256': config_sha256(config),
+                       'authored_road_sha256': hashlib.sha256(open_drive().encode()).hexdigest()}
             provenance = {'provenance_kind': 'native', 'diagnostic_fixture': False,
                           **binding}
             (root / 'acquisition-provenance.json').write_text(json.dumps(provenance) + '\n')
@@ -146,6 +147,18 @@ class ExitCandidate(unittest.TestCase):
             (root / 'capture-seal.json').write_text(json.dumps(seal) + '\n')
             capture_binding = _verify_original_capture(root, hashes, 'indicated_exit')
             self.assertEqual(len(capture_binding['capture_seal_sha256']), 64)
+            self.assertEqual(capture_binding['authored_road_sha256'],
+                             binding['authored_road_sha256'])
+            (root / 'acquisition-context.json').write_text(json.dumps({
+                **binding, 'authored_road_sha256': '0' * 64}) + '\n')
+            with self.assertRaisesRegex(ValueError, 'capture/config binding differs'):
+                _verify_original_capture(root, hashes, 'indicated_exit')
+            (root / 'acquisition-context.json').write_text(json.dumps(binding) + '\n')
+            (root / 'acquisition-provenance.json').write_text(json.dumps({
+                **provenance, 'authored_road_sha256': '0' * 64}) + '\n')
+            with self.assertRaisesRegex(ValueError, 'capture/config binding differs'):
+                _verify_original_capture(root, hashes, 'indicated_exit')
+            (root / 'acquisition-provenance.json').write_text(json.dumps(provenance) + '\n')
             with self.assertRaisesRegex(ValueError, 'capture/config binding differs'):
                 _verify_original_capture(root, hashes, 'outside_exit')
             altered = json.loads(json.dumps(seal))
@@ -334,6 +347,7 @@ class ExitCandidate(unittest.TestCase):
                 'capture_seal_sha256': 'a' * 64,
                 'acquisition_provenance_sha256': 'b' * 64,
                 'acquisition_context_sha256': 'c' * 64,
+                'authored_road_sha256': hashlib.sha256(open_drive().encode()).hexdigest(),
                 'candidate_config_sha256': config_sha256(json.loads(
                     (Path(__file__).resolve().parents[1] / 'exit-candidate' /
                      (mode + '.json')).read_text()))}
@@ -360,6 +374,10 @@ class ExitCandidate(unittest.TestCase):
         altered = json.loads(json.dumps(outside))
         altered['original_capture_binding']['candidate_config_sha256'] = (
             indicated['original_capture_binding']['candidate_config_sha256'])
+        with self.assertRaisesRegex(ValueError, 'capture binding missing'):
+            compare_facts(indicated, altered)
+        altered = json.loads(json.dumps(outside))
+        altered['original_capture_binding']['authored_road_sha256'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'capture binding missing'):
             compare_facts(indicated, altered)
         for field in ('highway_road_id', 'branch_road_id', 'frontage_road_id'):
@@ -427,6 +445,7 @@ class ExitCandidate(unittest.TestCase):
             'capture_seal_sha256': 'a' * 64,
             'acquisition_provenance_sha256': 'b' * 64,
             'acquisition_context_sha256': 'c' * 64,
+            'authored_road_sha256': hashlib.sha256(open_drive().encode()).hexdigest(),
             'candidate_config_sha256': config_sha256(json.loads(
                 (Path(__file__).resolve().parents[1] / 'exit-candidate' /
                  'indicated_exit.json').read_text()))}
