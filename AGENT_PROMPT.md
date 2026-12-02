@@ -1,3 +1,7 @@
+# Current task: complete three fallbacks per capture case
+
+This task supersedes earlier instructions allowing zero, one or two fallbacks or stopping solely because package statuses say ready. Read FALLBACK_TASK.md. Finish missing alternatives in existing selected cases; preserve valid primary code and proofs. Continue autonomously and publish completed packages promptly through the existing checkpoint script. No CARLA execution or physical acceptance is requested.
+
 # Prioritize publishing GPU-ready packages
 
 Read START_HERE.md, DELIVERY_CONTRACT.md, FULL_BRANCH_CONTRACT.md and the exact assigned inputs. Preserve existing scenario work and assignment identities.
