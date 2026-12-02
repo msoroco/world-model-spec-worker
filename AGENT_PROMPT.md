@@ -1,3 +1,7 @@
+# Current worker task
+
+Complete primary plus fallback1, fallback2 and fallback3 for every selected capture case. Read CURRENT_TASK.md before earlier guidance. Preserve valid case implementations and unchanged proofs; add missing alternatives only. Publish packages through the strict gate and generated GPU queue as described below. Do not acquire new assets for this task; report missing external assets and continue independent work.
+
 # Current task: complete three fallbacks per capture case
 
 This task supersedes earlier instructions allowing zero, one or two fallbacks or stopping solely because package statuses say ready. Read FALLBACK_TASK.md. Finish missing alternatives in existing selected cases; preserve valid primary code and proofs. Continue autonomously and publish completed packages promptly through the existing checkpoint script. No CARLA execution or physical acceptance is requested.

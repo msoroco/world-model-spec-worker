@@ -220,6 +220,11 @@ def _git_identity(project):
     return {'commit': git('rev-parse', 'HEAD'), 'dirty': bool(git('status', '--porcelain'))}
 
 
+def candidate_cell(cell, allocated_sets):
+    actors = set(cell.get('candidate_ego_parties', [])) | set(cell.get('grounding_by_party', {}))
+    return dict(cell, candidate_ego_parties=sorted(actors), allocated_sets=sorted(allocated_sets))
+
+
 def export(project, root, partition_files, spec_file, destination, batch_id, max_workers=4):
     project, root, destination = Path(project).resolve(), Path(root).resolve(), Path(destination)
     name(batch_id)
@@ -428,13 +433,13 @@ def export(project, root, partition_files, spec_file, destination, batch_id, max
                     allocations.setdefault(row['cell_id'], set()).add(sid)
         write(out/'inputs/coverage/candidate-cells.json', {
             'catalog_sha256': sha(catalog_path),
-            'cells': [dict(cell, allocated_sets=sorted(allocations.get(cell['cell_id'], [])))
+            'cells': [candidate_cell(cell, allocations.get(cell['cell_id'], []))
                       for cell in catalog['cells']]})
         for value in partition_values:
             write(out / 'partitions' / (value['partition_id'] + '.json'), value)
         runtime = _runtime(project, out, return_branch='worker/' + batch_id)
         batch = {'format': 'worker-batch', 'mode':'six_step_preparation', 'runtime':runtime,
-                 'full_branch_coverage_required': True, 'gpu_ready_required': True,
+                 'full_branch_coverage_required': True, 'gpu_ready_required': True, 'candidate_count': 4,
                  'law_split_version': read(root/'sets/index.json').get('law_split_version') if (root/'sets/index.json').is_file() else None,
                  'max_return_files': max(1000, len(assignments)*200),
                  'update_version':0, 'batch_id': batch_id, 'max_workers': max_workers,

@@ -6,7 +6,7 @@ from .identity_preflight import validate as validate_identity
 
 INVARIANT_CONFIG = ('cell_id', 'law_id', 'actor', 'selected_case_id',
                     'required_atoms', 'source_packets', 'rate_hz', 'duration_s',
-                    'cameras', 'case')
+                    'cameras', 'case', 'parking_history_assumption')
 
 
 def select(manifest, case_id, candidate_id='primary'):
