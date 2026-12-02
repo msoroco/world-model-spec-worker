@@ -26,7 +26,7 @@ checkpoint_pid=$!
 codex_status=0
 codex exec --approve-for-me -m "${WORKER_CODEX_MODEL:-gpt-6-sol}" \
   -c "model_reasoning_effort=${WORKER_CODEX_REASONING:-medium}" \
-  'Read START_HERE.md and batch.json. Complete as much assigned CPU preparation as possible without asking questions or pausing for actionable work. Preserve frozen inputs and runtime. The independent timer commits and pushes work; do not run Git yourself. Report exact unresolved blockers and resume actions.' || codex_status=$?
+  'Read AGENT_PROMPT.md, FALLBACK_TASK.md, START_HERE.md and batch.json. Complete as much assigned CPU preparation as possible without asking questions or pausing for actionable work. Preserve frozen inputs and runtime. The independent timer commits and pushes work; do not run Git yourself. Report exact unresolved blockers and resume actions.' || codex_status=$?
 touch "$run_dir/codex-exited"
 wait "$checkpoint_pid"
 echo "Checkpoint log: $run_dir/checkpoint.log"
