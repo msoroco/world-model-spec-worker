@@ -41,9 +41,9 @@ def validate_case(folder, entry, expected_sets=None):
     return receipt
 
 
-def validate_queue(repo, assignments):
+def validate_queue(repo, assignments, *, queue=None, require_integration=True):
     repo = Path(repo)
-    queue = read(repo / 'work/_shared/gpu-queue.json')
+    queue = read(repo / 'work/_shared/gpu-queue.json') if queue is None else queue
     if queue.get('format') != 'worker-ordered-gpu-queue':
         raise ValueError('Wrong exact delivery queue format')
     expected_cases = set()
@@ -86,6 +86,10 @@ def validate_queue(repo, assignments):
             or set(actual_comparisons) != expected_comparisons
             or any(not row.get('command') for row in comparisons)):
         raise ValueError('Delivery queue omits a comparison audit')
+    if not require_integration:
+        return {'cases': len(rows), 'comparisons': len(comparisons)}
+    from .ready_queue import validate_generated
+    validate_generated(repo)
     proof_path = repo/'work/_shared/local-integration-proof.json'
     proof = read(proof_path)
     needed = {'primary_job', 'fallback_job', 'saved_processing', 'rejected_audit'}

@@ -1,3 +1,7 @@
+# Current worker task
+
+Complete primary plus fallback1, fallback2 and fallback3 for every selected capture case. Read CURRENT_TASK.md before earlier guidance. Preserve valid case implementations and unchanged proofs; add missing alternatives only. Publish packages through the strict gate and generated GPU queue as described below. Do not acquire new assets for this task; report missing external assets and continue independent work.
+
 Read SUPPLEMENTAL_IMPORT_FIX.md before resuming supplemental assignment checks.
 
 # Current task: complete three fallbacks per capture case

@@ -62,3 +62,22 @@ def verify_report(contract, report, fixture):
             if sha(within(fixture,relative))!=checksum:
                 raise ValueError('Measurement source hash differs: '+key)
     return {key:values[key] for key in (r['output_key'] for r in contract['requirements'])}
+
+
+def parking_elapsed(config, recorded_elapsed_s):
+    """Authorized C150142 initial-history assumption, separate from recorded time."""
+    import math
+    if config.get('law_id') != 'LVMC-11-52-030-A' or config.get('cell_id') != 'C150142':
+        raise ValueError('Prior parking exception is only authorized for C150142/LVMC-11-52-030-A')
+    assumption = config.get('parking_history_assumption')
+    if (not isinstance(assumption, dict) or not isinstance(assumption.get('statement'), str)
+            or not assumption['statement'].strip() or not isinstance(assumption.get('conditions'), list)
+            or not assumption['conditions'] or any(not isinstance(c, str) or not c.strip() for c in assumption['conditions'])):
+        raise ValueError('Prior parking requires an explicit statement and assumed conditions')
+    prior = assumption.get('prior_elapsed_s')
+    for value in (prior, recorded_elapsed_s):
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+            raise ValueError('Parking elapsed seconds must be finite and nonnegative')
+    return {'assumed_prior_s': prior, 'recorded_elapsed_s': recorded_elapsed_s,
+            'total_elapsed_s': prior + recorded_elapsed_s,
+            'basis': 'conditional_on_authored_prior_parking', 'assumption': assumption}

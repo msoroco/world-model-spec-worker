@@ -35,3 +35,11 @@ class SupplementalImportTests(unittest.TestCase):
             write('work/'+extra+'/assignment.json', dict(assignment, cell_id='C2', actor='wrong_actor'))
             with self.assertRaisesRegex(ValueError, 'Ineligible supplemental binding'):
                 validate_imports(root, extra)
+
+    def test_exported_grounded_actor_is_not_lost(self):
+        from worker_exchange.exchange import candidate_cell
+        cell = {'cell_id':'C2', 'grounding_by_party':{'driver':['LAW']}}
+        exported = candidate_cell(cell, ['full-test'])
+        self.assertEqual(exported['candidate_ego_parties'], ['driver'])
+        self.assertEqual(exported['allocated_sets'], ['full-test'])
+        self.assertNotIn('candidate_ego_parties', cell)

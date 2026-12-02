@@ -123,7 +123,7 @@ def export(project,destination,fixture_attempt=None,capability_root=None):
     if fixture_attempt:fixture(fixture_attempt,destination/'fixtures/retained-speed')
     tests=destination/'tests';tests.mkdir()
     for name in ('test_traffic_spec_adapter.py','test_original_participant_projection.py','test_native_control_observations.py',
-                 'test_native_road_profile.py','test_control_portions.py','test_webm_export.py','test_lane_signal_measurement.py','test_full_footprint.py','test_optical_measurements.py','test_environment_relocation.py','test_runtime_handoff.py','test_visibility.py','test_native_output.py','test_world_restore.py','test_package_compatibility.py','test_native_graph_json.py','test_worker_identity_preflight.py','test_worker_candidates.py','test_worker_delivery_handoff.py'):
+                 'test_native_road_profile.py','test_control_portions.py','test_webm_export.py','test_lane_signal_measurement.py','test_full_footprint.py','test_optical_measurements.py','test_environment_relocation.py','test_runtime_handoff.py','test_worker_supplemental_imports.py','test_worker_ready_queue.py','test_visibility.py','test_native_output.py','test_world_restore.py','test_package_compatibility.py','test_native_graph_json.py','test_worker_identity_preflight.py','test_worker_candidates.py','test_worker_delivery_handoff.py'):
         shutil.copyfile(source/'tests'/name,tests/name)
     visibility_test=tests/'test_visibility.py'
     visibility_test.write_text(visibility_test.read_text().replace("base.parent/'third_party/carla_scene_graphs/carla_sgg/law_evidence.py'", "base/'python/carla_sgg/law_evidence.py'").replace("base.parent/'repo_prep/nevada_sydney/pipeline/traffic-spec-agent/library'", "base/'library'"))
