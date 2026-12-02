@@ -20,7 +20,15 @@ if __name__ == '__main__':
     parser.add_argument('--require-delivery-ready', action='store_true')
     parser.add_argument('--assignment', help='Check one exact assignment; batch coverage remains a separate final check')
     parser.add_argument('--updates', action='store_true', help='Inspect numbered update and pause state only')
+    parser.add_argument('--build-queue', action='store_true', help='Generate queue only from strict-ready packages; optionally select --assignment')
     args = parser.parse_args()
+    if args.build_queue:
+        if args.updates or args.complete or args.require_delivery_ready:
+            parser.error('--build-queue only combines with --assignment')
+        from worker_exchange.ready_queue import generate
+        result = generate(root, args.assignment)
+        print(json.dumps(result, indent=2))
+        raise SystemExit(1 if args.assignment and args.assignment in result['not_ready'] else 0)
     if args.updates:
         if args.complete or args.require_delivery_ready or args.assignment:
             parser.error('--updates cannot substitute for ordinary or strict readiness checking')

@@ -24,7 +24,7 @@ trap 'touch "$run_dir/codex-exited"' EXIT
 scripts/auto-checkpoint.sh "$interval" "$run_dir" &
 checkpoint_pid=$!
 codex_status=0
-codex exec --approve-for-me -m "$model" -c "model_reasoning_effort=$effort"   'Create an active Goal for this thread: complete the CPU preparation in AGENT_PROMPT.md and batch.json, or return a truthful best-effort checkpoint with exact blockers. Read AGENT_PROMPT.md, FALLBACK_TASK.md and START_HERE.md. Work autonomously, preserve existing progress, and do not edit frozen inputs, runtime or batch.json. The independent timer handles Git commits and pushes; do not run Git yourself. If Goals are unavailable, continue the task.' || codex_status=$?
+codex exec --approve-for-me -m "$model" -c "model_reasoning_effort=$effort"   'Create an active Goal for this thread: complete the CPU preparation in AGENT_PROMPT.md and batch.json, or return a truthful best-effort checkpoint with exact blockers. Read AGENT_PROMPT.md, CURRENT_TASK.md and START_HERE.md. Work autonomously, preserve existing progress, and do not edit frozen inputs, runtime or batch.json. The independent timer handles Git commits and pushes; do not run Git yourself. If Goals are unavailable, continue the task.' || codex_status=$?
 touch "$run_dir/codex-exited"
 wait "$checkpoint_pid"
 echo "Checkpoint log: $run_dir/checkpoint.log"

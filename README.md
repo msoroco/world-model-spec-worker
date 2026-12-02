@@ -1,4 +1,4 @@
-# Scenario worker: demo-test
+# demo-test worker
 
 ## Start or resume
 
@@ -8,6 +8,6 @@ cd scenario-worker-demo-test
 scripts/run-worker.sh
 ```
 
-For an existing checkout, stop the agent and checkpoint timer, preserve local work, pull the branch update, then run the same script. The timer pushes work; it does not pull runtime changes. Read AGENT_PROMPT.md for priorities and RUNTIME_REFRESH.md for this update.
+For an existing checkout, stop the agent and timer, preserve local changes, pull this update, and run the same script. The background publisher does not pull code. Read AGENT_PROMPT.md and CURRENT_TASK.md. Install runtime/requirements-cpu.txt in .venv-cpu and run runtime.py preflight.
 
-The worker chooses serial execution or subagents according to completed-package throughput. Finished packages are published as they pass their assignment gate.
+Current tasks: three tested fallbacks per capture case, eligible replacement cells, the explicit short parking exception, and complete generated GPU instructions. After passing an assignment strict gate, run `.venv-cpu/bin/python worker_check.py --build-queue --assignment ID` and publish the package. Current runnable readiness comes from generated queue.checked_assignments and queue.cases, not raw package status counts.
