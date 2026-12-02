@@ -1,3 +1,5 @@
+Read SUPPLEMENTAL_IMPORT_FIX.md before resuming supplemental assignment checks.
+
 # Current task: complete three fallbacks per capture case
 
 This task supersedes earlier instructions allowing zero, one or two fallbacks or stopping solely because package statuses say ready. Read FALLBACK_TASK.md. Finish missing alternatives in existing selected cases; preserve valid primary code and proofs. Continue autonomously and publish completed packages promptly through the existing checkpoint script. No CARLA execution or physical acceptance is requested.

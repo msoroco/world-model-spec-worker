@@ -1,3 +1,5 @@
+Read SUPPLEMENTAL_IMPORT_FIX.md before resuming supplemental assignment checks.
+
 Read AGENT_PROMPT.md and FALLBACK_TASK.md first; their three-fallback completion task supersedes earlier candidate-count and stop guidance.
 
 # Start or resume
