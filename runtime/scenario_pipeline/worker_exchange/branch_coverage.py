@@ -21,7 +21,7 @@ def assignments(repo, batch):
                           else {'full-test', 'demo-test', 'held-out'} if role == 'training'
                           else {'full-train', 'demo-train', 'full-test', 'demo-test'})
         if (assignment_id(a,role) != aid or a.get('role') != role or
-                a['law_id'] != original['law_id'] or not cell or
+                a['law_id'] != original['law_id'] or a['actor'] != original['actor'] or not cell or
                 a['actor'] not in cell['candidate_ego_parties'] or
                 any(s in cell['allocated_sets'] for s in forbidden_sets)):
             raise ValueError('Ineligible supplemental binding')

@@ -60,6 +60,9 @@ def validate(repo,assignment_id):
         if len(configs)!=1:raise ValueError('One config.json required')
         import json
         config=json.loads(configs[0]['content'])
+        if config.get('parking_history_assumption') is not None:
+            from .measurement_contract import parking_elapsed
+            parking_elapsed(config, 0)
         check_required_atoms(runtime, config.get('required_atoms', []), config.get('source_packets', []), config)
         selected=config.get('case',{}).get('case_id') or config.get('selected_case_id')
         if selected!=ident:raise ValueError('Selected case not frozen in bundle')

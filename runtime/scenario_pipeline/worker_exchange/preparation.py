@@ -253,6 +253,9 @@ def check(repo, complete=False, require_ready=False, assignment=None):
             for test in result['tests']:
                 require(test.get('exit_code')==0 and test.get('command'), 'CPU test did not pass')
                 require(sha(within(folder,test['log']))==test['sha256'], 'Missing/changed test log')
+        if result['status'] == 'ready' and not no_capture and executable['cases']:
+            from .ready_queue import command_rows
+            command_rows(repo, aid)
         results[aid]=result
     all_ready = len(results)==len(items) and all(r['status']=='ready' for r in results.values())
     if assignment is None and complete and all_ready and batch.get('full_branch_coverage_required'):

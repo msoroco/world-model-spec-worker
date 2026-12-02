@@ -1,8 +1,4 @@
-Read AGENT_PROMPT.md and FALLBACK_TASK.md first; their three-fallback completion task supersedes earlier candidate-count and stop guidance.
-
-# Start or resume
-
-Read AGENT_PROMPT.md and RUNTIME_REFRESH.md, then follow the current environment and package instructions below. For startup run runtime.py verify --runtime runtime and runtime.py preflight. Defer ordinary whole-batch worker_check.py and the whole-batch strict gate while PREVIOUS_READINESS.json contains retained completions; use assignment-scoped checks for the unfinished package you own. Retained completion migration is not a startup task.
+Read AGENT_PROMPT.md and CURRENT_TASK.md first; their current task takes precedence over earlier candidate, cell and queue guidance below.
 
 # Starting prompt
 
@@ -11,7 +7,7 @@ Its independent timer commits and pushes `work/` checkpoints every 15 minutes
 and once after the agent exits. The agent must not run Git itself. If the timer
 reports a publication failure, inspect its log under `.runtime-work/worker-run.*/`.
 
-Read FULL_BRANCH_CONTRACT.md and DELIVERY_CONTRACT.md. Add a physical-risk assessment to every exact manifest case. Provide one or two tested fallback constructions only where a concrete risk justifies them. Fallbacks do not add case IDs, comparisons, planned recordings or reuses.
+Read FULL_BRANCH_CONTRACT.md and DELIVERY_CONTRACT.md. Add a physical-risk assessment to every exact manifest case. Provide three distinct tested fallbacks (fallback1, fallback2, fallback3) for each selected capture case, with explicit failure triggers. Fallbacks do not add case IDs, comparisons, planned recordings or reuses.
 
 Inspect numbered notices and pause state with `.venv-cpu/bin/python worker_check.py --updates`.
 This informational command cannot substitute for readiness checking.
@@ -202,3 +198,13 @@ startup transients as witnesses. Missing training definitions and impossible
 endpoints are explicit blockers, not permission to invent bounds. These targets
 are physical coverage, not legal cutoffs. Local accepted measurements establish
 coverage; worker fixtures do not.
+
+## Current publication contract
+
+Choose an eligible replacement cell when needed for the same law and actor; record the branch incompatibility and binding review in additional_bindings. Do not invent actors or cross set-role allocations. Use the supplied complete candidate catalog.
+
+For C150142/LVMC-11-52-030-A, a short boundary recording may assume prior parking time explicitly. Store parking_history_assumption in config with prior_elapsed_s, statement, and conditions. Use worker_exchange.measurement_contract.parking_elapsed to report assumed_prior_s, recorded_elapsed_s and total_elapsed_s separately. For example 1790 seconds assumed plus 20 seconds recorded spans the thirty-minute boundary. Do not alter raw timestamps or claim the assumed interval was recorded. Update all affected comparisons and proofs; preserve unchanged primary evidence.
+
+Put each case's capture, saved processing, owner release, source audit, prepare, execute, accept and fallback preparation commands in execution-manifest.json cases[].gpu_commands, using the queue row command keys. Put each comparison's original-attempt command in case-plan.json comparisons[].gpu_audit_command. Use actual commands, not true/echo placeholders or fixed diagnostic directories. Complete those commands before the exact assignment strict gate.
+
+After a package passes its strict gate run .venv-cpu/bin/python worker_check.py --build-queue --assignment ID. The generated queue contains only passing packages with complete commands; it omits stale or failing packages and reports exact errors in not_ready. Run --build-queue without --assignment for final full recomputation. Do not hand-edit ready/dispatchable queue flags. A ready result.json is a claim; the generated queue is the verified runnable set. New source manifests require refreshing affected proofs, not relabeling old receipts. Do not acquire missing assets as part of this update; report those prerequisites and continue other work.
