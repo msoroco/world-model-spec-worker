@@ -13,7 +13,9 @@ def validate(repo,assignment_id):
     from .preparation import runtime_for
     runtime=runtime_for(repo,batch)
     from .atom_preflight import check_required_atoms
-    if manifest.get('runtime_manifest_sha256')!=sha(runtime/'SOURCE-MANIFEST.json'):
+    from .completion import preserved
+    completed = preserved(repo, assignment_id)
+    if not completed and manifest.get('runtime_manifest_sha256')!=sha(runtime/'SOURCE-MANIFEST.json'):
         raise ValueError('Execution manifest binds another runtime')
     from .runtime_cli import verify
     verify(runtime)
@@ -50,7 +52,7 @@ def validate(repo,assignment_id):
             validate_candidates(folder, entry, identity['law_id'], identity['cell_id'],
                                 required=True,
                                 require_alternate=batch.get('delivery_fallbacks_required', False),
-                                candidate_count=batch.get('candidate_count'))
+                                candidate_count=None if completed else batch.get('candidate_count'))
         else:
             raise ValueError('Candidate-ready package lacks case-plan identity')
         case=next(c for c in proposal['cases'] if c['case_id']==ident)

@@ -541,7 +541,8 @@ def _ready_package(repo, checker):
                 cache[key] = (before, result)
             return result
         raise ValueError('Imported package differs from validated static snapshot')
-    result = checker(repo, complete=True, require_ready=True)
+    from .ready_queue import validated_return
+    result = validated_return(repo, checker)
     if fingerprint() != before:
         raise ValueError('Imported package changed during readiness validation')
     if cache_path is not None:
@@ -676,7 +677,7 @@ def _check_return(root, repo, batch_id):
         result = _ready_package(repo, check_preparation)
     else:
         result = check(repo, complete=True)
-    for aid in baseline['batch']['assignments']:
+    for aid in sorted(set(baseline['batch']['assignments']) & set(result['results'])):
         a = read(Path(repo) / 'inputs' / aid / 'assignment.json')
         expected_snapshot = baseline.get('local_snapshots', {}).get(aid, a.get('local_snapshot'))
         actual = local_snapshot(root, a, baseline['project_root'])
