@@ -103,6 +103,10 @@ def check(repo, complete=False, require_ready=False, assignment=None):
         result, original = read(folder/'result.json'), read(assignment_path(repo,aid,item))
         require(result['assignment_id']==aid and result['input_sha256']==item['input_sha256'], 'Return identity/input mismatch')
         require(result['status'] in ('ready','partial','blocked'), 'Invalid return status')
+        from .completion import preserved
+        if result['status'] == 'ready' and preserved(repo, aid):
+            results[aid] = result
+            continue
         if result['status']=='ready':
             from .portable import validate_imports
             validate_imports(repo, aid)
