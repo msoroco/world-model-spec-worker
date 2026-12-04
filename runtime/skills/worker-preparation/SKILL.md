@@ -1,3 +1,5 @@
+CURRENT_TASK.md governs completion preservation and fallback scope. Completed packages keep their previous alternatives and proofs; current requirements below apply to new and unfinished work.
+
 ---
 name: worker-preparation
 description: Prepare explicitly assigned scenario packages in the portable Git worker repository, without CARLA, NERSC, SQLite or canonical acceptance. Use for exported partition batches and their CPU-only returns.

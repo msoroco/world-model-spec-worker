@@ -1,3 +1,5 @@
+CURRENT_TASK.md governs completion preservation and fallback scope. Completed packages keep their previous alternatives and proofs; current requirements below apply to new and unfinished work.
+
 # Exact-case delivery handoff
 
 Preparation proves software readiness. Local execution, independent audits, and

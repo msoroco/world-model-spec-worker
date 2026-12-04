@@ -1,3 +1,5 @@
+CURRENT_TASK.md governs completion preservation and fallback scope. Completed packages keep their previous alternatives and proofs; current requirements below apply to new and unfinished work.
+
 Read AGENT_PROMPT.md and CURRENT_TASK.md first; their current task takes precedence over earlier candidate, cell and queue guidance below.
 
 # Starting prompt

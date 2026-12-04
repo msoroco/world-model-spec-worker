@@ -1,3 +1,5 @@
+CURRENT_TASK.md governs completion preservation and fallback scope. Completed packages keep their previous alternatives and proofs; current requirements below apply to new and unfinished work.
+
 # Full statutory branch preparation
 
 The deliverable is a complete finite plan and executable comparisons for all assigned laws, not one capability case per law. Read inputs/coverage/branch-sources.json: every topic must appear in a branch. The topic inventory is a source checklist, not an exhaustive semantic decomposition: independently read the full law and definitions, split alternatives and exceptions, and add every branch needed. Do not turn engineering measurements into legal thresholds.
