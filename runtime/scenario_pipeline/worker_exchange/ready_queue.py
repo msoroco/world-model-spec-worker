@@ -6,6 +6,12 @@ from .delivery_handoff import validate_queue
 
 
 def command_rows(repo, aid):
+    from .completion import preserved, commands
+    if preserved(repo, aid):
+        queue = commands(repo, aid)
+        for order, row in enumerate(queue['cases'], 1):
+            row['order'] = order
+        return queue
     folder = Path(repo)/'work'/aid
     manifest = read(folder/'execution-manifest.json')
     plan = read(folder/'case-plan.json')
@@ -31,7 +37,7 @@ def command_rows(repo, aid):
     return queue
 
 
-def fingerprint(repo, aid):
+def referenced_sources(repo, aid):
     repo = Path(repo)
     import shlex
     folder = repo/'work'/aid
@@ -61,7 +67,16 @@ def fingerprint(repo, aid):
                         candidate = within(repo, name)
                         if candidate.is_file():
                             reference(name)
-    return digest({'batch': sha(repo/'batch.json'), 'files': tree(folder), 'referenced_sources': references})
+    return references
+
+
+def fingerprint(repo, aid):
+    repo = Path(repo)
+    from .completion import preserved
+    if preserved(repo, aid):
+        return read(repo/'PREVIOUS_READINESS.json')['completed_assignments'][aid]['package_sha256']
+    return digest({'batch': sha(repo/'batch.json'), 'files': tree(repo/'work'/aid),
+                   'referenced_sources': referenced_sources(repo, aid)})
 
 
 def generate(repo, assignment=None):
@@ -87,7 +102,8 @@ def generate(repo, assignment=None):
         try:
             signature = fingerprint(repo, aid)
             if not (assignment is not None and aid != assignment and prior.get(aid) == signature):
-                if assignment is not None and aid != assignment:
+                from .completion import preserved
+                if assignment is not None and aid != assignment and not preserved(repo, aid):
                     failures[aid] = 'Not yet checked or package changed; run --assignment '+aid
                     continue
                 check(repo, complete=True, require_ready=True, assignment=aid)
@@ -130,7 +146,10 @@ def generate(repo, assignment=None):
 
 
 def validate_generated(repo):
-    queue = read(Path(repo)/'work/_shared/gpu-queue.json')
+    path = Path(repo)/'work/_shared/gpu-queue.json'
+    if not path.is_file():
+        raise ValueError('A generated GPU queue is required before intake')
+    queue = read(path)
     if queue.get('generated_by') != 'strict-package-readiness':
         raise ValueError('Generate the GPU queue with worker_check.py --build-queue')
     items = assignments(repo, read(Path(repo)/'batch.json'))
@@ -161,3 +180,46 @@ def validate_generated(repo):
         if row.get('dispatchable') is False:
             raise ValueError('Generated GPU queue contains a nondispatchable row')
     return True
+
+
+def validated_return(repo, checker):
+    """Local intake adopts the verified queue subset, never unrelated partial work."""
+    repo = Path(repo)
+    validate_generated(repo)
+    batch = read(repo/'batch.json')
+    items = assignments(repo, batch)
+    queue = read(repo/'work/_shared/gpu-queue.json')
+    selected = set(queue['checked_assignments'])
+    if not selected:
+        raise ValueError('Generated GPU queue has no strict-ready packages')
+    results = {}
+    references = set()
+    for aid in sorted(selected):
+        checked = checker(repo, complete=True, require_ready=True, assignment=aid)['results']
+        if set(checked) != {aid} or checked[aid].get('status') != 'ready':
+            raise ValueError('Intake checker did not validate the exact queued assignment')
+        results.update(checked)
+        references.update(referenced_sources(repo, aid))
+    # Preserve all trusted inputs and runtime, selected packages, shared code, and
+    # authorized supplemental identity records needed by the standard resolver.
+    files = tree(repo)
+    frozen = batch['frozen_files']
+    from .portable import inspect_file
+    keep = {}
+    for name, checksum in files.items():
+        parts = Path(name).parts
+        if name in frozen or name == 'batch.json':
+            keep[name] = checksum
+            continue
+        if len(parts) < 3 or parts[0] != 'work' or parts[1] not in {*items, '_shared'}:
+            raise ValueError('Unapproved output: '+name)
+        if name in references or parts[1] in selected or parts[1] == '_shared' or (
+                items[parts[1]].get('supplemental') and parts[2:] == ('assignment.json',)):
+            path = within(repo, name)
+            inspect_file(path, max_bytes=(5 if name == 'work/_shared/gpu-queue.json' else 2)*1024*1024)
+            if path.suffix.lower() in {'.png','.jpg','.jpeg','.pkl','.mkv','.webm','.mp4','.ass','.lock','.uasset','.uexp'}:
+                raise ValueError('Generated binary/media belongs in ignored runtime work: '+name)
+            keep[name] = checksum
+    return {'batch_id': batch['batch_id'], 'results': results, 'files': keep,
+            'package_sha256': digest(keep),
+            'verification': 'Strict assignment readiness and generated queue; no physical acceptance'}
