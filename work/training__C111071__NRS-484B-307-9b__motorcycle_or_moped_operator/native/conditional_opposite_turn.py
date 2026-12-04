@@ -35,10 +35,9 @@ def source_check():
     eligible = [cell['cell_id'] for cell in catalog['cells']
                 if cell['layout'] == 'intersection'
                 and cell['control'] == 'inoperative_signal'
-                and cell['maneuver'] == 'right_turn'
-                and assignment['actor'] in cell['candidate_ego_parties']]
-    if eligible:
-        raise ValueError('Actor-eligible turn cell exists; review binding first')
+                and cell['maneuver'] in ('turn', 'right_turn')
+                and assignment['actor'] in cell['candidate_ego_parties']
+                and assignment['law_id'] in cell.get('grounding_by_party', {}).get(assignment['actor'], [])]
     root = ET.parse(SOURCE).getroot()
     road1 = root.find("road[@id='1']")
     road2 = root.find("road[@id='2']")
@@ -53,7 +52,8 @@ def source_check():
         raise ValueError('Original straight connector absent')
     return root, {'assignment_sha256': digest(FROZEN),
                   'catalog_sha256': digest(CATALOG), 'straight_map_sha256': digest(SOURCE),
-                  'actor_eligible_right_turn_cell_ids': eligible}
+                  'actor_eligible_turn_cell_ids': eligible,
+                  'selected_turn_allocation_verified': False}
 
 
 def construct():

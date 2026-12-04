@@ -30,14 +30,16 @@ def main():
         cell for cell in catalog["cells"]
         if cell["layout"] == "intersection"
         and cell["control"] == "inoperative_signal"
-        and cell["maneuver"] in ("left_turn", "right_turn")
+        and cell["maneuver"] in ("turn", "left_turn", "right_turn")
     ]
-    eligible = [cell["cell_id"] for cell in turn_cells if actor in cell["candidate_ego_parties"]]
+    eligible = [cell["cell_id"] for cell in turn_cells
+                if actor in cell["candidate_ego_parties"]
+                and source["law_id"] in cell.get("grounding_by_party", {}).get(actor, [])]
     existing = []
     for aid in batch["assignments"]:
         assignment, _ = load(f"inputs/{aid}/assignment.json")
         if (assignment["actor"] == actor and assignment["law_id"] == source["law_id"]
-                and assignment["cell"]["maneuver"] in ("left_turn", "right_turn")):
+                and assignment["cell"]["maneuver"] in ("turn", "left_turn", "right_turn")):
             existing.append(aid)
     report = {
         "format": "c111071-opposite-turn-eligibility-proof-v1",
@@ -53,9 +55,9 @@ def main():
         ],
         "actor_eligible_cell_ids": eligible,
         "existing_same_law_turn_assignments": existing,
-        "blocked_prerequisite": "Source-authorized actor-eligible opposite-turn binding or accepted source-hashed evidence reuse",
+        "next_prerequisite": "Review and allocate an eligible supplemental binding, then prove its selected capture and comparison",
     }
-    assert not eligible and not existing, "An opposite-turn route is available; review the binding"
+    assert "C111586" in eligible, "Expected grounded turn candidate is absent"
     print(json.dumps(report, indent=2, sort_keys=True))
 
 

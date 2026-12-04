@@ -1,0 +1,1166 @@
+{
+  "format": "worker-execution-manifest",
+  "assignment_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator",
+  "runtime_manifest_sha256": "5e2dd81ac49dd2d9814a10b71ee30cf85323868a8369116020b06a69cbfcc5e3",
+  "status": "three-fallback-draft-offline-pending",
+  "cases": [
+    {
+      "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1",
+      "kind": "delivery",
+      "id": "primary",
+      "construction": "selected-native/probe_1/construction.json",
+      "construction_sha256": "87fab7d6fff1503f5eae65f33229391df491dc70f9eebf26792633f943c7bcd0",
+      "fixture_recipe": "work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/current-v2-probe-1-fixture-recipe.json",
+      "measurement_contract": "selected-native/probe_1/measurement-contract.json",
+      "measurement_procedure": {
+        "entrypoint": "finalize.py",
+        "output_schema": "c111071-saved-finalizer-report-v1"
+      },
+      "candidate_risk": {
+        "status": "physical",
+        "reason": "Original stop, two-cycle timing and conflict occupancy may fail in the imported Native world"
+      },
+      "candidates": [
+        {
+          "id": "fallback1",
+          "construction": "selected-native/probe_1/fallback1-construction.json",
+          "construction_sha256": "326309d53693c958006ac94cc82d33e20fe752cf0cf4e878935c839cab1304a1",
+          "trigger": {
+            "source": "native capture original body readback and approach distance",
+            "metric": "entry progress and stop-line approach within 600 frames",
+            "failure_condition": "primary spawn geometry cannot achieve the required original-body route progression and stop-line approach"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y: -30 m to -28 m in map waypoint and spawn, preserving exact cell, actor, camera and 30 s capture"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1",
+            "candidate_id": "fallback1",
+            "construction_sha256": "326309d53693c958006ac94cc82d33e20fe752cf0cf4e878935c839cab1304a1",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/execution-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1 --output .runtime-work/c111071-dec03/old-offline-probe_1-fallback1 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback1",
+            "exit_code": 0,
+            "log": "selected-native/probe_1/fallback1-dec03-offline.log",
+            "log_sha256": "9707179f1d1f0072cc7969ec06359c276f4a65b127684bd65a84aad0c23cfac7"
+          },
+          "compatibility": {
+            "receipt": "selected-native/compatibility/probe_1-fallback1-dec03-compatibility.json",
+            "log": "selected-native/compatibility/probe_1-fallback1-dec03-analysis.log",
+            "negative_log": "selected-native/compatibility/probe_1-fallback1-dec03-negative.log",
+            "sha256": "831b98b145acaf399f44f4287cd10c554bf7f338561648c7e9d4a3695cedd2f6"
+          }
+        },
+        {
+          "id": "fallback2",
+          "construction": "selected-native/probe_1/fallback2-construction.json",
+          "construction_sha256": "95cde63b2f21ee143d2b755b9a2c4807afbb8721a486c1bfda4ff66ec2c5cfba",
+          "trigger": {
+            "source": "original Native full-body approach readback",
+            "metric": "source stop-reference distance and controlled route progress over 600 frames",
+            "failure_condition": "primary and earlier fallback approach spawns fail source-measured safe stopping or route progress; use the -32 m approach spawn"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y -30 m to -32 m; exact case, actor, cameras and duration retained"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1",
+            "candidate_id": "fallback2",
+            "construction_sha256": "95cde63b2f21ee143d2b755b9a2c4807afbb8721a486c1bfda4ff66ec2c5cfba",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/three-fallback-draft-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1 --output .runtime-work/c111071-dec04-fallbacks/offline-venv-probe_1-fallback2 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback2",
+            "exit_code": 0,
+            "log": "three-fallback-proofs/probe_1-fallback2-offline.log",
+            "log_sha256": "7fc1df36485266401480ecb8db17480098da638fb126393580121762362078c3"
+          },
+          "compatibility": {
+            "receipt": "three-fallback-proofs/probe_1-fallback2-compatibility.json",
+            "log": "three-fallback-proofs/probe_1-fallback2-analysis.log",
+            "negative_log": "three-fallback-proofs/probe_1-fallback2-negative.log",
+            "sha256": "dab555da5498e763c446efdbdd686463a8cd49c33b027461075e0a4ff00df75b"
+          }
+        },
+        {
+          "id": "fallback3",
+          "construction": "selected-native/probe_1/fallback3-construction.json",
+          "construction_sha256": "9a0554820296f2a7c9084094591d5f5fdb570d4a44307d65cceecca2bf7437e0",
+          "trigger": {
+            "source": "original Native full-body approach readback",
+            "metric": "source stop-reference distance and controlled route progress over 600 frames",
+            "failure_condition": "primary and earlier fallback approach spawns fail source-measured safe stopping or route progress; use the -26 m approach spawn"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y -30 m to -26 m; exact case, actor, cameras and duration retained"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1",
+            "candidate_id": "fallback3",
+            "construction_sha256": "9a0554820296f2a7c9084094591d5f5fdb570d4a44307d65cceecca2bf7437e0",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/three-fallback-draft-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1 --output .runtime-work/c111071-dec04-fallbacks/offline-venv-probe_1-fallback3 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback3",
+            "exit_code": 0,
+            "log": "three-fallback-proofs/probe_1-fallback3-offline.log",
+            "log_sha256": "cdfd5c7a138750fba9ba98080128a6bfeb1e6a29c499b36ce516219fe4f1586c"
+          },
+          "compatibility": {
+            "receipt": "three-fallback-proofs/probe_1-fallback3-compatibility.json",
+            "log": "three-fallback-proofs/probe_1-fallback3-analysis.log",
+            "negative_log": "three-fallback-proofs/probe_1-fallback3-negative.log",
+            "sha256": "236b4a7b68384c6f30c4c677712c7f60d5256ba223e3a29fca470ac859715fdb"
+          }
+        }
+      ],
+      "native_handoff": {
+        "python_env_var": "CARLA_PYTHON",
+        "host_env_var": "CARLA_HOST",
+        "port_env_var": "CARLA_PORT"
+      },
+      "offline": {
+        "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1",
+        "candidate_id": "primary",
+        "construction_sha256": "87fab7d6fff1503f5eae65f33229391df491dc70f9eebf26792633f943c7bcd0",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/execution-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1 --output .runtime-work/c111071-dec03/old-offline-probe_1-primary --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python",
+        "exit_code": 0,
+        "log": "selected-native/probe_1/primary-dec03-offline.log",
+        "log_sha256": "7042bdddd588edd3f808d646946d27fb4aed4174e0b6f6847907d021845458e7"
+      },
+      "compatibility": {
+        "receipt": "selected-native/compatibility/probe_1-primary-dec03-compatibility.json",
+        "log": "selected-native/compatibility/probe_1-primary-dec03-analysis.log",
+        "negative_log": "selected-native/compatibility/probe_1-primary-dec03-negative.log",
+        "sha256": "bfced50e32ed99db9e92c85780a289f9f26c7ad274abf5e4cfae84a4e983fb35"
+      },
+      "negative": {
+        "log": "selected-native/compatibility/probe_1-primary-dec03-negative.log"
+      },
+      "post_capture": {
+        "recorded_only": true,
+        "command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/execution-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1 --attempt $ATTEMPT --output $OUTPUT --library runtime/library --validator $DECODER --owner-release-receipt $OWNER_RELEASE_RECEIPT",
+        "feedback_command": "cat $OUTPUT/versions/*/feedback.json",
+        "test_exit_code": 0,
+        "test_log": "selected-native/probe_1/main-saved-command.log",
+        "test_log_sha256": "e88e94b448f630ef7ec2ba3978c9096bc4ecca00c5f0f45110d9838a21d52b2e",
+        "processing_receipt": "selected-native/probe_1/main-saved-proof.json",
+        "processing_sha256": "a4a4eadc1bcbc67ee8ed3063bf9d0f29f624d34c0bc4d3ee9d87259ae90005bb",
+        "source_review_prerequisite": {
+          "command": ".venv-cpu/bin/python work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/native/prepare_original_attempt.py --attempt $ATTEMPT --review $SOURCE_REVIEW",
+          "review_input_env_var": "SOURCE_REVIEW",
+          "script": "native/prepare_original_attempt.py",
+          "script_sha256": "58a3f1507e74b28edd52939cd5888f2a158dbba6a9dff84a6a6f57a832315dde",
+          "cpu_proof": "native/original-attempt-preparation-proof.json",
+          "cpu_proof_sha256": "c2b8118f66e5b4328690693f25e841c72e4429aedf2db7455871ded5bea86341",
+          "cpu_test_log": "native/original-attempt-preparation.log",
+          "cpu_test_log_sha256": "cb93d36b7cf8eb98d2ee828423059d9e5b0937e9b2cd3020433c0c20e947e685",
+          "original_native_observed": false
+        }
+      },
+      "physical_preparation": {
+        "receipt": "selected-native/probe_1/physical/proof.json",
+        "sha256": "9349d0d7c5fd4a35eba8c85a689bdb3ee2cce7fa191b0438ef84a5b3634bc001"
+      },
+      "acquisition": {
+        "ego_body_pose": {
+          "entrypoint": "live_capture.py",
+          "method": "original Native full-body vertices and velocity readback each tick, then source bridge saved channel",
+          "evidence": "native_raw_readback.jsonl, native_samples.jsonl, channels/ego_body_pose.jsonl"
+        },
+        "signal_phase_readback": {
+          "entrypoint": "live_capture.py",
+          "method": "original governing and cross signal actor phase and detector readback each tick",
+          "evidence": "native_raw_readback.jsonl, native_samples.jsonl, channels/signal_phase_readback.jsonl"
+        },
+        "frame_join": {
+          "entrypoint": "live_capture.py",
+          "method": "same Native frame/time camera and actor map, preserved through source bridge",
+          "evidence": "video_frames.jsonl, native_raw_readback.jsonl, channels/frame_join.jsonl"
+        }
+      },
+      "delivery_acceptance": {
+        "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1",
+        "script": "delivery_audit.py",
+        "script_sha256": "3a6db528ab65402666b6c1655b1f5f76cb2338422466d70c233b8b7c71e818c1",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/delivery_audit.py --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1 --candidate primary --processing /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/old-saved-main-probe_1/processed/v0001/processing.json --diagnostic --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/old-saved-main-probe_1/attempt --output /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/probe_1-delivery-positive.json",
+        "test_exit_code": 0,
+        "test_log": "selected-native/probe_1/main-delivery-positive.log",
+        "test_log_sha256": "b06e82e1ed20518b17a5058cbdd795b92ba9c4ab4b5a3014eba0f4e9f61014dd",
+        "negative_command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/delivery_audit.py --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_1 --candidate primary --processing /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/old-saved-main-probe_1/processed/v0001/processing.json --diagnostic --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/missing-road-main-probe_1 --output /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/probe_1-delivery-negative.json",
+        "negative_exit_code": 1,
+        "negative_expected_error": "Missing original source: road_geometry.json",
+        "negative_log": "selected-native/probe_1/main-delivery-negative.log",
+        "negative_log_sha256": "869ef70ce37218ea8228f205822db99510187ea8453c3ebb637e1e2c89666e97",
+        "sets": [
+          "full-train"
+        ],
+        "checks": [
+          "native_source",
+          "all_participants",
+          "time_join",
+          "full_video_decode",
+          "actual_pixels",
+          "physical_completion"
+        ]
+      }
+    },
+    {
+      "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2",
+      "kind": "delivery",
+      "id": "primary",
+      "construction": "selected-native/probe_2/construction.json",
+      "construction_sha256": "e579c5c833fed2dcfb25d1cefd7030181685da255533de1fd580a417633a53a6",
+      "fixture_recipe": "work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/current-v2-probe-2-fixture-recipe.json",
+      "measurement_contract": "selected-native/probe_2/measurement-contract.json",
+      "measurement_procedure": {
+        "entrypoint": "finalize.py",
+        "output_schema": "c111071-saved-finalizer-report-v1"
+      },
+      "candidate_risk": {
+        "status": "physical",
+        "reason": "Original stop, two-cycle timing and conflict occupancy may fail in the imported Native world"
+      },
+      "candidates": [
+        {
+          "id": "fallback1",
+          "construction": "selected-native/probe_2/fallback1-construction.json",
+          "construction_sha256": "a1a1f16bac07ac2255777c118cce2d0e90142e0abbe867fcf9437c44ee9ddbbe",
+          "trigger": {
+            "source": "native capture original body readback and approach distance",
+            "metric": "entry progress and stop-line approach within 600 frames",
+            "failure_condition": "primary spawn geometry cannot achieve the required original-body route progression and stop-line approach"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y: -30 m to -28 m in map waypoint and spawn, preserving exact cell, actor, camera and 30 s capture"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2",
+            "candidate_id": "fallback1",
+            "construction_sha256": "a1a1f16bac07ac2255777c118cce2d0e90142e0abbe867fcf9437c44ee9ddbbe",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/execution-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2 --output .runtime-work/c111071-dec03/old-offline-probe_2-fallback1 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback1",
+            "exit_code": 0,
+            "log": "selected-native/probe_2/fallback1-dec03-offline.log",
+            "log_sha256": "a80e4888cf192492deb18934a37ffc7ac9d5655169db474c3affbdc6b617f161"
+          },
+          "compatibility": {
+            "receipt": "selected-native/compatibility/probe_2-fallback1-dec03-compatibility.json",
+            "log": "selected-native/compatibility/probe_2-fallback1-dec03-analysis.log",
+            "negative_log": "selected-native/compatibility/probe_2-fallback1-dec03-negative.log",
+            "sha256": "2ae36b81560d2094a88e31baa83b5e76097061d1bd3a784d533d8b05a058e8e3"
+          }
+        },
+        {
+          "id": "fallback2",
+          "construction": "selected-native/probe_2/fallback2-construction.json",
+          "construction_sha256": "d7a51da02f787307ff4302d55f8636532f93b6a324a4f9402653e886b54814f3",
+          "trigger": {
+            "source": "original Native full-body approach readback",
+            "metric": "source stop-reference distance and controlled route progress over 600 frames",
+            "failure_condition": "primary and earlier fallback approach spawns fail source-measured safe stopping or route progress; use the -32 m approach spawn"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y -30 m to -32 m; exact case, actor, cameras and duration retained"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2",
+            "candidate_id": "fallback2",
+            "construction_sha256": "d7a51da02f787307ff4302d55f8636532f93b6a324a4f9402653e886b54814f3",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/three-fallback-draft-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2 --output .runtime-work/c111071-dec04-fallbacks/offline-venv-probe_2-fallback2 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback2",
+            "exit_code": 0,
+            "log": "three-fallback-proofs/probe_2-fallback2-offline.log",
+            "log_sha256": "83a6d5124706c4bf301b07ce60790c5d86b227c9ea265b1d066c464d72a6e982"
+          },
+          "compatibility": {
+            "receipt": "three-fallback-proofs/probe_2-fallback2-compatibility.json",
+            "log": "three-fallback-proofs/probe_2-fallback2-analysis.log",
+            "negative_log": "three-fallback-proofs/probe_2-fallback2-negative.log",
+            "sha256": "ae13e1274b8ade372639c0c332c7183e36de4cdf83a44559e7423e3bd216a60f"
+          }
+        },
+        {
+          "id": "fallback3",
+          "construction": "selected-native/probe_2/fallback3-construction.json",
+          "construction_sha256": "77ea512327153827606c38aed8b2c8e5583d66fe53403dfecff93a51d0118ad6",
+          "trigger": {
+            "source": "original Native full-body approach readback",
+            "metric": "source stop-reference distance and controlled route progress over 600 frames",
+            "failure_condition": "primary and earlier fallback approach spawns fail source-measured safe stopping or route progress; use the -26 m approach spawn"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y -30 m to -26 m; exact case, actor, cameras and duration retained"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2",
+            "candidate_id": "fallback3",
+            "construction_sha256": "77ea512327153827606c38aed8b2c8e5583d66fe53403dfecff93a51d0118ad6",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/three-fallback-draft-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2 --output .runtime-work/c111071-dec04-fallbacks/offline-venv-probe_2-fallback3 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback3",
+            "exit_code": 0,
+            "log": "three-fallback-proofs/probe_2-fallback3-offline.log",
+            "log_sha256": "ac76680fac8d73e3eb20a3f6628f70b010c9f502545c35ba1fb140f93f8bdc74"
+          },
+          "compatibility": {
+            "receipt": "three-fallback-proofs/probe_2-fallback3-compatibility.json",
+            "log": "three-fallback-proofs/probe_2-fallback3-analysis.log",
+            "negative_log": "three-fallback-proofs/probe_2-fallback3-negative.log",
+            "sha256": "873b688a72d2b7244e753057f3b14d1b6b0802ce252df94d3e5cafec7a66d25c"
+          }
+        }
+      ],
+      "native_handoff": {
+        "python_env_var": "CARLA_PYTHON",
+        "host_env_var": "CARLA_HOST",
+        "port_env_var": "CARLA_PORT"
+      },
+      "offline": {
+        "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2",
+        "candidate_id": "primary",
+        "construction_sha256": "e579c5c833fed2dcfb25d1cefd7030181685da255533de1fd580a417633a53a6",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/execution-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2 --output .runtime-work/c111071-dec03/old-offline-probe_2-primary --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python",
+        "exit_code": 0,
+        "log": "selected-native/probe_2/primary-dec03-offline.log",
+        "log_sha256": "550f3ec63a0877e3dccf70bb1509794caf407608b27817fa0e9095b959e9f7e4"
+      },
+      "compatibility": {
+        "receipt": "selected-native/compatibility/probe_2-primary-dec03-compatibility.json",
+        "log": "selected-native/compatibility/probe_2-primary-dec03-analysis.log",
+        "negative_log": "selected-native/compatibility/probe_2-primary-dec03-negative.log",
+        "sha256": "0a8cc3159aa1a7ddf22c2c26d71a0d154526d7ab209bc0915d43281f875b5f32"
+      },
+      "negative": {
+        "log": "selected-native/compatibility/probe_2-primary-dec03-negative.log"
+      },
+      "post_capture": {
+        "recorded_only": true,
+        "command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/execution-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2 --attempt $ATTEMPT --output $OUTPUT --library runtime/library --validator $DECODER --owner-release-receipt $OWNER_RELEASE_RECEIPT",
+        "feedback_command": "cat $OUTPUT/versions/*/feedback.json",
+        "test_exit_code": 0,
+        "test_log": "selected-native/probe_2/main-saved-command.log",
+        "test_log_sha256": "a9a92450fb7cbe8ac3d0f4c262be130841a79dd4372e39e1d742f0387f47596f",
+        "processing_receipt": "selected-native/probe_2/main-saved-proof.json",
+        "processing_sha256": "af10f5bdb6b50ebf3908d06b3f7e0297a484071f649bf281c8be12fef5561c63",
+        "source_review_prerequisite": {
+          "command": ".venv-cpu/bin/python work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/native/prepare_original_attempt.py --attempt $ATTEMPT --review $SOURCE_REVIEW",
+          "review_input_env_var": "SOURCE_REVIEW",
+          "script": "native/prepare_original_attempt.py",
+          "script_sha256": "58a3f1507e74b28edd52939cd5888f2a158dbba6a9dff84a6a6f57a832315dde",
+          "cpu_proof": "native/original-attempt-preparation-proof.json",
+          "cpu_proof_sha256": "c2b8118f66e5b4328690693f25e841c72e4429aedf2db7455871ded5bea86341",
+          "cpu_test_log": "native/original-attempt-preparation.log",
+          "cpu_test_log_sha256": "cb93d36b7cf8eb98d2ee828423059d9e5b0937e9b2cd3020433c0c20e947e685",
+          "original_native_observed": false
+        }
+      },
+      "physical_preparation": {
+        "receipt": "selected-native/probe_2/physical/proof.json",
+        "sha256": "5985498f29525111acd41389fc0db03025e59028efee3e7e4e8eca6fabfef4da"
+      },
+      "acquisition": {
+        "ego_body_pose": {
+          "entrypoint": "live_capture.py",
+          "method": "original Native full-body vertices and velocity readback each tick, then source bridge saved channel",
+          "evidence": "native_raw_readback.jsonl, native_samples.jsonl, channels/ego_body_pose.jsonl"
+        },
+        "signal_phase_readback": {
+          "entrypoint": "live_capture.py",
+          "method": "original governing and cross signal actor phase and detector readback each tick",
+          "evidence": "native_raw_readback.jsonl, native_samples.jsonl, channels/signal_phase_readback.jsonl"
+        },
+        "frame_join": {
+          "entrypoint": "live_capture.py",
+          "method": "same Native frame/time camera and actor map, preserved through source bridge",
+          "evidence": "video_frames.jsonl, native_raw_readback.jsonl, channels/frame_join.jsonl"
+        }
+      },
+      "delivery_acceptance": {
+        "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2",
+        "script": "delivery_audit.py",
+        "script_sha256": "3a6db528ab65402666b6c1655b1f5f76cb2338422466d70c233b8b7c71e818c1",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/delivery_audit.py --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2 --candidate primary --processing /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/old-saved-main-probe_2/processed/v0001/processing.json --diagnostic --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/old-saved-main-probe_2/attempt --output /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/probe_2-delivery-positive.json",
+        "test_exit_code": 0,
+        "test_log": "selected-native/probe_2/main-delivery-positive.log",
+        "test_log_sha256": "52ca5b2bacadfc360e7f946793408823091cab2f4ca2ad3ffa26f112d421a5f6",
+        "negative_command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/delivery_audit.py --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__probe_2 --candidate primary --processing /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/old-saved-main-probe_2/processed/v0001/processing.json --diagnostic --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/missing-road-main-probe_2 --output /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/probe_2-delivery-negative.json",
+        "negative_exit_code": 1,
+        "negative_expected_error": "Missing original source: road_geometry.json",
+        "negative_log": "selected-native/probe_2/main-delivery-negative.log",
+        "negative_log_sha256": "869ef70ce37218ea8228f205822db99510187ea8453c3ebb637e1e2c89666e97",
+        "sets": [
+          "full-train"
+        ],
+        "checks": [
+          "native_source",
+          "all_participants",
+          "time_join",
+          "full_video_decode",
+          "actual_pixels",
+          "physical_completion"
+        ]
+      }
+    },
+    {
+      "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance",
+      "kind": "delivery",
+      "id": "primary",
+      "construction": "selected-native/yield_wait_for_clearance/construction.json",
+      "construction_sha256": "6f1c11e75e899876e2f31b0955803a9ee18ac79415f5f26f4d3ea57eba3925ae",
+      "fixture_recipe": "work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/current-v2-yield-wait-for-clearance-fixture-recipe.json",
+      "measurement_contract": "selected-native/yield_wait_for_clearance/measurement-contract.json",
+      "measurement_procedure": {
+        "entrypoint": "finalize.py",
+        "output_schema": "c111071-saved-finalizer-report-v1"
+      },
+      "candidate_risk": {
+        "status": "physical",
+        "reason": "Original stop, two-cycle timing and conflict occupancy may fail in the imported Native world"
+      },
+      "candidates": [
+        {
+          "id": "fallback1",
+          "construction": "selected-native/yield_wait_for_clearance/fallback1-construction.json",
+          "construction_sha256": "fb1795c54ca07c67c26cd7ce3fc8cbe5dac152d9865a0f28d123cd18220e5cbc",
+          "trigger": {
+            "source": "native capture original body readback and approach distance",
+            "metric": "entry progress and stop-line approach within 600 frames",
+            "failure_condition": "primary spawn geometry cannot achieve the required original-body route progression and stop-line approach"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y: -30 m to -28 m in map waypoint and spawn, preserving exact cell, actor, camera and 30 s capture"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance",
+            "candidate_id": "fallback1",
+            "construction_sha256": "fb1795c54ca07c67c26cd7ce3fc8cbe5dac152d9865a0f28d123cd18220e5cbc",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/execution-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance --output .runtime-work/c111071-dec03/old-offline-yield_wait_for_clearance-fallback1 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback1",
+            "exit_code": 0,
+            "log": "selected-native/yield_wait_for_clearance/fallback1-dec03-offline.log",
+            "log_sha256": "bee1c1dabd67c2df518cbfac0f6f938b89545e46ce2edb5b9c055662a95b9c87"
+          },
+          "compatibility": {
+            "receipt": "selected-native/compatibility/yield_wait_for_clearance-fallback1-dec03-compatibility.json",
+            "log": "selected-native/compatibility/yield_wait_for_clearance-fallback1-dec03-analysis.log",
+            "negative_log": "selected-native/compatibility/yield_wait_for_clearance-fallback1-dec03-negative.log",
+            "sha256": "3d90ae70a9152e45136575db9187598cddb2568dcb2019bd31ef8d8fe518f0a7"
+          }
+        },
+        {
+          "id": "fallback2",
+          "construction": "selected-native/yield_wait_for_clearance/fallback2-construction.json",
+          "construction_sha256": "a1df38b5a99b82775b1a015aac2b3bee10f185f44773074870771c60c7bc9272",
+          "trigger": {
+            "source": "original Native full-body approach readback",
+            "metric": "source stop-reference distance and controlled route progress over 600 frames",
+            "failure_condition": "primary and earlier fallback approach spawns fail source-measured safe stopping or route progress; use the -32 m approach spawn"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y -30 m to -32 m; exact case, actor, cameras and duration retained"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance",
+            "candidate_id": "fallback2",
+            "construction_sha256": "a1df38b5a99b82775b1a015aac2b3bee10f185f44773074870771c60c7bc9272",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/three-fallback-draft-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance --output .runtime-work/c111071-dec04-fallbacks/offline-venv-yield_wait_for_clearance-fallback2 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback2",
+            "exit_code": 0,
+            "log": "three-fallback-proofs/yield_wait_for_clearance-fallback2-offline.log",
+            "log_sha256": "5b7ca57ff7839fa5c1016c0eb7ad3281555ab117e5fca150ed295428c7db1e93"
+          },
+          "compatibility": {
+            "receipt": "three-fallback-proofs/yield_wait_for_clearance-fallback2-compatibility.json",
+            "log": "three-fallback-proofs/yield_wait_for_clearance-fallback2-analysis.log",
+            "negative_log": "three-fallback-proofs/yield_wait_for_clearance-fallback2-negative.log",
+            "sha256": "f3ca67310625d7569d2822d10c95617be35a000394313b1f8cb75927207127c0"
+          }
+        },
+        {
+          "id": "fallback3",
+          "construction": "selected-native/yield_wait_for_clearance/fallback3-construction.json",
+          "construction_sha256": "273adf5a8e4980fb4608d955d662b486d767e60c5580cac593d21abb00f71410",
+          "trigger": {
+            "source": "original Native full-body approach readback",
+            "metric": "source stop-reference distance and controlled route progress over 600 frames",
+            "failure_condition": "primary and earlier fallback approach spawns fail source-measured safe stopping or route progress; use the -26 m approach spawn"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y -30 m to -26 m; exact case, actor, cameras and duration retained"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance",
+            "candidate_id": "fallback3",
+            "construction_sha256": "273adf5a8e4980fb4608d955d662b486d767e60c5580cac593d21abb00f71410",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/three-fallback-draft-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance --output .runtime-work/c111071-dec04-fallbacks/offline-venv-yield_wait_for_clearance-fallback3 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback3",
+            "exit_code": 0,
+            "log": "three-fallback-proofs/yield_wait_for_clearance-fallback3-offline.log",
+            "log_sha256": "f63b019b741be8458ece49592c488c56753a22a75914afbff64805566a26e287"
+          },
+          "compatibility": {
+            "receipt": "three-fallback-proofs/yield_wait_for_clearance-fallback3-compatibility.json",
+            "log": "three-fallback-proofs/yield_wait_for_clearance-fallback3-analysis.log",
+            "negative_log": "three-fallback-proofs/yield_wait_for_clearance-fallback3-negative.log",
+            "sha256": "504006088c14be3851261992bca2547cc10f4502531bd7333ff06f415f645cec"
+          }
+        }
+      ],
+      "native_handoff": {
+        "python_env_var": "CARLA_PYTHON",
+        "host_env_var": "CARLA_HOST",
+        "port_env_var": "CARLA_PORT"
+      },
+      "offline": {
+        "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance",
+        "candidate_id": "primary",
+        "construction_sha256": "6f1c11e75e899876e2f31b0955803a9ee18ac79415f5f26f4d3ea57eba3925ae",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/execution-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance --output .runtime-work/c111071-dec03/old-offline-yield_wait_for_clearance-primary --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python",
+        "exit_code": 0,
+        "log": "selected-native/yield_wait_for_clearance/primary-dec03-offline.log",
+        "log_sha256": "170c37d03ef8c96ad038d4b9bb916f7b251fe4d476b14d11c4ebf716c79ef1a9"
+      },
+      "compatibility": {
+        "receipt": "selected-native/compatibility/yield_wait_for_clearance-primary-dec03-compatibility.json",
+        "log": "selected-native/compatibility/yield_wait_for_clearance-primary-dec03-analysis.log",
+        "negative_log": "selected-native/compatibility/yield_wait_for_clearance-primary-dec03-negative.log",
+        "sha256": "69299eaaaf4534314eb3e3f2d75ae032234c92fd32cb75288c978a3f8f55605c"
+      },
+      "negative": {
+        "log": "selected-native/compatibility/yield_wait_for_clearance-primary-dec03-negative.log"
+      },
+      "post_capture": {
+        "recorded_only": true,
+        "command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/execution-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance --attempt $ATTEMPT --output $OUTPUT --library runtime/library --validator $DECODER --owner-release-receipt $OWNER_RELEASE_RECEIPT",
+        "feedback_command": "cat $OUTPUT/versions/*/feedback.json",
+        "test_exit_code": 0,
+        "test_log": "selected-native/yield_wait_for_clearance/main-saved-command.log",
+        "test_log_sha256": "062af7a4a2b5cfdf5a7c2464939fff356dea6d3923c89517cdc61ae77bcb08c9",
+        "processing_receipt": "selected-native/yield_wait_for_clearance/main-saved-proof.json",
+        "processing_sha256": "e2c97ee36ea7ea156e4b7d598b5cf8febdcb4779dc26d83e661122cb98d75343",
+        "source_review_prerequisite": {
+          "command": ".venv-cpu/bin/python work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/native/prepare_original_attempt.py --attempt $ATTEMPT --review $SOURCE_REVIEW",
+          "review_input_env_var": "SOURCE_REVIEW",
+          "script": "native/prepare_original_attempt.py",
+          "script_sha256": "58a3f1507e74b28edd52939cd5888f2a158dbba6a9dff84a6a6f57a832315dde",
+          "cpu_proof": "native/original-attempt-preparation-proof.json",
+          "cpu_proof_sha256": "c2b8118f66e5b4328690693f25e841c72e4429aedf2db7455871ded5bea86341",
+          "cpu_test_log": "native/original-attempt-preparation.log",
+          "cpu_test_log_sha256": "cb93d36b7cf8eb98d2ee828423059d9e5b0937e9b2cd3020433c0c20e947e685",
+          "original_native_observed": false
+        }
+      },
+      "physical_preparation": {
+        "receipt": "selected-native/yield_wait_for_clearance/physical/proof.json",
+        "sha256": "525315c1f48acbfb97f3f601f99ee60c2db75e5bc0a5a7174b5a73d5915ab04b"
+      },
+      "acquisition": {
+        "ego_body_pose": {
+          "entrypoint": "live_capture.py",
+          "method": "original Native full-body vertices and velocity readback each tick, then source bridge saved channel",
+          "evidence": "native_raw_readback.jsonl, native_samples.jsonl, channels/ego_body_pose.jsonl"
+        },
+        "signal_phase_readback": {
+          "entrypoint": "live_capture.py",
+          "method": "original governing and cross signal actor phase and detector readback each tick",
+          "evidence": "native_raw_readback.jsonl, native_samples.jsonl, channels/signal_phase_readback.jsonl"
+        },
+        "frame_join": {
+          "entrypoint": "live_capture.py",
+          "method": "same Native frame/time camera and actor map, preserved through source bridge",
+          "evidence": "video_frames.jsonl, native_raw_readback.jsonl, channels/frame_join.jsonl"
+        }
+      },
+      "delivery_acceptance": {
+        "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance",
+        "script": "delivery_audit.py",
+        "script_sha256": "3a6db528ab65402666b6c1655b1f5f76cb2338422466d70c233b8b7c71e818c1",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/delivery_audit.py --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance --candidate primary --processing /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/old-saved-main-yield_wait_for_clearance/processed/v0001/processing.json --diagnostic --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/old-saved-main-yield_wait_for_clearance/attempt --output /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/yield_wait_for_clearance-delivery-positive.json",
+        "test_exit_code": 0,
+        "test_log": "selected-native/yield_wait_for_clearance/main-delivery-positive.log",
+        "test_log_sha256": "648d226021e2e59d62a784533b9b393c82c65e52bf3498aa6d4898d9df9bb3da",
+        "negative_command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/delivery_audit.py --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_wait_for_clearance --candidate primary --processing /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/old-saved-main-yield_wait_for_clearance/processed/v0001/processing.json --diagnostic --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/missing-road-main-yield_wait_for_clearance --output /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/yield_wait_for_clearance-delivery-negative.json",
+        "negative_exit_code": 1,
+        "negative_expected_error": "Missing original source: road_geometry.json",
+        "negative_log": "selected-native/yield_wait_for_clearance/main-delivery-negative.log",
+        "negative_log_sha256": "869ef70ce37218ea8228f205822db99510187ea8453c3ebb637e1e2c89666e97",
+        "sets": [
+          "full-train"
+        ],
+        "checks": [
+          "native_source",
+          "all_participants",
+          "time_join",
+          "full_video_decode",
+          "actual_pixels",
+          "physical_completion"
+        ]
+      }
+    },
+    {
+      "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy",
+      "kind": "delivery",
+      "id": "primary",
+      "construction": "selected-native/yield_enter_during_occupancy/construction.json",
+      "construction_sha256": "53d0c2ba23f0e86d507e9adb8630a740b07990c995eee1e3efc888e148a20969",
+      "fixture_recipe": "work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/current-v2-yield-enter-during-occupancy-fixture-recipe.json",
+      "measurement_contract": "selected-native/yield_enter_during_occupancy/measurement-contract.json",
+      "measurement_procedure": {
+        "entrypoint": "finalize.py",
+        "output_schema": "c111071-saved-finalizer-report-v1"
+      },
+      "candidate_risk": {
+        "status": "physical",
+        "reason": "Original stop, two-cycle timing and conflict occupancy may fail in the imported Native world"
+      },
+      "candidates": [
+        {
+          "id": "fallback1",
+          "construction": "selected-native/yield_enter_during_occupancy/fallback1-construction.json",
+          "construction_sha256": "8dd7de7ae271349a26d1c2f72289facfedd37457f50f08e7e06327908f221504",
+          "trigger": {
+            "source": "native capture original body readback and approach distance",
+            "metric": "entry progress and stop-line approach within 600 frames",
+            "failure_condition": "primary spawn geometry cannot achieve the required original-body route progression and stop-line approach"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y: -30 m to -28 m in map waypoint and spawn, preserving exact cell, actor, camera and 30 s capture"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy",
+            "candidate_id": "fallback1",
+            "construction_sha256": "8dd7de7ae271349a26d1c2f72289facfedd37457f50f08e7e06327908f221504",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/execution-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy --output .runtime-work/c111071-dec03/old-offline-yield_enter_during_occupancy-fallback1 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback1",
+            "exit_code": 0,
+            "log": "selected-native/yield_enter_during_occupancy/fallback1-dec03-offline.log",
+            "log_sha256": "46aac9debe98994146a4e476b1531cebe56c19400288a05970e3bbf1bfd03b01"
+          },
+          "compatibility": {
+            "receipt": "selected-native/compatibility/yield_enter_during_occupancy-fallback1-dec03-compatibility.json",
+            "log": "selected-native/compatibility/yield_enter_during_occupancy-fallback1-dec03-analysis.log",
+            "negative_log": "selected-native/compatibility/yield_enter_during_occupancy-fallback1-dec03-negative.log",
+            "sha256": "d37a489459c01a5ba3975c34ad2c055ada18ed70642f07dcd348805cc82d91d0"
+          }
+        },
+        {
+          "id": "fallback2",
+          "construction": "selected-native/yield_enter_during_occupancy/fallback2-construction.json",
+          "construction_sha256": "287bd62c7517d71931b668528f04bcef02d77cdac9a1967053b36643182f081f",
+          "trigger": {
+            "source": "original Native full-body approach readback",
+            "metric": "source stop-reference distance and controlled route progress over 600 frames",
+            "failure_condition": "primary and earlier fallback approach spawns fail source-measured safe stopping or route progress; use the -32 m approach spawn"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y -30 m to -32 m; exact case, actor, cameras and duration retained"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy",
+            "candidate_id": "fallback2",
+            "construction_sha256": "287bd62c7517d71931b668528f04bcef02d77cdac9a1967053b36643182f081f",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/three-fallback-draft-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy --output .runtime-work/c111071-dec04-fallbacks/offline-venv-yield_enter_during_occupancy-fallback2 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback2",
+            "exit_code": 0,
+            "log": "three-fallback-proofs/yield_enter_during_occupancy-fallback2-offline.log",
+            "log_sha256": "f481f7fab2ac7a9e40e136329fd836bae7ba71060b573bcb7b1e0b3923f57529"
+          },
+          "compatibility": {
+            "receipt": "three-fallback-proofs/yield_enter_during_occupancy-fallback2-compatibility.json",
+            "log": "three-fallback-proofs/yield_enter_during_occupancy-fallback2-analysis.log",
+            "negative_log": "three-fallback-proofs/yield_enter_during_occupancy-fallback2-negative.log",
+            "sha256": "736a75a3a149d18a7b9bee4ef8ab6d08cd29fe2c8baaffd84501631a0f1da383"
+          }
+        },
+        {
+          "id": "fallback3",
+          "construction": "selected-native/yield_enter_during_occupancy/fallback3-construction.json",
+          "construction_sha256": "8ee01afefdd759e90b010d5aef6ea07f8640d1c8891d659cec618e0146461487",
+          "trigger": {
+            "source": "original Native full-body approach readback",
+            "metric": "source stop-reference distance and controlled route progress over 600 frames",
+            "failure_condition": "primary and earlier fallback approach spawns fail source-measured safe stopping or route progress; use the -26 m approach spawn"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y -30 m to -26 m; exact case, actor, cameras and duration retained"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy",
+            "candidate_id": "fallback3",
+            "construction_sha256": "8ee01afefdd759e90b010d5aef6ea07f8640d1c8891d659cec618e0146461487",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/three-fallback-draft-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy --output .runtime-work/c111071-dec04-fallbacks/offline-venv-yield_enter_during_occupancy-fallback3 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback3",
+            "exit_code": 0,
+            "log": "three-fallback-proofs/yield_enter_during_occupancy-fallback3-offline.log",
+            "log_sha256": "aeb1e2ac2b7657b5980e027c2928b32d71656e8ce3445ea9e333151527ab36af"
+          },
+          "compatibility": {
+            "receipt": "three-fallback-proofs/yield_enter_during_occupancy-fallback3-compatibility.json",
+            "log": "three-fallback-proofs/yield_enter_during_occupancy-fallback3-analysis.log",
+            "negative_log": "three-fallback-proofs/yield_enter_during_occupancy-fallback3-negative.log",
+            "sha256": "769a94fecd99a2515267c7a36e8aa054f6888098de03cc44a89da588255c82a1"
+          }
+        }
+      ],
+      "native_handoff": {
+        "python_env_var": "CARLA_PYTHON",
+        "host_env_var": "CARLA_HOST",
+        "port_env_var": "CARLA_PORT"
+      },
+      "offline": {
+        "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy",
+        "candidate_id": "primary",
+        "construction_sha256": "53d0c2ba23f0e86d507e9adb8630a740b07990c995eee1e3efc888e148a20969",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/execution-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy --output .runtime-work/c111071-dec03/old-offline-yield_enter_during_occupancy-primary --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python",
+        "exit_code": 0,
+        "log": "selected-native/yield_enter_during_occupancy/primary-dec03-offline.log",
+        "log_sha256": "14c6864cee231f5565af33b48bd39e1872de1a18416dfc7dd33d80fd9feea1bd"
+      },
+      "compatibility": {
+        "receipt": "selected-native/compatibility/yield_enter_during_occupancy-primary-dec03-compatibility.json",
+        "log": "selected-native/compatibility/yield_enter_during_occupancy-primary-dec03-analysis.log",
+        "negative_log": "selected-native/compatibility/yield_enter_during_occupancy-primary-dec03-negative.log",
+        "sha256": "b1f9f397ce44d7817b4ec79c9e126ce2eab0939c8270ff9de7ec865a246d4c7e"
+      },
+      "negative": {
+        "log": "selected-native/compatibility/yield_enter_during_occupancy-primary-dec03-negative.log"
+      },
+      "post_capture": {
+        "recorded_only": true,
+        "command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/execution-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy --attempt $ATTEMPT --output $OUTPUT --library runtime/library --validator $DECODER --owner-release-receipt $OWNER_RELEASE_RECEIPT",
+        "feedback_command": "cat $OUTPUT/versions/*/feedback.json",
+        "test_exit_code": 0,
+        "test_log": "selected-native/yield_enter_during_occupancy/main-saved-command.log",
+        "test_log_sha256": "8720a22d4ecb1ae76f4302b332e2b1453a735a6776e017723c8479082d946c1e",
+        "processing_receipt": "selected-native/yield_enter_during_occupancy/main-saved-proof.json",
+        "processing_sha256": "bdb6b573b6dfd02041ea175f7132fd03e5fb8e1afaa2297878b540ed005f6b0a",
+        "source_review_prerequisite": {
+          "command": ".venv-cpu/bin/python work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/native/prepare_original_attempt.py --attempt $ATTEMPT --review $SOURCE_REVIEW",
+          "review_input_env_var": "SOURCE_REVIEW",
+          "script": "native/prepare_original_attempt.py",
+          "script_sha256": "58a3f1507e74b28edd52939cd5888f2a158dbba6a9dff84a6a6f57a832315dde",
+          "cpu_proof": "native/original-attempt-preparation-proof.json",
+          "cpu_proof_sha256": "c2b8118f66e5b4328690693f25e841c72e4429aedf2db7455871ded5bea86341",
+          "cpu_test_log": "native/original-attempt-preparation.log",
+          "cpu_test_log_sha256": "cb93d36b7cf8eb98d2ee828423059d9e5b0937e9b2cd3020433c0c20e947e685",
+          "original_native_observed": false
+        }
+      },
+      "physical_preparation": {
+        "receipt": "selected-native/yield_enter_during_occupancy/physical/proof.json",
+        "sha256": "90136f67bce0b75f0bd294c5502fbdf11690a7952980de952517efe8e361570c"
+      },
+      "acquisition": {
+        "ego_body_pose": {
+          "entrypoint": "live_capture.py",
+          "method": "original Native full-body vertices and velocity readback each tick, then source bridge saved channel",
+          "evidence": "native_raw_readback.jsonl, native_samples.jsonl, channels/ego_body_pose.jsonl"
+        },
+        "signal_phase_readback": {
+          "entrypoint": "live_capture.py",
+          "method": "original governing and cross signal actor phase and detector readback each tick",
+          "evidence": "native_raw_readback.jsonl, native_samples.jsonl, channels/signal_phase_readback.jsonl"
+        },
+        "frame_join": {
+          "entrypoint": "live_capture.py",
+          "method": "same Native frame/time camera and actor map, preserved through source bridge",
+          "evidence": "video_frames.jsonl, native_raw_readback.jsonl, channels/frame_join.jsonl"
+        }
+      },
+      "delivery_acceptance": {
+        "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy",
+        "script": "delivery_audit.py",
+        "script_sha256": "3a6db528ab65402666b6c1655b1f5f76cb2338422466d70c233b8b7c71e818c1",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/delivery_audit.py --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy --candidate primary --processing /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/old-saved-main-yield_enter_during_occupancy/processed/v0001/processing.json --diagnostic --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/old-saved-main-yield_enter_during_occupancy/attempt --output /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/yield_enter_during_occupancy-delivery-positive.json",
+        "test_exit_code": 0,
+        "test_log": "selected-native/yield_enter_during_occupancy/main-delivery-positive.log",
+        "test_log_sha256": "cfd311ef33df4ddb2f645c69e80d187e7b05772e65b193365ba3ed77a06738e2",
+        "negative_command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/delivery_audit.py --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__yield_enter_during_occupancy --candidate primary --processing /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/old-saved-main-yield_enter_during_occupancy/processed/v0001/processing.json --diagnostic --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/missing-road-main-yield_enter_during_occupancy --output /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/yield_enter_during_occupancy-delivery-negative.json",
+        "negative_exit_code": 1,
+        "negative_expected_error": "Missing original source: road_geometry.json",
+        "negative_log": "selected-native/yield_enter_during_occupancy/main-delivery-negative.log",
+        "negative_log_sha256": "869ef70ce37218ea8228f205822db99510187ea8453c3ebb637e1e2c89666e97",
+        "sets": [
+          "full-train"
+        ],
+        "checks": [
+          "native_source",
+          "all_participants",
+          "time_join",
+          "full_video_decode",
+          "actual_pixels",
+          "physical_completion"
+        ]
+      }
+    },
+    {
+      "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference",
+      "kind": "delivery",
+      "id": "primary",
+      "construction": "conditional-stop/stop_no_reference/construction.json",
+      "construction_sha256": "ad60bce1d5f33fd25b5fb089e9c78d554ea71d94fdd8e6ad5fddfe43b5c9fc03",
+      "fixture_recipe": "work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/conditional-stop/stop_no_reference/fixture-recipe.json",
+      "measurement_contract": "conditional-stop/stop_no_reference/measurement-contract.json",
+      "measurement_procedure": {
+        "entrypoint": "finalize.py",
+        "output_schema": "c111071-saved-finalizer-report-v1"
+      },
+      "candidate_risk": {
+        "status": "physical",
+        "reason": "Imported sign or absent reference may change the achievable full-body stop"
+      },
+      "candidates": [
+        {
+          "id": "fallback1",
+          "construction": "conditional-stop/stop_no_reference/fallback1-construction.json",
+          "construction_sha256": "6070767081d896c8edce4ab1004333c02d43ba95339009229215d59f036fa160",
+          "trigger": {
+            "source": "original Native full-body approach readback",
+            "metric": "initial reference distance and safe stop progress within 600 frames",
+            "failure_condition": "primary spawn fails to reach source-reviewed boundary with enough stopping room"
+          },
+          "changed_knobs": [
+            "motorcycle initial longitudinal spawn y -30 m to -28 m, preserving exact cell and capture contract"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference",
+            "candidate_id": "fallback1",
+            "construction_sha256": "6070767081d896c8edce4ab1004333c02d43ba95339009229215d59f036fa160",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/conditional-selected-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference --output .runtime-work/c111071-dec04/offline-stop_no_reference-fallback1 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback1",
+            "exit_code": 0,
+            "log": "conditional-stop/stop_no_reference/fallback1-offline.log",
+            "log_sha256": "10c215a2db72564b70b35d67881cd5eda1fa6bcce77a5489e73b39a51a3a081d"
+          },
+          "compatibility": {
+            "receipt": "conditional-stop/stop_no_reference/fallback1-compatibility.json",
+            "log": "conditional-stop/stop_no_reference/fallback1-compatibility-analysis.log",
+            "negative_log": "conditional-stop/stop_no_reference/fallback1-negative-analysis.log",
+            "sha256": "2c1ea44060948409c026b6cbe9d48e71c947c919e9eaafff9a96d2746e8d024f"
+          }
+        },
+        {
+          "id": "fallback2",
+          "construction": "conditional-stop/stop_no_reference/fallback2-construction.json",
+          "construction_sha256": "b9dcfb3d382d4ba062b665e95c10e5d9083b7bc856840324ab4b8ebe6e830fd4",
+          "trigger": {
+            "source": "original Native full-body approach readback",
+            "metric": "source stop-reference distance and controlled route progress over 600 frames",
+            "failure_condition": "primary and earlier fallback approach spawns fail source-measured safe stopping or route progress; use the -32 m approach spawn"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y -30 m to -32 m; exact case, actor, cameras and duration retained"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference",
+            "candidate_id": "fallback2",
+            "construction_sha256": "b9dcfb3d382d4ba062b665e95c10e5d9083b7bc856840324ab4b8ebe6e830fd4",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/three-fallback-draft-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference --output .runtime-work/c111071-dec04-fallbacks/offline-venv-stop_no_reference-fallback2 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback2",
+            "exit_code": 0,
+            "log": "three-fallback-proofs/stop_no_reference-fallback2-offline.log",
+            "log_sha256": "9f5a433adf89a350b839dcc38b2b605cf5c295dfdaeec213df6bf20ec34b68b1"
+          },
+          "compatibility": {
+            "receipt": "three-fallback-proofs/stop_no_reference-fallback2-compatibility.json",
+            "log": "three-fallback-proofs/stop_no_reference-fallback2-analysis.log",
+            "negative_log": "three-fallback-proofs/stop_no_reference-fallback2-negative.log",
+            "sha256": "41ac89600e8c9a0d1a6aa8c79e85ae94417b1ee01dae04104416dd217de4b63d"
+          }
+        },
+        {
+          "id": "fallback3",
+          "construction": "conditional-stop/stop_no_reference/fallback3-construction.json",
+          "construction_sha256": "b4ab46b3ac1d36ef32944fd8e2a0fd29331c9f8c7b06dc321e42284eb652e5f7",
+          "trigger": {
+            "source": "original Native full-body approach readback",
+            "metric": "source stop-reference distance and controlled route progress over 600 frames",
+            "failure_condition": "primary and earlier fallback approach spawns fail source-measured safe stopping or route progress; use the -26 m approach spawn"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y -30 m to -26 m; exact case, actor, cameras and duration retained"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference",
+            "candidate_id": "fallback3",
+            "construction_sha256": "b4ab46b3ac1d36ef32944fd8e2a0fd29331c9f8c7b06dc321e42284eb652e5f7",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/three-fallback-draft-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference --output .runtime-work/c111071-dec04-fallbacks/offline-venv-stop_no_reference-fallback3 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback3",
+            "exit_code": 0,
+            "log": "three-fallback-proofs/stop_no_reference-fallback3-offline.log",
+            "log_sha256": "805df7faeafa02d519f759c1983ba9844c27cbf7d56551bfae72380aa27c9dfe"
+          },
+          "compatibility": {
+            "receipt": "three-fallback-proofs/stop_no_reference-fallback3-compatibility.json",
+            "log": "three-fallback-proofs/stop_no_reference-fallback3-analysis.log",
+            "negative_log": "three-fallback-proofs/stop_no_reference-fallback3-negative.log",
+            "sha256": "c88491c2ed2f6ef1b944f4178c99062c9601f056800fd9f09d51072e9309d6d3"
+          }
+        }
+      ],
+      "native_handoff": {
+        "python_env_var": "CARLA_PYTHON",
+        "host_env_var": "CARLA_HOST",
+        "port_env_var": "CARLA_PORT"
+      },
+      "offline": {
+        "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference",
+        "candidate_id": "primary",
+        "construction_sha256": "ad60bce1d5f33fd25b5fb089e9c78d554ea71d94fdd8e6ad5fddfe43b5c9fc03",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/conditional-selected-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference --output .runtime-work/c111071-dec04/offline-stop_no_reference-primary --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python",
+        "exit_code": 0,
+        "log": "conditional-stop/stop_no_reference/primary-offline.log",
+        "log_sha256": "0027c7be34fcee958f8ed7daa8d50a81ea7bde3dd37295322b48476c3ba44e64"
+      },
+      "compatibility": {
+        "receipt": "conditional-stop/stop_no_reference/primary-compatibility.json",
+        "log": "conditional-stop/stop_no_reference/primary-compatibility-analysis.log",
+        "negative_log": "conditional-stop/stop_no_reference/primary-negative-analysis.log",
+        "sha256": "fe53bab03e79746c307147f53589d9eece72dbbd8a3611485bd632e5d1873e00"
+      },
+      "negative": {
+        "log": "conditional-stop/stop_no_reference/primary-negative-analysis.log"
+      },
+      "physical_preparation": {
+        "receipt": "conditional-stop/stop_no_reference/physical/proof.json",
+        "sha256": "4070abc03a5ce305a8f1eab24d87411d123f1e1bdfa138ae3e87de69555104f6"
+      },
+      "acquisition": {
+        "ego_body_pose": {
+          "entrypoint": "live_capture.py",
+          "method": "original Native full-body vertices and velocity readback each tick, then source bridge saved channel",
+          "evidence": "native_raw_readback.jsonl, native_samples.jsonl, channels/ego_body_pose.jsonl"
+        },
+        "signal_phase_readback": {
+          "entrypoint": "live_capture.py",
+          "method": "original governing and cross signal actor phase and detector readback each tick",
+          "evidence": "native_raw_readback.jsonl, native_samples.jsonl, channels/signal_phase_readback.jsonl"
+        },
+        "frame_join": {
+          "entrypoint": "live_capture.py",
+          "method": "same Native frame/time camera and actor map, preserved through source bridge",
+          "evidence": "video_frames.jsonl, native_raw_readback.jsonl, channels/frame_join.jsonl"
+        }
+      },
+      "post_capture": {
+        "recorded_only": true,
+        "feedback_command": "cat $OUTPUT/versions/*/feedback.json",
+        "source_review_prerequisite": {
+          "command": ".venv-cpu/bin/python work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/native/prepare_original_attempt.py --attempt $ATTEMPT --review $SOURCE_REVIEW",
+          "review_input_env_var": "SOURCE_REVIEW",
+          "script": "native/prepare_original_attempt.py",
+          "script_sha256": "58a3f1507e74b28edd52939cd5888f2a158dbba6a9dff84a6a6f57a832315dde",
+          "cpu_proof": "native/original-attempt-preparation-proof.json",
+          "cpu_proof_sha256": "c2b8118f66e5b4328690693f25e841c72e4429aedf2db7455871ded5bea86341",
+          "cpu_test_log": "native/original-attempt-preparation.log",
+          "cpu_test_log_sha256": "cb93d36b7cf8eb98d2ee828423059d9e5b0937e9b2cd3020433c0c20e947e685",
+          "original_native_observed": false
+        },
+        "command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/execution-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference --attempt $ATTEMPT --output $OUTPUT --library runtime/library --validator $DECODER --owner-release-receipt $OWNER_RELEASE_RECEIPT",
+        "test_exit_code": 0,
+        "test_log": "conditional-stop/stop_no_reference/main-saved-command.log",
+        "test_log_sha256": "9e2069766ee37cf42dc787205f38b16402cc0925f106be09cfd00e661b7b5dd6",
+        "processing_receipt": "conditional-stop/stop_no_reference/main-saved-proof.json",
+        "processing_sha256": "3367cf3e1b217462d3241ba3dcd1ba01eb966dcab0350ac27891addca1418b33"
+      },
+      "delivery_acceptance": {
+        "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference",
+        "script": "delivery_audit.py",
+        "script_sha256": "3a6db528ab65402666b6c1655b1f5f76cb2338422466d70c233b8b7c71e818c1",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/delivery_audit.py --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference --candidate primary --processing /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/saved-main-stop_no_reference/processed/v0001/processing.json --diagnostic --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/saved-main-stop_no_reference/attempt --output /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/stop_no_reference-delivery-positive.json",
+        "test_exit_code": 0,
+        "test_log": "conditional-stop/stop_no_reference/main-delivery-positive.log",
+        "test_log_sha256": "17554955d48c1c45a57c82a0169167c9bca327004d3efda8e684c2d29b217161",
+        "negative_command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/delivery_audit.py --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_no_reference --candidate primary --processing /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/saved-main-stop_no_reference/processed/v0001/processing.json --diagnostic --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/missing-road-main-stop_no_reference --output /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/stop_no_reference-delivery-negative.json",
+        "negative_exit_code": 1,
+        "negative_expected_error": "Missing original source: road_geometry.json",
+        "negative_log": "conditional-stop/stop_no_reference/main-delivery-negative.log",
+        "negative_log_sha256": "869ef70ce37218ea8228f205822db99510187ea8453c3ebb637e1e2c89666e97",
+        "sets": [
+          "full-train"
+        ],
+        "checks": [
+          "native_source",
+          "all_participants",
+          "time_join",
+          "full_video_decode",
+          "actual_pixels",
+          "physical_completion"
+        ]
+      }
+    },
+    {
+      "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only",
+      "kind": "delivery",
+      "id": "primary",
+      "construction": "conditional-stop/stop_sign_only/construction.json",
+      "construction_sha256": "11e99cb53c80eb4aea784426be64e0ebe3dd78c0e893b37a444fbbb45ef04dbc",
+      "fixture_recipe": "work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/conditional-stop/stop_sign_only/fixture-recipe.json",
+      "measurement_contract": "conditional-stop/stop_sign_only/measurement-contract.json",
+      "measurement_procedure": {
+        "entrypoint": "finalize.py",
+        "output_schema": "c111071-saved-finalizer-report-v1"
+      },
+      "candidate_risk": {
+        "status": "physical",
+        "reason": "Imported sign or absent reference may change the achievable full-body stop"
+      },
+      "candidates": [
+        {
+          "id": "fallback1",
+          "construction": "conditional-stop/stop_sign_only/fallback1-construction.json",
+          "construction_sha256": "b7fbbaf86cdc60bcb290f00f8e0e8146c2678a161e25367ee1eac6c2df0531e8",
+          "trigger": {
+            "source": "original Native full-body approach readback",
+            "metric": "initial reference distance and safe stop progress within 600 frames",
+            "failure_condition": "primary spawn fails to reach source-reviewed boundary with enough stopping room"
+          },
+          "changed_knobs": [
+            "motorcycle initial longitudinal spawn y -30 m to -28 m, preserving exact cell and capture contract"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only",
+            "candidate_id": "fallback1",
+            "construction_sha256": "b7fbbaf86cdc60bcb290f00f8e0e8146c2678a161e25367ee1eac6c2df0531e8",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/conditional-selected-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only --output .runtime-work/c111071-dec04/offline-stop_sign_only-fallback1 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback1",
+            "exit_code": 0,
+            "log": "conditional-stop/stop_sign_only/fallback1-offline.log",
+            "log_sha256": "77c9ddc59479f62301c2430ecce3b8152f7948383a8632317d2d2a3baf498008"
+          },
+          "compatibility": {
+            "receipt": "conditional-stop/stop_sign_only/fallback1-compatibility.json",
+            "log": "conditional-stop/stop_sign_only/fallback1-compatibility-analysis.log",
+            "negative_log": "conditional-stop/stop_sign_only/fallback1-negative-analysis.log",
+            "sha256": "5ca6815818dc18a2f0bbf49ddcff3f91735902362bfff129eed66cd4ee14a845"
+          }
+        },
+        {
+          "id": "fallback2",
+          "construction": "conditional-stop/stop_sign_only/fallback2-construction.json",
+          "construction_sha256": "c232fd9f208947ec304aa529334f7cd97e0de5b75e8ed609dab8fb36240fc035",
+          "trigger": {
+            "source": "original Native full-body approach readback",
+            "metric": "source stop-reference distance and controlled route progress over 600 frames",
+            "failure_condition": "primary and earlier fallback approach spawns fail source-measured safe stopping or route progress; use the -32 m approach spawn"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y -30 m to -32 m; exact case, actor, cameras and duration retained"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only",
+            "candidate_id": "fallback2",
+            "construction_sha256": "c232fd9f208947ec304aa529334f7cd97e0de5b75e8ed609dab8fb36240fc035",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/three-fallback-draft-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only --output .runtime-work/c111071-dec04-fallbacks/offline-venv-stop_sign_only-fallback2 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback2",
+            "exit_code": 0,
+            "log": "three-fallback-proofs/stop_sign_only-fallback2-offline.log",
+            "log_sha256": "b9f1721912bfdea975f66f71bfef10f466e1be2b8a371f396f09e0e69829c8a8"
+          },
+          "compatibility": {
+            "receipt": "three-fallback-proofs/stop_sign_only-fallback2-compatibility.json",
+            "log": "three-fallback-proofs/stop_sign_only-fallback2-analysis.log",
+            "negative_log": "three-fallback-proofs/stop_sign_only-fallback2-negative.log",
+            "sha256": "ef9aae821113f6b27f49ad8cfc0d4ac9dea241984602915e50775a35f8a5b01c"
+          }
+        },
+        {
+          "id": "fallback3",
+          "construction": "conditional-stop/stop_sign_only/fallback3-construction.json",
+          "construction_sha256": "093fcdf36271db7837d041ac15883c9c9290851a5a5915c8b4970116516a006d",
+          "trigger": {
+            "source": "original Native full-body approach readback",
+            "metric": "source stop-reference distance and controlled route progress over 600 frames",
+            "failure_condition": "primary and earlier fallback approach spawns fail source-measured safe stopping or route progress; use the -26 m approach spawn"
+          },
+          "changed_knobs": [
+            "ego initial longitudinal spawn y -30 m to -26 m; exact case, actor, cameras and duration retained"
+          ],
+          "offline": {
+            "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only",
+            "candidate_id": "fallback3",
+            "construction_sha256": "093fcdf36271db7837d041ac15883c9c9290851a5a5915c8b4970116516a006d",
+            "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/three-fallback-draft-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only --output .runtime-work/c111071-dec04-fallbacks/offline-venv-stop_sign_only-fallback3 --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python --candidate fallback3",
+            "exit_code": 0,
+            "log": "three-fallback-proofs/stop_sign_only-fallback3-offline.log",
+            "log_sha256": "447e2018a01a0cded796405787b99a117f7e4bfe757ceca1c7da8c3b568351e6"
+          },
+          "compatibility": {
+            "receipt": "three-fallback-proofs/stop_sign_only-fallback3-compatibility.json",
+            "log": "three-fallback-proofs/stop_sign_only-fallback3-analysis.log",
+            "negative_log": "three-fallback-proofs/stop_sign_only-fallback3-negative.log",
+            "sha256": "79b2dbf4b4c292d900914c6229618360d9b6e628da0f6fc0263b7f86a62fefce"
+          }
+        }
+      ],
+      "native_handoff": {
+        "python_env_var": "CARLA_PYTHON",
+        "host_env_var": "CARLA_HOST",
+        "port_env_var": "CARLA_PORT"
+      },
+      "offline": {
+        "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only",
+        "candidate_id": "primary",
+        "construction_sha256": "11e99cb53c80eb4aea784426be64e0ebe3dd78c0e893b37a444fbbb45ef04dbc",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B runtime.py offline --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/conditional-selected-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only --output .runtime-work/c111071-dec04/offline-stop_sign_only-primary --python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python",
+        "exit_code": 0,
+        "log": "conditional-stop/stop_sign_only/primary-offline.log",
+        "log_sha256": "a338f7629a32dfb2046efe880b60103833aa7f08888f5ad0b576236fb58c973e"
+      },
+      "compatibility": {
+        "receipt": "conditional-stop/stop_sign_only/primary-compatibility.json",
+        "log": "conditional-stop/stop_sign_only/primary-compatibility-analysis.log",
+        "negative_log": "conditional-stop/stop_sign_only/primary-negative-analysis.log",
+        "sha256": "c243eef9298ecce61f991c2bba25b609860f0b8a9ae11d6e12632ebde04b6837"
+      },
+      "negative": {
+        "log": "conditional-stop/stop_sign_only/primary-negative-analysis.log"
+      },
+      "physical_preparation": {
+        "receipt": "conditional-stop/stop_sign_only/physical/proof.json",
+        "sha256": "6e70f7176c614028912a372198ae27bc146b58a701f0086a9a0b53a9dab93c98"
+      },
+      "acquisition": {
+        "ego_body_pose": {
+          "entrypoint": "live_capture.py",
+          "method": "original Native full-body vertices and velocity readback each tick, then source bridge saved channel",
+          "evidence": "native_raw_readback.jsonl, native_samples.jsonl, channels/ego_body_pose.jsonl"
+        },
+        "signal_phase_readback": {
+          "entrypoint": "live_capture.py",
+          "method": "original governing and cross signal actor phase and detector readback each tick",
+          "evidence": "native_raw_readback.jsonl, native_samples.jsonl, channels/signal_phase_readback.jsonl"
+        },
+        "frame_join": {
+          "entrypoint": "live_capture.py",
+          "method": "same Native frame/time camera and actor map, preserved through source bridge",
+          "evidence": "video_frames.jsonl, native_raw_readback.jsonl, channels/frame_join.jsonl"
+        }
+      },
+      "post_capture": {
+        "recorded_only": true,
+        "feedback_command": "cat $OUTPUT/versions/*/feedback.json",
+        "source_review_prerequisite": {
+          "command": ".venv-cpu/bin/python work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/native/prepare_original_attempt.py --attempt $ATTEMPT --review $SOURCE_REVIEW",
+          "review_input_env_var": "SOURCE_REVIEW",
+          "script": "native/prepare_original_attempt.py",
+          "script_sha256": "58a3f1507e74b28edd52939cd5888f2a158dbba6a9dff84a6a6f57a832315dde",
+          "cpu_proof": "native/original-attempt-preparation-proof.json",
+          "cpu_proof_sha256": "c2b8118f66e5b4328690693f25e841c72e4429aedf2db7455871ded5bea86341",
+          "cpu_test_log": "native/original-attempt-preparation.log",
+          "cpu_test_log_sha256": "cb93d36b7cf8eb98d2ee828423059d9e5b0937e9b2cd3020433c0c20e947e685",
+          "original_native_observed": false
+        },
+        "command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/execution-manifest.json --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only --attempt $ATTEMPT --output $OUTPUT --library runtime/library --validator $DECODER --owner-release-receipt $OWNER_RELEASE_RECEIPT",
+        "test_exit_code": 0,
+        "test_log": "conditional-stop/stop_sign_only/main-saved-command.log",
+        "test_log_sha256": "28dce6008896c39b87f6b85a70eeb5079a1df151a265c064711c32508894bb19",
+        "processing_receipt": "conditional-stop/stop_sign_only/main-saved-proof.json",
+        "processing_sha256": "28a8e1538f384d2fbdfdf96f1caaa593aabaf915a8c201299a2702ca0f9819a2"
+      },
+      "delivery_acceptance": {
+        "case_id": "training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only",
+        "script": "delivery_audit.py",
+        "script_sha256": "3a6db528ab65402666b6c1655b1f5f76cb2338422466d70c233b8b7c71e818c1",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/delivery_audit.py --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only --candidate primary --processing /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/saved-main-stop_sign_only/processed/v0001/processing.json --diagnostic --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/saved-main-stop_sign_only/attempt --output /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/stop_sign_only-delivery-positive.json",
+        "test_exit_code": 0,
+        "test_log": "conditional-stop/stop_sign_only/main-delivery-positive.log",
+        "test_log_sha256": "8c47b7a6123eff02a1883aacd65e4fe0f18d962b82d206fc60994b2eb655ae50",
+        "negative_command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator/delivery_audit.py --case training__C111071__NRS-484B-307-9b__motorcycle_or_moped_operator__stop_sign_only --candidate primary --processing /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/saved-main-stop_sign_only/processed/v0001/processing.json --diagnostic --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/missing-road-main-stop_sign_only --output /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c111071-dec04/stop_sign_only-delivery-negative.json",
+        "negative_exit_code": 1,
+        "negative_expected_error": "Missing original source: road_geometry.json",
+        "negative_log": "conditional-stop/stop_sign_only/main-delivery-negative.log",
+        "negative_log_sha256": "869ef70ce37218ea8228f205822db99510187ea8453c3ebb637e1e2c89666e97",
+        "sets": [
+          "full-train"
+        ],
+        "checks": [
+          "native_source",
+          "all_participants",
+          "time_join",
+          "full_video_decode",
+          "actual_pixels",
+          "physical_completion"
+        ]
+      }
+    }
+  ]
+}
