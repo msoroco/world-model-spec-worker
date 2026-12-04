@@ -43,6 +43,11 @@ def measure(rows: list[dict], target_cycles: int, map_bytes: bytes) -> dict:
     geometry = inspect_map(map_bytes)
     if target_cycles not in (1, 2) or len(rows) != FRAMES:
         raise ValueError("Expected one of two exact 600-frame turn cases")
+    first_native = rows[0].get("native_frame")
+    first_time = rows[0].get("time_s")
+    if (type(first_native) is not int or not isinstance(first_time, (int, float))
+            or not math.isfinite(first_time)):
+        raise ValueError("Original Native frame and time origin absent")
     phase_at_stop = None
     prior_phase = None
     visited = set()
@@ -53,8 +58,10 @@ def measure(rows: list[dict], target_cycles: int, map_bytes: bytes) -> dict:
     last_station = -1.0
     connector_count = 0
     for index, row in enumerate(rows):
-        if (row.get("frame") != index or row.get("native_frame") != 1000 + index
-                or not math.isclose(row.get("time_s", -1), index / RATE_HZ, abs_tol=1e-6)
+        elapsed = row.get("time_s")
+        if (row.get("frame") != index or row.get("native_frame") != first_native + index
+                or not isinstance(elapsed, (int, float)) or not math.isfinite(elapsed)
+                or not math.isclose(elapsed, first_time + index / RATE_HZ, abs_tol=1e-4)
                 or row.get("ego_face") != "circular_red_green_left_arrow"
                 or row.get("cross_phase") not in PHASES
                 or row.get("detector_request_present") is not True
@@ -69,9 +76,26 @@ def measure(rows: list[dict], target_cycles: int, map_bytes: bytes) -> dict:
             raise ValueError("Turn road sequence differs")
         road_stage = stage
         speed = row.get("speed_mps")
+        distance = row.get("front_to_stop_reference_m")
         if not isinstance(speed, (int, float)) or not math.isfinite(speed) or speed < 0:
             raise ValueError("Original body speed absent")
-        if index >= 20 and speed <= .05 and road == 1 and stop_start is None:
+        if not isinstance(distance, (int, float)) or not math.isfinite(distance):
+            raise ValueError("Source stop-reference distance absent")
+        vertices = row.get("body_vertices_m")
+        if (not isinstance(vertices, list) or len(vertices) != 8
+                or any(not isinstance(vertex, list) or len(vertex) != 3
+                       or any(not isinstance(v, (int, float)) or not math.isfinite(v)
+                              for v in vertex) for vertex in vertices)):
+            raise ValueError("Original full body vertices absent")
+        center_x = sum(v[0] for v in vertices) / 8
+        center_y = sum(v[1] for v in vertices) / 8
+        x_reported, y_reported = row.get("x_m"), row.get("y_m")
+        if (not isinstance(x_reported, (int, float)) or not isinstance(y_reported, (int, float))
+                or not math.isfinite(x_reported) or not math.isfinite(y_reported)
+                or not math.isclose(center_x, x_reported, abs_tol=.1)
+                or not math.isclose(center_y, y_reported, abs_tol=.1)):
+            raise ValueError("Saved center differs from original full body")
+        if index >= 20 and speed <= .05 and road == 1 and 0 <= distance <= 1.5 and stop_start is None:
             stop_start = index
             phase_at_stop = row["cross_phase"]
             prior_phase = phase_at_stop
@@ -87,6 +111,8 @@ def measure(rows: list[dict], target_cycles: int, map_bytes: bytes) -> dict:
                     visited.clear()
             prior_phase = phase
         if road == 15:
+            if row.get("conflict_body_occupied") is not False:
+                raise ValueError("Conflicting body occupied the junction during turn")
             if entry is None:
                 entry = index
                 if speed <= .05 or row.get("conflict_body_occupied") is not False:
@@ -103,7 +129,9 @@ def measure(rows: list[dict], target_cycles: int, map_bytes: bytes) -> dict:
             raise ValueError("Turn exits before connector end")
     if stop_start is None or entry is None or road_stage != 2 or connector_count < 3:
         raise ValueError("Complete stop and physical turn sequence absent")
-    if any(rows[i]["speed_mps"] > .05 for i in range(stop_start, stop_start + 10)):
+    if any(rows[i]["speed_mps"] > .05 or
+           not 0 <= rows[i]["front_to_stop_reference_m"] <= 1.5
+           for i in range(stop_start, stop_start + 10)):
         raise ValueError("Ten-frame complete halt absent")
     cycles_before_entry = len([frame for frame in cycle_ends if frame < entry])
     if cycles_before_entry != target_cycles:

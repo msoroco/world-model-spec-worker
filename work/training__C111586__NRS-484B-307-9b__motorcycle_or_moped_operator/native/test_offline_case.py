@@ -6,6 +6,9 @@ import unittest
 from types import SimpleNamespace
 
 from runner import check, spawn_ego
+from prove_turn_readback import prove as prove_readback
+from prove_turn_drive import prove as prove_drive
+from prove_live_capture import prove as prove_live_bridge
 
 
 HERE = Path(__file__).resolve().parent.parent
@@ -60,6 +63,21 @@ class TestTurnBundle(unittest.TestCase):
         self.assertEqual(calls[0], ("role_name", "motorcycle_484b_307_9b"))
         self.assertEqual(calls[1][1].location.y, self.config["ego_spawn_y_m"])
         self.assertEqual(calls[1][1].rotation.yaw, 90)
+
+    def test_native_shaped_readback(self):
+        proof = prove_readback()
+        self.assertEqual(len(proof["two_case_600_frame_measurements"]), 2)
+        self.assertEqual(len(proof["negative_mutations_rejected"]), 9)
+
+    def test_post_tick_control(self):
+        proof = prove_drive()
+        self.assertEqual(len(proof["cases"]), 2)
+        self.assertEqual(len(proof["negative_mutations_rejected"]), 10)
+
+    def test_live_camera_and_signal_bridge(self):
+        proof = prove_live_bridge()
+        self.assertTrue(proof["four_camera_join_exercised"])
+        self.assertEqual(len(proof["negative_mutations_rejected"]), 8)
 
 
 if __name__ == "__main__":

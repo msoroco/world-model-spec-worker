@@ -1,4 +1,4 @@
-"""Exact C111586 turn bundle preflight; live capture remains unimplemented."""
+"""Exact C111586 turn bundle preflight and Native capture entrypoint."""
 import argparse
 import hashlib
 import json
@@ -72,11 +72,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--output-dir")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=2000)
     args = parser.parse_args()
     config = json.loads((HERE / "config.json").read_text())
     if args.check:
         print(json.dumps(check(config), sort_keys=True))
     elif args.output_dir:
-        raise RuntimeError("C111586 original Native capture is not yet implemented")
+        from live_capture import capture
+        print(json.dumps(capture(args.output_dir, args.host, args.port), sort_keys=True))
     else:
         parser.error("Specify --check or --output-dir")

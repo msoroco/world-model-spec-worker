@@ -27,9 +27,16 @@ def build() -> dict:
     map_bytes = (NATIVE / "authored-right-turn.xodr").read_bytes()
     source_files = {
         "runner.py": "offline_runner.py",
+        "live_capture.py": "live_capture.py",
+        "saved_turn.py": "saved_turn.py",
+        "prove_live_capture.py": "prove_live_capture.py",
         "prove_turn_source.py": "prove_turn_source.py",
         "turn_pair.py": "turn_pair.py",
         "prove_turn_pair.py": "prove_turn_pair.py",
+        "turn_readback.py": "turn_readback.py",
+        "prove_turn_readback.py": "prove_turn_readback.py",
+        "turn_drive.py": "turn_drive.py",
+        "prove_turn_drive.py": "prove_turn_drive.py",
         "authored-right-turn.xodr": "authored-right-turn.xodr",
         "tests/test_offline_case.py": "test_offline_case.py",
     }

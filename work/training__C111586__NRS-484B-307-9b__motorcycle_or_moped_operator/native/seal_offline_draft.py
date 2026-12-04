@@ -22,17 +22,17 @@ def seal():
         short = "two_cycles" if entry["case_id"].endswith("two_cycles") else "one_cycle"
         for candidate in [entry] + entry["candidates"]:
             ident = candidate["id"]
-            source = SCRATCH / f"offline-v3-{short}-{ident}/offline.log"
+            source = SCRATCH / f"offline-v7-{short}-{ident}/offline.log"
             raw = source.read_text()
-            if "OK\n" not in raw or "FAILED" in raw or "Ran 5 tests" not in raw:
-                raise ValueError("Exact offline bundle did not pass five tests: " + str(source))
+            if "OK\n" not in raw or "FAILED" in raw or "Ran 8 tests" not in raw:
+                raise ValueError("Exact offline bundle did not pass eight tests: " + str(source))
             retained = PACKAGE / Path(candidate["construction"]).parent / f"{ident}-offline.log"
             retained.write_text(raw.rstrip("\n") + "\n")
             if any(line.rstrip(" \t") != line for line in retained.read_text().splitlines()):
                 raise ValueError("Offline log has trailing whitespace")
             command = (f".venv-cpu/bin/python -B runtime.py offline --manifest "
                        f"work/{PACKAGE.name}/draft-offline-manifest.json --case {entry['case_id']} "
-                       f"--output .runtime-work/c111586-dec04/offline-v3-{short}-{ident} "
+                       f"--output .runtime-work/c111586-dec04/offline-v7-{short}-{ident} "
                        f"--python {PYTHON} --candidate {ident}")
             candidate["offline"] = {"case_id": entry["case_id"], "candidate_id": ident,
                                     "construction_sha256": candidate["construction_sha256"],
@@ -46,7 +46,7 @@ def seal():
     receipt = {"format": "c111586-offline-draft-v1", "entries": records,
                "manifest_sha256": sha(MANIFEST), "exact_offline_passed": True,
                "public_compatibility_passed": False,
-               "live_capture_implemented": False,
+               "live_capture_implemented": True,
                "selected_delivery_proved": False}
     path = PACKAGE / "draft-offline-proof.json"
     path.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n")

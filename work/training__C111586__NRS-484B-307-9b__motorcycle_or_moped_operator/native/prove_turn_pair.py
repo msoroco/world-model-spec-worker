@@ -21,7 +21,8 @@ def fixture(entry: int, map_bytes: bytes) -> list[dict]:
                "time_s": frame / 20, "ego_face": "circular_red_green_left_arrow",
                "cross_phase": phase, "detector_request_present": True,
                "detector_request_serviced": False, "conflict_body_occupied": False,
-               "lane_id": -1, "speed_mps": 1.0 if frame < 20 else 0.0}
+               "lane_id": -1, "speed_mps": 1.0 if frame < 20 else 0.0,
+               "front_to_stop_reference_m": .5 if frame < entry else -1.0}
         if frame < entry:
             row.update(road_id=1, x_m=1.75, y_m=-15.0,
                        heading_rad=3.141592653589793 / 2)
@@ -33,6 +34,8 @@ def fixture(entry: int, map_bytes: bytes) -> list[dict]:
         else:
             row.update(road_id=2, speed_mps=3.0, x_m=7.0 + .15 * (frame - entry - 80),
                        y_m=-1.75, heading_rad=0.0)
+        row["body_vertices_m"] = [[row["x_m"] + dx, row["y_m"] + dy, z]
+                                  for dx in (-.4, .4) for dy in (-.5, .5) for z in (.5, 1.5)]
         rows.append(row)
     return rows
 
@@ -61,6 +64,9 @@ def prove() -> dict:
         ("short_exit", 330, {"road_id": 2}),
         ("missing_native_frame", 100, {"native_frame": 0}),
         ("missing_halt", 25, {"speed_mps": 1.0}),
+        ("far_halt", 25, {"front_to_stop_reference_m": 10.0}),
+        ("missing_body", 25, {"body_vertices_m": []}),
+        ("occupied_turn", 270, {"conflict_body_occupied": True}),
     ):
         damaged = copy.deepcopy(base)
         target = change.pop("target", 2) if "target" in change else 2
