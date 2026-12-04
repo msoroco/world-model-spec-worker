@@ -59,7 +59,7 @@ def audit(attempt, probe=probe_video):
         raise ValueError("Original turn map source changed")
     survey_path = attempt / "map-import-survey.json"
     if not survey_path.is_file():
-        raise ValueError("Original Native map import survey absent")
+        raise ValueError("Missing required source: map-import-survey.json")
     survey = json.loads(survey_path.read_text())
     if (survey.get("authored_map_sha256") != sha(source)
             or set(survey.get("source_signal_actor_ids", {})) != {"red", "arrow", "cross"}

@@ -29,6 +29,7 @@ def build() -> dict:
         "runner.py": "offline_runner.py",
         "live_capture.py": "live_capture.py",
         "saved_turn.py": "saved_turn.py",
+        "finalize_turn.py": "finalize_turn.py",
         "prove_live_capture.py": "prove_live_capture.py",
         "prove_turn_source.py": "prove_turn_source.py",
         "turn_pair.py": "turn_pair.py",
@@ -69,6 +70,7 @@ def build() -> dict:
                       "ego_spawn_y_m": spawn, "target_cycles": count,
                       "rate_hz": 20, "duration_s": 30,
                       "map_sha256": sha(map_bytes), "required_atoms": [], "source_packets": [],
+                      "recording_description": recording,
                       "cameras": [{"name": name, "width": width, "height": height}
                                   for name, width, height in (("overview", 1920, 1080),
                                       ("approach", 1280, 720), ("reference_corner", 1280, 720),
@@ -84,6 +86,12 @@ def build() -> dict:
             entries[candidate] = {"id": candidate, "construction": rel,
                                   "construction_sha256": digest}
         selected = {"case_id": case_id, "kind": "delivery", **entries["primary"],
+                    "fixture_recipe": f"work/{ASSIGNMENT}/cases/{short}/fixture-recipe.json",
+                    "measurement_contract": f"cases/{short}/measurement-contract.json",
+                    "measurement_procedure": {"entrypoint": "finalize_turn.py"},
+                    "native_handoff": {"python_env_var": "CARLA_PYTHON",
+                                       "host_env_var": "CARLA_HOST",
+                                       "port_env_var": "CARLA_PORT"},
                     "candidate_risk": {"status": "physical",
                         "reason": "Original motorcycle approach may not stop and complete the sourced turn within 600 frames"},
                     "candidates": []}

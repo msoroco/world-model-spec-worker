@@ -22,7 +22,7 @@ def seal():
         short = "two_cycles" if entry["case_id"].endswith("two_cycles") else "one_cycle"
         for candidate in [entry] + entry["candidates"]:
             ident = candidate["id"]
-            source = SCRATCH / f"offline-v7-{short}-{ident}/offline.log"
+            source = SCRATCH / f"offline-v10-{short}-{ident}/offline.log"
             raw = source.read_text()
             if "OK\n" not in raw or "FAILED" in raw or "Ran 8 tests" not in raw:
                 raise ValueError("Exact offline bundle did not pass eight tests: " + str(source))
@@ -32,7 +32,7 @@ def seal():
                 raise ValueError("Offline log has trailing whitespace")
             command = (f".venv-cpu/bin/python -B runtime.py offline --manifest "
                        f"work/{PACKAGE.name}/draft-offline-manifest.json --case {entry['case_id']} "
-                       f"--output .runtime-work/c111586-dec04/offline-v7-{short}-{ident} "
+                       f"--output .runtime-work/c111586-dec04/offline-v10-{short}-{ident} "
                        f"--python {PYTHON} --candidate {ident}")
             candidate["offline"] = {"case_id": entry["case_id"], "candidate_id": ident,
                                     "construction_sha256": candidate["construction_sha256"],
