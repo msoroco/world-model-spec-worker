@@ -90,7 +90,8 @@ class ElectricComparisonChecks(unittest.TestCase):
             asset = attempt / 'asset.uasset'
             asset.write_bytes(b'synthetic only')
             digest = hashlib.sha256(asset.read_bytes()).hexdigest()
-            config = {'device_class': 'electric_bicycle',
+            config = {'case_id': PACKAGE.name + '__ebike_signal_yield',
+                      'device_class': 'electric_bicycle',
                       'source_bound_blueprint_id': 'vehicle.custom.ebike'}
             for prefix in ('native_asset', 'legal_class', 'device_type', 'motor_power'):
                 config[prefix + '_source'] = str(asset)
@@ -115,6 +116,8 @@ class ElectricComparisonChecks(unittest.TestCase):
                        'electric_source_reviewed': True,
                        'human_review_sha256': hashlib.sha256(review_path.read_bytes()).hexdigest(),
                        'electric_source_binding': {
+                           'case_id': config['case_id'],
+                           'device_class': config['device_class'],
                            'electric_evidence_sha256': review['electric_device_evidence_sha256'],
                            'blueprint_id': 'vehicle.custom.ebike',
                            'source_hashes': dict(evidence['source_hashes']),
@@ -154,12 +157,15 @@ class ElectricComparisonChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'delivery receipt'):
                 bind_electric(attempt, {**item, 'delivery_receipt': {
                     **receipt, 'human_review_sha256': '0' * 64}})
-            for key in ('original_footprint_overlap_frame', 'original_full_ahead_frame',
+            for key in ('case_id', 'device_class',
+                        'original_footprint_overlap_frame', 'original_full_ahead_frame',
                         'observed_microphone_pulse_frame', 'pedestrian_actor_id',
                         'original_microphone_pcm_sha256'):
                 with self.subTest(receipt_field=key):
                     changed = {**receipt['electric_source_binding'], key: (
-                        'f' * 64 if key == 'original_microphone_pcm_sha256' else 500)}
+                        'f' * 64 if key == 'original_microphone_pcm_sha256' else
+                        'wrong_case' if key == 'case_id' else
+                        'electric_scooter' if key == 'device_class' else 500)}
                     with self.assertRaisesRegex(ValueError, 'delivery receipt'):
                         bind_electric(attempt, {**item, 'delivery_receipt': {
                             **receipt, 'electric_source_binding': changed}})

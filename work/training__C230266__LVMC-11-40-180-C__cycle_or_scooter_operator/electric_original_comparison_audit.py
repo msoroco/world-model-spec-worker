@@ -90,6 +90,8 @@ def bind_electric(attempt, item):
             receipt.get('auditor_sha256') != sha(ROOT / 'electric_delivery_audit.py') or
             receipt.get('electric_source_reviewed') is not True or
             receipt.get('human_review_sha256') != sha(Path(attempt) / item['review_name']) or
+            receipt.get('electric_source_binding', {}).get('case_id') != config.get('case_id') or
+            receipt.get('electric_source_binding', {}).get('device_class') != config.get('device_class') or
             receipt.get('electric_source_binding', {}).get('electric_evidence_sha256') != sha(path) or
             receipt.get('electric_source_binding', {}).get('blueprint_id') != evidence['blueprint_id'] or
             receipt.get('electric_source_binding', {}).get('source_hashes') != evidence['source_hashes'] or

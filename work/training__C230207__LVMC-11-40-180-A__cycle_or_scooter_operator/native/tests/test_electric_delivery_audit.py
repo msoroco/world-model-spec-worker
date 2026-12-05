@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 
 from electric_delivery_audit import (ASSIGNMENT, case_identity,
                                      check_candidate_source,
+                                     check_exact_source_config,
                                      check_reported_measurements,
                                      check_mounted_pose_geometry,
                                      check_observed_behavior,
@@ -14,10 +15,33 @@ from electric_delivery_audit import (ASSIGNMENT, case_identity,
                                      check_saved_motion_continuity,
                                      check_saved_vertical_continuity,
                                      review_original)
+from electric_runner import CAMERAS
 from geometry import SIGN_NAME, open_drive
 
 
 class ElectricDeliveryAuditTests(unittest.TestCase):
+    def test_standalone_original_config_keeps_exact_case_and_capture_policy(self):
+        cameras = [{'name': name, 'width': width, 'height': height}
+                   for name, width, height, *_ in CAMERAS]
+        for kind in ('electric_bicycle', 'electric_scooter'):
+            for behavior in ('walk_cycle', 'mounted_sidewalk'):
+                with self.subTest(kind=kind, behavior=behavior):
+                    case = ASSIGNMENT + '__' + kind + '_' + behavior
+                    config = {'case_id': case, 'law_id': 'LVMC-11-40-180-A',
+                              'cell_id': 'C230207', 'actor': 'cycle_or_scooter_operator',
+                              'machine_class': kind, 'controlled_behavior': behavior,
+                              'rate_hz': 20, 'duration_s': 30, 'cameras': cameras}
+                    self.assertIsNone(check_exact_source_config(config, case, kind, behavior))
+                    for key, bad in (('case_id', ASSIGNMENT + '__other'),
+                                     ('law_id', 'LVMC-11-40-180-C'),
+                                     ('machine_class', 'ordinary_bicycle'),
+                                     ('controlled_behavior', 'other'),
+                                     ('rate_hz', 10), ('duration_s', 15),
+                                     ('cameras', cameras[:3])):
+                        with self.subTest(key=key), self.assertRaises(ValueError):
+                            check_exact_source_config({**config, key: bad},
+                                                      case, kind, behavior)
+
     def test_reported_original_measurements_match_saved_source_meter(self):
         observed = {'moving_sidewalk_frames': 42,
                     'mounted_moving_sidewalk_frames': 42,

@@ -14,6 +14,39 @@ from electric_original_comparison_audit import PAIRS, compare
 
 
 class ConditionalFactoryChecks(unittest.TestCase):
+    def test_conditional_electric_semantic_proposals_cover_exact_cases(self):
+        plan = json.loads((PACKAGE / 'electric-alternative-plan.json').read_text())
+        proposals = json.loads((PACKAGE / 'proposals' / 'cases.json').read_text())
+        rows = {row['case_id']: row for row in proposals['cases']}
+        self.assertEqual(len(plan['cases']), 6)
+        self.assertTrue(set(row['case_id'] for row in plan['cases']) <= set(rows))
+        for planned in plan['cases']:
+            row = rows[planned['case_id']]
+            self.assertEqual(row['target_law_id'], planned['target_law_id'])
+            self.assertEqual(row['variable_assignments']['device_class']['value'],
+                             planned['device_class'])
+            self.assertEqual(row['variable_assignments']['signal_request']['value'] is not None,
+                             planned['requested_signal'])
+            self.assertEqual(row['variable_assignments']['pause_request']['value'],
+                             planned['requested_yield_pause'])
+            self.assertTrue(row['source_asset_required'])
+            self.assertFalse(row['selected_for_delivery'])
+            self.assertEqual(len(row['recording_description']['channels']), 4)
+            self.assertEqual({channel['sampling_rate_hz'] for channel in
+                              row['recording_description']['channels']}, {20})
+        for comparison in plan['comparisons']:
+            first, second = (rows[case_id] for case_id in comparison['case_ids'])
+            self.assertEqual(first['variable_assignments']['device_class'],
+                             second['variable_assignments']['device_class'])
+            self.assertIn(comparison['comparison_id'], first['comparison_ids'])
+            self.assertIn(comparison['comparison_id'], second['comparison_ids'])
+            changed = 'signal_request' if 'signal' in comparison['comparison_id'] else 'pause_request'
+            held = 'pause_request' if changed == 'signal_request' else 'signal_request'
+            self.assertNotEqual(first['variable_assignments'][changed],
+                                second['variable_assignments'][changed])
+            self.assertEqual(first['variable_assignments'][held],
+                             second['variable_assignments'][held])
+
     def test_six_exact_cases_and_missing_class_rejection(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
             folder = Path(folder)

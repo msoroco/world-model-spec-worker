@@ -8,7 +8,8 @@ import xml.etree.ElementTree as ET
 from delivery_audit import (VIEWS, SOURCES, check_sealed_sources, decode,
                             require, sha, source)
 from electric_finalize import validate_electric_recording
-from electric_runner import selected_behavior_plan
+from electric_runner import (selected_behavior_plan, selected_case_identity,
+                             validate_camera_plan)
 from geometry import SIGN_NAME
 from measure import inside, measure, valid_polygon
 
@@ -401,6 +402,19 @@ def check_candidate_source(config, poses, behavior):
             'cycle_start_x_m': expected[1]}
 
 
+def check_exact_source_config(config, case, kind, behavior):
+    """Bind each standalone original audit to its authored capture request."""
+    require(selected_case_identity(config, behavior, kind) == case and
+            config.get('machine_class') == kind and
+            config.get('controlled_behavior') == behavior,
+            'Original electric saved config case scope differs')
+    require(type(config.get('rate_hz')) is int and config['rate_hz'] == 20 and
+            type(config.get('duration_s')) in (int, float) and
+            config['duration_s'] == 30,
+            'Original electric saved config timing differs')
+    validate_camera_plan(config)
+
+
 def audit(attempt, case):
     kind, behavior = case_identity(case)
     root = Path(attempt).resolve()
@@ -425,8 +439,9 @@ def audit(attempt, case):
         trace[i].get('frame') == poses[i].get('native_frame') and
         abs(trace[i].get('time_s', -1) - poses[i]['time_s']) < 1e-6
         for i in range(600)), 'Original electric actor and trace join failed')
-    candidate_source = check_candidate_source(
-        json.loads(source(root, 'config.json').read_text()), poses, behavior)
+    config = json.loads(source(root, 'config.json').read_text())
+    check_exact_source_config(config, case, kind, behavior)
+    candidate_source = check_candidate_source(config, poses, behavior)
     check_saved_motion_continuity(poses)
     check_saved_vertical_continuity(poses)
     if behavior == 'mounted_sidewalk':

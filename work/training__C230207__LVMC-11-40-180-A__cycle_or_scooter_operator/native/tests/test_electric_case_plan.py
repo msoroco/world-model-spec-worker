@@ -79,6 +79,29 @@ class ElectricCasePlanTests(unittest.TestCase):
                          {'electric_bicycle', 'electric_scooter'})
         self.assertTrue(all(len(row['case_ids']) == 2 for row in plan['comparisons']))
 
+    def test_conditional_electric_semantic_proposals_cover_exact_cases(self):
+        plan = build(self.library, self.reviews, self.root)
+        package = Path(__file__).resolve().parents[2]
+        proposals = json.loads((package / 'proposals/cases.json').read_text())['cases']
+        rows = {row['case_id']: row for row in proposals}
+        self.assertEqual(len(rows), len(proposals))
+        for case in plan['cases']:
+            with self.subTest(case=case['case_id']):
+                proposal = rows[case['case_id']]
+                behavior = case['controlled_behavior']
+                self.assertIs(proposal['selected_for_delivery'], False)
+                self.assertEqual(proposal['target_law_id'], case['law_id'])
+                self.assertEqual(proposal['variable_assignments']['device_class']['value'],
+                                 case['machine_class'])
+                self.assertEqual(proposal['variable_assignments']
+                                 ['requested_sidewalk_behavior']['value'], behavior)
+                self.assertEqual(proposal['target_type'],
+                                 'compliant_attempt' if behavior == 'walk_cycle'
+                                 else 'violating_attempt')
+        self.assertEqual({row['paired_probe_id'] for row in proposals
+                          if row.get('selected_for_delivery') is False},
+                         {row['comparison_id'] for row in plan['comparisons']})
+
     def test_missing_class_and_relabeled_ordinary_bicycle_fail(self):
         with self.assertRaisesRegex(ValueError, 'Both exact'):
             build(self.library, {'electric_bicycle': self.reviews['electric_bicycle']}, self.root)
