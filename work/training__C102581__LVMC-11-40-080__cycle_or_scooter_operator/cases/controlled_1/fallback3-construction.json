@@ -26,7 +26,7 @@
       "path": "saved_native.py"
     },
     {
-      "content": "\"\"\"Saved-only finalization of an original staged signed-turn attempt.\n\nThe output preserves unreviewed posture, sign authorization, and pixels. It\ndoes not assign legal compliance or turn causation to an authored route.\n\"\"\"\nfrom __future__ import annotations\n\nimport argparse\nimport json\nimport math\nfrom pathlib import Path\n\nfrom saved_native import audit_attempt, rows, sha\n\n\ndef _write_json(path, value):\n    with path.open('x') as stream:\n        stream.write(json.dumps(value, indent=2, allow_nan=False) + '\\n')\n\n\ndef _write_rows(path, values):\n    with path.open('x') as stream:\n        for value in values:\n            stream.write(json.dumps(value, allow_nan=False) + '\\n')\n\n\ndef measure_signed_turn(root, geometry):\n    sources = ('native_samples.jsonl', 'rider_native_samples.jsonl',\n               'sign-survey.json', 'reference_corner.mkv')\n    return {'method': 'measure_signed_turn',\n            'value': {'direction': geometry['direction'],\n                      'behavior': geometry['behavior'],\n                      'heading_change_deg': geometry['heading_change_deg'],\n                      'destination_road_id': geometry['destination_road_id'],\n                      'engineering_geometry_matched': True,\n                      'original_posture_verified': False,\n                      'official_sign_authorization_verified': False},\n            'sources': {name: sha(root / name) for name in sources}}\n\n\ndef _channel(name, n, m, r, t, survey, geometry):\n    if name == 'ru.bicycle':\n        return {'actor_id': r['actor_id'], 'machine_class': r['machine_class'],\n                'body_vertices_m': n['native_body_vertices_m']}\n    if name == 'ru.rider_posture':\n        return {'mounted': None, 'original_pixel_review': 'pending'}\n    if name == 'ru.pedestrian':\n        return {'walking_machine': None, 'original_pixel_review': 'pending'}\n    if name == 'ru.electric_bicycle':\n        return {'selected_class': False, 'machine_class': r['machine_class']}\n    if name == 'ru.electric_scooter':\n        return {'selected_class': False, 'machine_class': r['machine_class']}\n    if name == 'dev.regulatory_sign':\n        return {'landmark_id': survey['landmark_id'],\n                'authorization_proven': False}\n    if name == 'dev.governs':\n        return {'approach_road_id': survey['approach_road_id'],\n                'approach_lane_id': survey['approach_lane_id'],\n                'governance_review': 'pending'}\n    if name == 'dev.position':\n        return {'station_m': survey['landmark_station_m'],\n                'original_pixel_review': 'pending'}\n    if name == 'drv.turning':\n        return {'behavior_requested': geometry['behavior'],\n                'observed_destination_road_id': n['native_road_id'],\n                'saved_geometry_matched': geometry['engineering_geometry_matched'],\n                'physical_cause_confirmed': False}\n    if name == 'kin.heading':\n        return {'heading_deg': n['native_heading_deg']}\n    if name == 'kin.speed':\n        return {'velocity_mps': t.get('velocity_mps'), 'source': 'trace.jsonl'}\n    if name == 'rel.occupies':\n        return {'road_id': n['native_road_id'], 'lane_id': n['native_lane_id'],\n                'body_vertices_m': n['native_body_vertices_m']}\n    if name == 'native_body_pose_control':\n        return n\n    if name == 'camera_frame_join':\n        return m\n    raise ValueError('Unknown staged signed-turn channel: ' + name)\n\n\ndef finalize(attempt, output):\n    root, target = Path(attempt), Path(output)\n    if target.exists() or (root / 'result.json').exists():\n        raise ValueError('Retain prior saved result; use a fresh attempt')\n    review = audit_attempt(root)\n    config = json.loads((root / 'config.json').read_text())\n    description = config['recording_description']\n    native = rows(root / 'native_samples.jsonl')\n    mapping = rows(root / 'video_frames.jsonl')\n    rider = rows(root / 'rider_native_samples.jsonl')\n    trace = rows(root / 'trace.jsonl')\n    survey = json.loads((root / 'sign-survey.json').read_text())\n    geometry = review['geometry']\n    if (root / 'channels').exists() or (root / 'context.json').exists():\n        raise ValueError('Fixture-supplied derived observations are not accepted')\n    (root / 'channels').mkdir()\n    evidence = []\n    for channel in description['channels']:\n        name = channel['name']\n        values = [{'time_s': n['time_s'],\n                   'value': _channel(name, n, m, r, t, survey, geometry)}\n                  for n, m, r, t in zip(native, mapping, rider, trace)]\n        reference = 'channels/' + name + '.jsonl'\n        _write_rows(root / reference, values)\n        evidence.append({'name': name, 'unit': channel['unit'],\n                         'reference': reference})\n    _write_json(root / 'context.json', {\n        'signed_hill_crest': {'direction': config['direction'],\n                              'source_kind': 'original_live_run',\n                              'official_sign_authorization_verified': False,\n                              'original_pixel_review': 'pending',\n                              'legal_verdict_claimed': False}})\n    for context in description.get('context_inputs', []):\n        evidence.append({'name': context['name'], 'unit': context['unit'],\n                         'reference': 'context.json'})\n    result = {'case_id': config['case_id'],\n              'measured_values': {'heading_change_deg': geometry['heading_change_deg'],\n                                  'destination_road_id': geometry['destination_road_id'],\n                                  'official_sign_authorization_verified': False},\n              'target_checks': [{\n                  'target': 'requested signed-turn behavior from observed original pose',\n                  'requested': config['behavior'],\n                  'measured': geometry['behavior'],\n                  'method': 'saved original Native pose and road readback',\n                  'tolerance': 'engineering route geometry only; no legal threshold',\n                  'matched': geometry['engineering_geometry_matched'],\n                  'physical_cause_confirmed': False,\n                  'cause_evidence': ['native_samples.jsonl', 'sign-survey.json']}],\n              'setup_confirmed': False, 'behavior_attempted': True,\n              'maneuver_completed': geometry['engineering_geometry_matched'],\n              'termination_reason': 'full original source duration retained',\n              'physical_failure_flags': [\n                  'original_posture_sign_authorization_and_pixels_unreviewed'],\n              'trace_reference': 'trace.jsonl',\n              'video_references': [name + '.mkv' for name in review['cameras']],\n              'video_frame_map_reference': 'video_frames.jsonl',\n              'recording_description': description,\n              'recording_evidence': evidence,\n              'realized_observables': {'signed_turn_geometry': geometry},\n              'provenance_kind': 'native', 'accepted': False,\n              'legal_verdict_claimed': False}\n    from worker_exchange.native_output import validate_result\n    validate_result(result)\n    report = {'format': 'c104538-staged-signed-turn-saved-v1',\n              'case_id': config['case_id'], 'source_kind': review['source_kind'],\n              'passed': True, 'accepted': False,\n              'measurements': {'signed_turn_observation': measure_signed_turn(root, geometry)},\n              'saved_review': review, 'original_pixel_review': 'pending',\n              'legal_verdict_claimed': False}\n    _write_json(target, report)\n    _write_json(root / 'result.json', result)\n    return report\n\n\nif __name__ == '__main__':\n    parser = argparse.ArgumentParser()\n    parser.add_argument('--attempt', required=True)\n    parser.add_argument('--output', required=True)\n    args = parser.parse_args()\n    print(json.dumps(finalize(args.attempt, args.output), sort_keys=True))\n",
+      "content": "\"\"\"Saved-only finalization of an original staged signed-turn attempt.\n\nThe output preserves unreviewed posture, sign authorization, and pixels. It\ndoes not assign legal compliance or turn causation to an authored route.\n\"\"\"\nfrom __future__ import annotations\n\nimport argparse\nimport json\nimport math\nfrom pathlib import Path\n\nfrom saved_native import audit_attempt, rows, sha\n\n\ndef _write_json(path, value):\n    with path.open('x') as stream:\n        stream.write(json.dumps(value, indent=2, allow_nan=False) + '\\n')\n\n\ndef _write_rows(path, values):\n    with path.open('x') as stream:\n        for value in values:\n            stream.write(json.dumps(value, allow_nan=False) + '\\n')\n\n\ndef measure_signed_turn(root, geometry):\n    sources = ('native_samples.jsonl', 'rider_native_samples.jsonl',\n               'sign-survey.json', 'reference_corner.mkv')\n    return {'method': 'measure_signed_turn',\n            'value': {'direction': geometry['direction'],\n                      'behavior': geometry['behavior'],\n                      'heading_change_deg': geometry['heading_change_deg'],\n                      'destination_road_id': geometry['destination_road_id'],\n                      'engineering_geometry_matched': True,\n                      'original_posture_verified': False,\n                      'official_sign_authorization_verified': False},\n            'sources': {name: sha(root / name) for name in sources}}\n\n\ndef _channel(name, n, m, r, t, survey, geometry):\n    if name == 'ru.bicycle':\n        return {'actor_id': r['actor_id'], 'machine_class': r['machine_class'],\n                'body_vertices_m': n['native_body_vertices_m']}\n    if name == 'ru.rider_posture':\n        return {'mounted': None, 'original_pixel_review': 'pending'}\n    if name == 'ru.pedestrian':\n        return {'walking_machine': None, 'original_pixel_review': 'pending'}\n    if name == 'ru.electric_bicycle':\n        return {'selected_class': False, 'machine_class': r['machine_class']}\n    if name == 'ru.electric_scooter':\n        return {'selected_class': False, 'machine_class': r['machine_class']}\n    if name == 'dev.regulatory_sign':\n        return {'landmark_id': survey['landmark_id'],\n                'authorization_proven': False}\n    if name == 'dev.governs':\n        return {'approach_road_id': survey['approach_road_id'],\n                'approach_lane_id': survey['approach_lane_id'],\n                'governance_review': 'pending'}\n    if name == 'dev.position':\n        return {'station_m': survey['landmark_station_m'],\n                'original_pixel_review': 'pending'}\n    if name == 'drv.turning':\n        return {'behavior_requested': geometry['behavior'],\n                'observed_destination_road_id': n['native_road_id'],\n                'saved_geometry_matched': geometry['engineering_geometry_matched'],\n                'physical_cause_confirmed': False}\n    if name == 'kin.heading':\n        return {'heading_deg': n['native_heading_deg']}\n    if name == 'kin.speed':\n        return {'velocity_mps': t.get('velocity_mps'), 'source': 'trace.jsonl'}\n    if name == 'rel.occupies':\n        return {'road_id': n['native_road_id'], 'lane_id': n['native_lane_id'],\n                'body_vertices_m': n['native_body_vertices_m']}\n    if name == 'native_body_pose_control':\n        return n\n    if name == 'camera_frame_join':\n        return m\n    raise ValueError('Unknown staged signed-turn channel: ' + name)\n\n\ndef finalize(attempt, output):\n    root, target = Path(attempt), Path(output)\n    if target.exists() or (root / 'result.json').exists():\n        raise ValueError('Retain prior saved result; use a fresh attempt')\n    review = audit_attempt(root)\n    config = json.loads((root / 'config.json').read_text())\n    description = config['recording_description']\n    native = rows(root / 'native_samples.jsonl')\n    mapping = rows(root / 'video_frames.jsonl')\n    rider = rows(root / 'rider_native_samples.jsonl')\n    trace = rows(root / 'trace.jsonl')\n    survey = json.loads((root / 'sign-survey.json').read_text())\n    geometry = review['geometry']\n    if (root / 'channels').exists() or (root / 'context.json').exists():\n        raise ValueError('Fixture-supplied derived observations are not accepted')\n    (root / 'channels').mkdir()\n    evidence = []\n    for channel in description['channels']:\n        name = channel['name']\n        values = [{'time_s': n['time_s'],\n                   'value': _channel(name, n, m, r, t, survey, geometry)}\n                  for n, m, r, t in zip(native, mapping, rider, trace)]\n        reference = 'channels/' + name + '.jsonl'\n        _write_rows(root / reference, values)\n        evidence.append({'name': name, 'unit': channel['unit'],\n                         'reference': reference})\n    _write_json(root / 'context.json', {\n        'signed_hill_crest': {'direction': config['direction'],\n                              'source_kind': 'original_live_run',\n                              'official_sign_authorization_verified': False,\n                              'original_pixel_review': 'pending',\n                              'legal_verdict_claimed': False}})\n    for context in description.get('context_inputs', []):\n        evidence.append({'name': context['name'], 'unit': context['unit'],\n                         'reference': 'context.json'})\n    result = {'case_id': config['case_id'],\n              'measured_values': {'heading_change_deg': geometry['heading_change_deg'],\n                                  'destination_road_id': geometry['destination_road_id'],\n                                  'official_sign_authorization_verified': False},\n              'target_checks': [{\n                  'target': 'requested signed-turn behavior from observed original pose',\n                  'requested': config['behavior'],\n                  'measured': geometry['behavior'],\n                  'method': 'saved original Native pose and road readback',\n                  'tolerance': 'engineering route geometry only; no legal threshold',\n                  'matched': geometry['engineering_geometry_matched'],\n                  'physical_cause_confirmed': False,\n                  'cause_evidence': ['native_samples.jsonl', 'sign-survey.json']}],\n              'setup_confirmed': False, 'behavior_attempted': True,\n              'maneuver_completed': geometry['engineering_geometry_matched'],\n              'termination_reason': 'full original source duration retained',\n              'physical_failure_flags': [\n                  'original_posture_sign_authorization_and_pixels_unreviewed'],\n              'trace_reference': 'trace.jsonl',\n              'video_references': [name + '.mkv' for name in review['cameras']],\n              'video_frame_map_reference': 'video_frames.jsonl',\n              'recording_description': description,\n              'recording_evidence': evidence,\n              'realized_observables': {},\n              'provenance_kind': 'native', 'accepted': False,\n              'legal_verdict_claimed': False}\n    from worker_exchange.native_output import validate_result\n    validate_result(result)\n    report = {'format': 'c104538-staged-signed-turn-saved-v1',\n              'case_id': config['case_id'], 'source_kind': review.get('source_kind', 'original_live_run'),\n              'passed': True, 'accepted': False,\n              'measurements': {'signed_turn_observation': measure_signed_turn(root, geometry)},\n              'saved_review': review, 'original_pixel_review': 'pending',\n              'legal_verdict_claimed': False}\n    _write_json(target, report)\n    _write_json(root / 'result.json', result)\n    return report\n\n\nif __name__ == '__main__':\n    parser = argparse.ArgumentParser()\n    parser.add_argument('--attempt', required=True)\n    parser.add_argument('--output', required=True)\n    args = parser.parse_args()\n    print(json.dumps(finalize(args.attempt, args.output), sort_keys=True))\n",
       "path": "finalize.py"
     },
     {
@@ -57,6 +57,148 @@
   "law_id": "LVMC-11-40-080",
   "measurement_plan": {
     "method": "original_native_pose_and_pixel_review_pending"
+  },
+  "recording_description": {
+    "channels": [
+      {
+        "method": "Native landmark readback and original sign pixels; authorization review pending",
+        "name": "dev.regulatory_sign",
+        "reference_frame": "Native map and original camera frame",
+        "sampling_rate_hz": 20,
+        "time_window": "entire 30 s / 600-frame attempt",
+        "uncertainty": "50 ms sampling; original sign and rider pixels require review",
+        "unit": "structured"
+      },
+      {
+        "method": "Original sign pixels joined to surveyed approach lane; applicability review pending",
+        "name": "dev.governs",
+        "reference_frame": "Native map and original camera frame",
+        "sampling_rate_hz": 20,
+        "time_window": "entire 30 s / 600-frame attempt",
+        "uncertainty": "50 ms sampling; original sign and rider pixels require review",
+        "unit": "structured"
+      },
+      {
+        "method": "Native landmark station and sign camera frame",
+        "name": "dev.position",
+        "reference_frame": "Native map and original camera frame",
+        "sampling_rate_hz": 20,
+        "time_window": "entire 30 s / 600-frame attempt",
+        "uncertainty": "50 ms sampling; original sign and rider pixels require review",
+        "unit": "structured"
+      },
+      {
+        "method": "Original Native bicycle blueprint, actor ID and full-body pose",
+        "name": "ru.bicycle",
+        "reference_frame": "Native map and original camera frame",
+        "sampling_rate_hz": 20,
+        "time_window": "entire 30 s / 600-frame attempt",
+        "uncertainty": "50 ms sampling; original sign and rider pixels require review",
+        "unit": "structured"
+      },
+      {
+        "method": "Original rider pixels required; Native actor class alone cannot establish mounting",
+        "name": "ru.rider_posture",
+        "reference_frame": "Native map and original camera frame",
+        "sampling_rate_hz": 20,
+        "time_window": "entire 30 s / 600-frame attempt",
+        "uncertainty": "50 ms sampling; original sign and rider pixels require review",
+        "unit": "structured"
+      },
+      {
+        "method": "Original Native forward vector per joined frame",
+        "name": "kin.heading",
+        "reference_frame": "Native map and original camera frame",
+        "sampling_rate_hz": 20,
+        "time_window": "entire 30 s / 600-frame attempt",
+        "uncertainty": "50 ms sampling; original sign and rider pixels require review",
+        "unit": "structured"
+      },
+      {
+        "method": "Original bicycle full-body polygon and Native lane ID",
+        "name": "rel.occupies",
+        "reference_frame": "Native map and original camera frame",
+        "sampling_rate_hz": 20,
+        "time_window": "entire 30 s / 600-frame attempt",
+        "uncertainty": "50 ms sampling; original sign and rider pixels require review",
+        "unit": "structured"
+      },
+      {
+        "method": "Original Native pose, speed and controller request",
+        "name": "native_body_pose_control",
+        "reference_frame": "Native map and original camera frame",
+        "sampling_rate_hz": 20,
+        "time_window": "entire 30 s / 600-frame attempt",
+        "uncertainty": "50 ms sampling; original sign and rider pixels require review",
+        "unit": "structured"
+      },
+      {
+        "method": "Four original source cameras joined to Native frame and time",
+        "name": "camera_frame_join",
+        "reference_frame": "Native map and original camera frame",
+        "sampling_rate_hz": 20,
+        "time_window": "entire 30 s / 600-frame attempt",
+        "uncertainty": "50 ms sampling; original sign and rider pixels require review",
+        "unit": "structured"
+      },
+      {
+        "method": "Native machine class and original body pixels distinguish the selected bicycle from an electric bicycle.",
+        "name": "ru.electric_bicycle",
+        "reference_frame": "Native map and original camera frame",
+        "sampling_rate_hz": 20,
+        "time_window": "entire 30 s / 600-frame attempt",
+        "uncertainty": "50 ms sampling; original posture and machine pixels require review",
+        "unit": "structured"
+      },
+      {
+        "method": "Native machine class and original body pixels distinguish the selected bicycle from an electric scooter.",
+        "name": "ru.electric_scooter",
+        "reference_frame": "Native map and original camera frame",
+        "sampling_rate_hz": 20,
+        "time_window": "entire 30 s / 600-frame attempt",
+        "uncertainty": "50 ms sampling; original posture and machine pixels require review",
+        "unit": "structured"
+      },
+      {
+        "method": "Saved rider and Native heading history identify whether a turn was attempted.",
+        "name": "drv.turning",
+        "reference_frame": "Native map and original camera frame",
+        "sampling_rate_hz": 20,
+        "time_window": "entire 30 s / 600-frame attempt",
+        "uncertainty": "50 ms sampling; original posture and machine pixels require review",
+        "unit": "structured"
+      },
+      {
+        "method": "Rider posture and walking-machine source rows locate the potential dismount exception.",
+        "name": "ru.pedestrian",
+        "reference_frame": "Native map and original camera frame",
+        "sampling_rate_hz": 20,
+        "time_window": "entire 30 s / 600-frame attempt",
+        "uncertainty": "50 ms sampling; original posture and machine pixels require review",
+        "unit": "structured"
+      },
+      {
+        "method": "Saved original trace velocity measures walking speed without a statutory cutoff.",
+        "name": "kin.speed",
+        "reference_frame": "Native map and original camera frame",
+        "sampling_rate_hz": 20,
+        "time_window": "entire 30 s / 600-frame attempt",
+        "uncertainty": "50 ms sampling; original posture and machine pixels require review",
+        "unit": "structured"
+      }
+    ],
+    "context_inputs": [
+      {
+        "method": "Native lane/landmark readback and original sign pixel review",
+        "name": "signed_hill_crest",
+        "unit": "structured"
+      }
+    ],
+    "limitations": [
+      "Authored sign is not proof of legal authorization",
+      "Bicycle blueprint does not prove mounted rider posture",
+      "Requested turn does not prove physical movement or a legal outcome"
+    ]
   },
   "status": "staged_native_capture_unverified"
 }

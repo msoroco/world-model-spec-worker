@@ -50,7 +50,7 @@ def build(number):
         raise ValueError("Exact staged route missing")
     folder = ROOT / "diagnostic" / case
     folder.mkdir(parents=True, exist_ok=True)
-    native, rider, mapping, trace, bodies, evidence, graphs = [], [], [], [], [], [], []
+    native, rider, mapping, trace, bodies, evidence, graphs, frame_rows = [], [], [], [], [], [], [], []
     for index, row in enumerate(route):
         x, y = row["body_center_xy_m"]
         previous = route[max(index - 1, 0)]["body_center_xy_m"]
@@ -80,10 +80,11 @@ def build(number):
                       "control": {"throttle": .2, "brake": 0, "hand_brake": False}})
         bodies.append({"frame": frame, "time_s": time, "body_vertices_m": vertices})
         evidence.append({"original_frame": frame, "recording_time_s": time,
+                         "replay_frame": frame, "replay_simulation_time_s": time,
                          "actor_id": 107,
                          "ego": {"body_vertices_m": vertices,
                                  "position_m": [x, y, .5], "heading_deg": heading,
-                                 "speed_mps": speed, "speed_provenance": "synthetic_diagnostic"},
+                                 "speed_mps": speed, "speed_provenance": "synthetic_native_sample"},
                          "world": {"weather": {"cloudiness": 0, "precipitation": 0,
                                                "wetness": 0, "fog_density": 0},
                                    "road_projection": {"road_id": road, "section_id": 0,
@@ -95,11 +96,16 @@ def build(number):
                            "forward": [math.cos(angle), math.sin(angle), 0],
                            "entity_id": 107, "carla_speed": speed,
                            "special_class": "ego"}}], "edges": []})
+        frame_rows.append({"frame": frame, "simulation_time": time,
+                           "time_s": time,
+                           "adapter_graph": f"graphs/base/{frame:08d}.adapter.json",
+                           "synthetic_diagnostic": True})
     for name, values in (("native_samples.jsonl", native),
                          ("rider_native_samples.jsonl", rider),
                          ("video_frames.jsonl", mapping), ("trace.jsonl", trace),
                          ("body_history.jsonl", bodies),
-                         ("capture/evidence.jsonl", evidence)):
+                         ("capture/evidence.jsonl", evidence),
+                         ("capture/native/frames.jsonl", frame_rows)):
         write_rows(folder / name, values)
     road = folder / "road.xodr"
     road.write_text(files["road.xodr"])
@@ -111,10 +117,13 @@ def build(number):
           "official_authorization_verified": False})
     write(folder / "capture/manifest.json", {"frames": 600,
           "extraction_confirmed": True, "acquisition": "synthetic_diagnostic",
-          "synthetic_diagnostic": True})
+          "synthetic_diagnostic": True,
+          "sources": {"road.xodr": sha(road),
+                      "trace.jsonl": sha(folder / "trace.jsonl")}})
     write(folder / "diagnostic-fixture.json", {"format": "signed-turn-diagnostic-v1",
           "source_kind": "synthetic_diagnostic", "case_id": config["case_id"],
           "physical_acceptance_claimed": False})
+    (folder / "capture/recorder_info.txt").write_text("Create 107: vehicle.bh.crossbike\n")
     specification = {"files": {}, "graphs": graphs,
                      "videos": [{"path": name + ".mkv", "frames": 600,
                                  "width": width, "height": height, "fps": 20,
