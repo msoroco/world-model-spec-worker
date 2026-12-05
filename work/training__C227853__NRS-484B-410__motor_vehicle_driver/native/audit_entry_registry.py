@@ -61,7 +61,8 @@ def audit():
         "existing_entry_cell_in_registry": True,
         "selected_entry_cell": chosen,
         "negative_mutations_rejected": ["actor_removed", "training_forbidden_set"],
-        "source_authorized_binding": True,
+        "binding_eligible": True,
+        "source_authorized_binding": False,
         "original_native_observed": False,
     }
     OUTPUT.write_text(json.dumps(result, indent=2) + "\n")
