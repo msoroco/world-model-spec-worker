@@ -543,3 +543,9 @@ The exact assignment-scoped `--complete` check passes with the attached candidat
 ## 2026-12-04 supplemental turn allocation
 
 The reviewed `work/_shared/branch-coverage.json.additional_bindings` now assigns the separate grounded C111586 turn cell to `training__C111586__NRS-484B-307-9b__motorcycle_or_moped_operator`. Its source geometry and controlled two-case saved-row CPU proof pass, but it remains partial; see that package HANDOFF. C111071 remains partial pending its own selected delivery chain and full-law review.
+
+## 2026-12-04 current-runtime selected straight package
+
+The reviewed supplemental C111586 opposite-direction turn package now passes its exact scoped strict gate and has two generated queue rows. C111071 remains the frozen straight-cell package; its six selected cases and their original legal scope are unchanged. `case-plan.json.cross_assignment_coverage` binds the opposite turn requirement to the separate eligible C111586 assignment and its two exact cases, while all C111071 selected dispositions still map to local straight cases.
+
+The six C111071 cases have canonical GPU commands and three comparison audit commands. The current runtime manifest binding is refreshed. All 24 selected primary/fallback public compatibility runs passed, with source-bound positive and missing-source negatives resealed under `current-compatibility/`. The two stop-reference measurement indices follow the updated local disposition order. Fresh current-manifest materialization and recorded-only saved processing pass all six selected cases; six independent diagnostic delivery positives and six missing-road-source negatives pass under `current-saved/`. The full scoped strict validator passed a read-only in-memory readiness dry-run. Actual Native signal, detector, lawful conflict, pixel and physical completion remain unverified, and no legal verdict is claimed. The exact on-disk strict gate and generated queue are the next checks.
