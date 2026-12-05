@@ -1,6 +1,6 @@
 import unittest
 from geometry import SIGN_NAME, check as geometry_check, open_drive
-from runner import behavior_plan, bicycle_blueprint, check as runner_check, survey
+from runner import behavior_plan, bicycle_blueprint, check as runner_check, survey, cleanup_native_attempt
 
 
 class FakeCarla:
@@ -40,6 +40,33 @@ class FakeWorld:
 
 
 class NativeDraft(unittest.TestCase):
+    def test_cleanup_restores_world_after_capture_close_error(self):
+        events = []
+        class BrokenCapture:
+            def close(self, confirmed):
+                events.append('close')
+                raise OSError('capture close failed')
+        class Encoder:
+            def poll(self):
+                return None
+            def kill(self):
+                events.append('kill')
+            def wait(self):
+                events.append('wait')
+        class Actor:
+            def destroy(self):
+                events.append('destroy')
+        def restore(client, saved):
+            events.append('restore')
+            return {'restored': True}
+        def seal(*args, **kwargs):
+            events.append('seal')
+        with self.assertRaisesRegex(RuntimeError, 'cleanup failed'):
+            cleanup_native_attempt(BrokenCapture(), {'x': Encoder()}, [Actor()],
+                                   True, object(), {}, False, {}, None,
+                                   {'case_id': 'case'}, 'mounted_sidewalk', restore, seal)
+        self.assertEqual(events, ['close', 'kill', 'wait', 'destroy', 'restore'])
+
     def test_geometry_and_plan(self):
         self.assertEqual(geometry_check()['sign_text'], SIGN_NAME)
         self.assertEqual(geometry_check()['sidewalk_lane_id'], -2)

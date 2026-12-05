@@ -64,6 +64,43 @@ def survey(world, carla):
             'sign_pixels_confirmed': False, 'geographic_identity_confirmed': False}
 
 
+def cleanup_native_attempt(capture, encoders, owned, changed, client, saved,
+                           completed, encoder_exits, output, config, behavior,
+                           restore_world, seal_output):
+    """Restore the Native world even if capture shutdown raises."""
+    cleanup_error = None
+    if capture is not None:
+        try:
+            capture.close(confirmed=False)
+        except Exception as error:
+            cleanup_error = error
+    for process in encoders.values():
+        try:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+        except Exception as error:
+            if cleanup_error is None:
+                cleanup_error = error
+    for actor in reversed(owned):
+        try:
+            if hasattr(actor, 'stop'):
+                actor.stop()
+            actor.destroy()
+        except Exception:
+            pass
+    if changed:
+        restored = restore_world(client, saved)
+        if (completed and capture is None and cleanup_error is None and
+                len(encoder_exits) == len(CAMERAS)):
+            seal_output(output, frames=FRAMES, restoration=restored, errors=[],
+                        encoder_exit_codes=encoder_exits,
+                        context={'case_id': config['case_id'],
+                                 'controlled_behavior': behavior})
+    if cleanup_error is not None:
+        raise RuntimeError('Original bicycle attempt cleanup failed') from cleanup_error
+
+
 def execute(output_dir, host, port, behavior):
     import carla
     from pipeline_capture import PipelineCapture
@@ -219,26 +256,9 @@ def execute(output_dir, host, port, behavior):
         return {'frames': FRAMES, 'camera_names': list(queues),
                 'native_survey': readback, 'physical_acceptance_claimed': False}
     finally:
-        if capture is not None:
-            capture.close(confirmed=False)
-        for process in encoders.values():
-            if process.poll() is None:
-                process.kill()
-                process.wait()
-        for actor in reversed(owned):
-            try:
-                if hasattr(actor, 'stop'):
-                    actor.stop()
-                actor.destroy()
-            except Exception:
-                pass
-        if changed:
-            restored = restore(client, saved)
-            if completed and capture is None and len(encoder_exits) == len(CAMERAS):
-                seal_capture(output, frames=FRAMES, restoration=restored, errors=[],
-                             encoder_exit_codes=encoder_exits,
-                             context={'case_id': config['case_id'],
-                                      'controlled_behavior': behavior})
+        cleanup_native_attempt(capture, encoders, owned, changed, client, saved,
+                               completed, encoder_exits, output, config, behavior,
+                               restore, seal_capture)
 
 
 if __name__ == '__main__':

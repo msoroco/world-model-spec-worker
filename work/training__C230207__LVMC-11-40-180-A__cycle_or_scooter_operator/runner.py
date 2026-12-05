@@ -16,6 +16,25 @@ CAMERAS = (
     ('reference_corner', 1280, 720, -55, -8, 5, -10),
     ('driver_reference', 1280, 720, 20, -12, 10, -30),
 )
+CAMERA_FOV_DEG = 75
+
+
+def validate_camera_plan(config):
+    expected = [(name, width, height) for name, width, height, *_ in CAMERAS]
+    supplied = [(c.get('name'), c.get('width'), c.get('height'))
+                for c in config.get('cameras', [])]
+    if supplied != expected or any(c.get('fov_deg') != CAMERA_FOV_DEG
+                                   for c in config.get('cameras', [])):
+        raise ValueError('Selected original camera profile differs from construction')
+
+
+def camera_bytes(image, name, native_frame, width, height):
+    if image.frame != native_frame or image.width != width or image.height != height:
+        raise RuntimeError(f'Original camera frame or dimensions differ: {name}')
+    raw = image.raw_data
+    if len(raw) != width * height * 4:
+        raise RuntimeError(f'Original camera BGRA payload length differs: {name}')
+    return raw
 
 
 def behavior_plan(behavior):
@@ -64,6 +83,43 @@ def survey(world, carla):
             'sign_pixels_confirmed': False, 'geographic_identity_confirmed': False}
 
 
+def cleanup_native_attempt(capture, encoders, owned, changed, client, saved,
+                           completed, encoder_exits, output, config, behavior,
+                           restore_world, seal_output):
+    """Restore the Native world even if capture shutdown raises."""
+    cleanup_error = None
+    if capture is not None:
+        try:
+            capture.close(confirmed=False)
+        except Exception as error:
+            cleanup_error = error
+    for process in encoders.values():
+        try:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+        except Exception as error:
+            if cleanup_error is None:
+                cleanup_error = error
+    for actor in reversed(owned):
+        try:
+            if hasattr(actor, 'stop'):
+                actor.stop()
+            actor.destroy()
+        except Exception:
+            pass
+    if changed:
+        restored = restore_world(client, saved)
+        if (completed and capture is None and cleanup_error is None and
+                len(encoder_exits) == len(CAMERAS)):
+            seal_output(output, frames=FRAMES, restoration=restored, errors=[],
+                        encoder_exit_codes=encoder_exits,
+                        context={'case_id': config['case_id'],
+                                 'controlled_behavior': behavior})
+    if cleanup_error is not None:
+        raise RuntimeError('Original bicycle attempt cleanup failed') from cleanup_error
+
+
 def execute(output_dir, host, port, behavior):
     import carla
     from pipeline_capture import PipelineCapture
@@ -77,6 +133,7 @@ def execute(output_dir, host, port, behavior):
     config = json.loads((output / 'config.json').read_text())
     if config.get('controlled_behavior') != behavior:
         raise ValueError('selected construction behavior differs')
+    validate_camera_plan(config)
     blueprint_id = bicycle_blueprint(config)
     client = carla.Client(host, port)
     client.set_timeout(180)
@@ -139,7 +196,7 @@ def execute(output_dir, host, port, behavior):
             bp = blueprints.find('sensor.camera.rgb')
             bp.set_attribute('image_size_x', str(width))
             bp.set_attribute('image_size_y', str(height))
-            bp.set_attribute('fov', '85')
+            bp.set_attribute('fov', str(CAMERA_FOV_DEG))
             bp.set_attribute('sensor_tick', str(1 / RATE))
             camera = world.spawn_actor(bp, carla.Transform(
                 carla.Location(x=x, y=y, z=z), carla.Rotation(pitch=pitch)))
@@ -180,9 +237,9 @@ def execute(output_dir, host, port, behavior):
                     image = queues[name].get(timeout=30)
                     while image.frame < native_frame:
                         image = queues[name].get(timeout=30)
-                    if image.frame != native_frame:
-                        raise RuntimeError(f'Original camera frame join failed: {name}')
-                    encoders[name].stdin.write(image.raw_data)
+                    width, height = next((c[1], c[2]) for c in CAMERAS if c[0] == name)
+                    encoders[name].stdin.write(camera_bytes(image, name, native_frame,
+                                                             width, height))
                     mapped[name] = image.frame
                 frame_map.append(native_frame, relative_time, camera_native_frames=mapped)
                 poses.write(json.dumps({'video_frame': index, 'native_frame': native_frame,
@@ -219,26 +276,9 @@ def execute(output_dir, host, port, behavior):
         return {'frames': FRAMES, 'camera_names': list(queues),
                 'native_survey': readback, 'physical_acceptance_claimed': False}
     finally:
-        if capture is not None:
-            capture.close(confirmed=False)
-        for process in encoders.values():
-            if process.poll() is None:
-                process.kill()
-                process.wait()
-        for actor in reversed(owned):
-            try:
-                if hasattr(actor, 'stop'):
-                    actor.stop()
-                actor.destroy()
-            except Exception:
-                pass
-        if changed:
-            restored = restore(client, saved)
-            if completed and capture is None and len(encoder_exits) == len(CAMERAS):
-                seal_capture(output, frames=FRAMES, restoration=restored, errors=[],
-                             encoder_exit_codes=encoder_exits,
-                             context={'case_id': config['case_id'],
-                                      'controlled_behavior': behavior})
+        cleanup_native_attempt(capture, encoders, owned, changed, client, saved,
+                               completed, encoder_exits, output, config, behavior,
+                               restore, seal_capture)
 
 
 if __name__ == '__main__':

@@ -1,6 +1,8 @@
 import unittest
 from geometry import SIGN_NAME, check as geometry_check, open_drive
-from runner import behavior_plan, bicycle_blueprint, check as runner_check, survey
+from runner import (behavior_plan, bicycle_blueprint, camera_bytes,
+                    check as runner_check, cleanup_native_attempt, survey,
+                    validate_camera_plan)
 
 
 class FakeCarla:
@@ -40,6 +42,57 @@ class FakeWorld:
 
 
 class NativeDraft(unittest.TestCase):
+    def test_original_camera_profile_and_payload(self):
+        profile = [{'name': name, 'width': width, 'height': height, 'fov_deg': 75}
+                   for name, width, height, *_ in __import__('runner').CAMERAS]
+        validate_camera_plan({'cameras': profile})
+        with self.assertRaisesRegex(ValueError, 'camera profile'):
+            validate_camera_plan({'cameras': [{**profile[0], 'fov_deg': 85},
+                                               *profile[1:]]})
+        with self.assertRaisesRegex(ValueError, 'camera profile'):
+            validate_camera_plan({'cameras': list(reversed(profile))})
+        image = type('Image', (), {'frame': 17, 'width': 2, 'height': 3,
+                                   'raw_data': bytes(24)})()
+        self.assertEqual(camera_bytes(image, 'overview', 17, 2, 3), bytes(24))
+        for field, value in [('frame', 18), ('width', 3), ('height', 4)]:
+            setattr(image, field, value)
+            with self.assertRaisesRegex(RuntimeError, 'frame or dimensions'):
+                camera_bytes(image, 'overview', 17, 2, 3)
+            setattr(image, field, {'frame': 17, 'width': 2, 'height': 3}[field])
+        image.raw_data = bytes(23)
+        with self.assertRaisesRegex(RuntimeError, 'BGRA payload'):
+            camera_bytes(image, 'overview', 17, 2, 3)
+        image.raw_data = bytes(25)
+        with self.assertRaisesRegex(RuntimeError, 'BGRA payload'):
+            camera_bytes(image, 'overview', 17, 2, 3)
+
+    def test_cleanup_restores_world_after_capture_close_error(self):
+        events = []
+        class BrokenCapture:
+            def close(self, confirmed):
+                events.append('close')
+                raise OSError('capture close failed')
+        class Encoder:
+            def poll(self):
+                return None
+            def kill(self):
+                events.append('kill')
+            def wait(self):
+                events.append('wait')
+        class Actor:
+            def destroy(self):
+                events.append('destroy')
+        def restore(client, saved):
+            events.append('restore')
+            return {'restored': True}
+        def seal(*args, **kwargs):
+            events.append('seal')
+        with self.assertRaisesRegex(RuntimeError, 'cleanup failed'):
+            cleanup_native_attempt(BrokenCapture(), {'x': Encoder()}, [Actor()],
+                                   True, object(), {}, False, {}, None,
+                                   {'case_id': 'case'}, 'mounted_sidewalk', restore, seal)
+        self.assertEqual(events, ['close', 'kill', 'wait', 'destroy', 'restore'])
+
     def test_geometry_and_plan(self):
         self.assertEqual(geometry_check()['sign_text'], SIGN_NAME)
         self.assertEqual(geometry_check()['sidewalk_lane_id'], -2)
