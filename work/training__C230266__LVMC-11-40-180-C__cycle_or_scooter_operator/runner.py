@@ -12,6 +12,33 @@ from audio_source import LiveMicrophone
 
 HERE = Path(__file__).resolve().parent
 CAMERAS = ('overview', 'approach', 'reference_corner', 'driver_reference')
+CAMERA_SIZES = ((1920, 1080), (1280, 720), (1280, 720), (1280, 720))
+CAMERA_FOV_DEG = 75
+
+
+def camera_bytes(image, name, native_frame, width, height):
+    if image.frame != native_frame or image.width != width or image.height != height:
+        raise RuntimeError('Original source camera frame or dimensions mismatch: ' + name)
+    raw = image.raw_data
+    if len(raw) != width * height * 4:
+        raise RuntimeError('Original source camera BGRA payload mismatch: ' + name)
+    return raw
+
+
+def select_blueprint(matches, label):
+    if not matches:
+        raise RuntimeError(label + ' blueprint unavailable')
+    identifiers = [item.id for item in matches]
+    if len(identifiers) != len(set(identifiers)):
+        raise RuntimeError(label + ' blueprint selection ambiguous')
+    return min(matches, key=lambda item: item.id)
+
+
+def verify_spawned_actor(actor, blueprint, label, role_name=None):
+    if actor is None or actor.type_id != blueprint.id or actor.parent is not None:
+        raise RuntimeError('Original Native ' + label + ' identity readback failed')
+    if role_name is not None and actor.attributes.get('role_name') != role_name:
+        raise RuntimeError('Original Native ' + label + ' role readback failed')
 
 
 def check(config):
@@ -20,8 +47,10 @@ def check(config):
         raise ValueError('Frozen assignment identity differs')
     if config['duration_s'] != 30 or config['rate_hz'] != 20:
         raise ValueError('30 second 20 Hz capture contract differs')
-    if tuple(x['name'] for x in config['cameras']) != CAMERAS:
-        raise ValueError('Four original source cameras required')
+    if (tuple(x.get('name') for x in config['cameras']) != CAMERAS or
+            tuple((x.get('width'), x.get('height')) for x in config['cameras']) != CAMERA_SIZES or
+            any(x.get('fov_deg') != CAMERA_FOV_DEG for x in config['cameras'])):
+        raise ValueError('Four authored original camera profiles required')
     if config['device_blueprint_filter'] != 'vehicle.diamondback.century':
         raise ValueError('Unreviewed replacement vehicle class')
     if config['pedestrian_microphone']['location'] != 'pedestrian_actor':
@@ -155,12 +184,13 @@ def execute(config, output_dir, host, port):
         bicycle = world.spawn_actor(bicycle_bp, carla.Transform(
             carla.Location(x=-10,y=-4.5,z=1.0),carla.Rotation(yaw=0)))
         owned.append(bicycle)
+        verify_spawned_actor(bicycle, bicycle_bp, 'bicycle', 'c230266_rider')
         pedestrians = library.filter(config['pedestrian_blueprint_filter'])
-        if not pedestrians:
-            raise RuntimeError('Pedestrian blueprint unavailable')
-        pedestrian = world.spawn_actor(pedestrians[0], carla.Transform(
+        pedestrian_bp = select_blueprint(pedestrians, 'Pedestrian')
+        pedestrian = world.spawn_actor(pedestrian_bp, carla.Transform(
             carla.Location(x=0,y=-5.7,z=1.0),carla.Rotation(yaw=0)))
         owned.append(pedestrian)
+        verify_spawned_actor(pedestrian, pedestrian_bp, 'pedestrian')
         camera_mounts = {'overview':(-8,-18,28,-40),
                          'approach':(-10,-11,15,-25),
                          'reference_corner':(0,-12,12,-30),
@@ -171,6 +201,7 @@ def execute(config, output_dir, host, port):
             bp=library.find('sensor.camera.rgb')
             bp.set_attribute('image_size_x',str(spec['width']))
             bp.set_attribute('image_size_y',str(spec['height']))
+            bp.set_attribute('fov',str(CAMERA_FOV_DEG))
             bp.set_attribute('sensor_tick',str(1/20))
             camera=world.spawn_actor(bp,carla.Transform(carla.Location(x=x,y=y,z=z),
                 carla.Rotation(pitch=pitch)))
@@ -213,13 +244,13 @@ def execute(config, output_dir, host, port):
                 for name,q in camera_queues.items():
                     image=q.get(timeout=30)
                     while image.frame<native_frame:image=q.get(timeout=30)
-                    if image.frame!=native_frame:
-                        raise RuntimeError('Original source camera/frame mismatch: '+name)
-                    encoders[name].stdin.write(image.raw_data)
+                    spec=next(c for c in config['cameras'] if c['name']==name)
+                    raw=camera_bytes(image,name,native_frame,spec['width'],spec['height'])
+                    encoders[name].stdin.write(raw)
                     image_frames[name]=image.frame
                     camera_rows.write(json.dumps({'video_frame':index,'camera':name,
                         'native_frame':native_frame,
-                        'rgb_sha256':hashlib.sha256(image.raw_data).hexdigest()})+'\n')
+                        'rgb_sha256':hashlib.sha256(raw).hexdigest()})+'\n')
                 frame_map.append(native_frame,time_s,camera_native_frames=image_frames)
                 microphone.mark_frame(index,native_frame)
                 bt,pt=bicycle.get_transform(),pedestrian.get_transform()

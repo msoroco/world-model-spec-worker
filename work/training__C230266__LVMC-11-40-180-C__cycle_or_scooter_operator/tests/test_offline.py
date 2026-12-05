@@ -1,7 +1,8 @@
 import json
 import unittest
 from pathlib import Path
-from runner import RiderPolicy, check, cleanup_native_attempt
+from runner import (RiderPolicy, camera_bytes, check, cleanup_native_attempt,
+                    select_blueprint, verify_spawned_actor)
 from audio_source import validate_source
 import hashlib
 import tempfile
@@ -10,6 +11,30 @@ HERE = Path(__file__).resolve().parent.parent
 
 
 class SidewalkOffline(unittest.TestCase):
+    def test_original_actor_identity_readback(self):
+        blueprints = [type('Blueprint', (), {'id': name})() for name in
+                      ('walker.pedestrian.0040', 'walker.pedestrian.0002')]
+        chosen = select_blueprint(blueprints, 'Pedestrian')
+        self.assertEqual(chosen.id, 'walker.pedestrian.0002')
+        with self.assertRaisesRegex(RuntimeError, 'unavailable'):
+            select_blueprint([], 'Pedestrian')
+        with self.assertRaisesRegex(RuntimeError, 'ambiguous'):
+            select_blueprint([chosen, chosen], 'Pedestrian')
+        actor = type('Actor', (), {'type_id': chosen.id, 'parent': None,
+                                   'attributes': {'role_name': 'c230266_rider'}})()
+        verify_spawned_actor(actor, chosen, 'bicycle', 'c230266_rider')
+        actor.type_id = 'vehicle.other'
+        with self.assertRaisesRegex(RuntimeError, 'identity readback failed'):
+            verify_spawned_actor(actor, chosen, 'bicycle')
+        actor.type_id = chosen.id
+        actor.parent = object()
+        with self.assertRaisesRegex(RuntimeError, 'identity readback failed'):
+            verify_spawned_actor(actor, chosen, 'bicycle')
+        actor.parent = None
+        actor.attributes['role_name'] = 'other'
+        with self.assertRaisesRegex(RuntimeError, 'role readback failed'):
+            verify_spawned_actor(actor, chosen, 'bicycle', 'c230266_rider')
+
     def test_cleanup_restores_world_after_microphone_and_capture_errors(self):
         events = []
 
@@ -82,8 +107,27 @@ class SidewalkOffline(unittest.TestCase):
     def test_wrong_camera_rejected(self):
         modified = dict(self.config)
         modified['cameras'] = self.config['cameras'][:3]
-        with self.assertRaisesRegex(ValueError, 'Four original'):
+        with self.assertRaisesRegex(ValueError, 'Four authored original'):
             check(modified)
+
+    def test_original_camera_profile_and_payload(self):
+        for field, value in [('width', 64), ('height', 64), ('fov_deg', 85)]:
+            modified = json.loads(json.dumps(self.config))
+            modified['cameras'][0][field] = value
+            with self.assertRaisesRegex(ValueError, 'authored original camera profiles'):
+                check(modified)
+        image = type('Image', (), {'frame': 21, 'width': 2, 'height': 3,
+                                   'raw_data': bytes(24)})()
+        self.assertEqual(camera_bytes(image, 'overview', 21, 2, 3), bytes(24))
+        for field, value in [('frame', 22), ('width', 3), ('height', 4)]:
+            setattr(image, field, value)
+            with self.assertRaisesRegex(RuntimeError, 'frame or dimensions'):
+                camera_bytes(image, 'overview', 21, 2, 3)
+            setattr(image, field, {'frame': 21, 'width': 2, 'height': 3}[field])
+        for length in (23, 25):
+            image.raw_data = bytes(length)
+            with self.assertRaisesRegex(RuntimeError, 'BGRA payload'):
+                camera_bytes(image, 'overview', 21, 2, 3)
 
     def test_original_microphone_integrity_and_frame_join(self):
         scratch = HERE.parents[1] / '.runtime-work'
