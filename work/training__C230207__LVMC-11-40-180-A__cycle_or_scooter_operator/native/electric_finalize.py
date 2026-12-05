@@ -152,6 +152,14 @@ def validate_electric_recording(attempt):
                 row['rider_parent_actor_id'] is not None):
             raise ValueError('Original electric device role or attachment source differs')
         if provenance.get('diagnostic_fixture') is False and (
+                type(row.get('rider_yaw_deg')) not in (int, float) or
+                not math.isfinite(row['rider_yaw_deg']) or
+                not isinstance(row.get('device_bbox_extent_xyz_m'), list) or
+                len(row['device_bbox_extent_xyz_m']) != 3 or
+                any(type(x) not in (int, float) or not math.isfinite(x) or x <= 0
+                    for x in row['device_bbox_extent_xyz_m'])):
+            raise ValueError('Original electric device footprint source missing')
+        if provenance.get('diagnostic_fixture') is False and (
                 row.get('operator_actor_id') != context['operator_actor_id'] or
                 row.get('operator_blueprint_id') != context['operator_blueprint_id'] or
                 row.get('operator_role_name') != context['operator_role_name'] or

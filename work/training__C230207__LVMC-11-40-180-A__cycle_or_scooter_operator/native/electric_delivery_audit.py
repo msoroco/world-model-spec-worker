@@ -8,7 +8,7 @@ from delivery_audit import (VIEWS, SOURCES, check_sealed_sources, decode,
                             require, sha, source)
 from electric_finalize import validate_electric_recording
 from electric_runner import selected_behavior_plan
-from measure import measure
+from measure import inside, measure, valid_polygon
 
 
 ASSIGNMENT = 'training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator'
@@ -18,6 +18,32 @@ CANDIDATES = {
     'fallback2': (2.7, -65),
     'fallback3': (2.3, -58),
 }
+
+
+def check_original_device_footprint(poses, context):
+    polygon = context.get('sidewalk_xy_m')
+    require(valid_polygon(polygon), 'Original electric sidewalk survey missing')
+    require(len(poses) == 600, 'Original electric device footprint source incomplete')
+    fully_inside = 0
+    for row in poses:
+        center = row.get('rider_xy_m')
+        extent = row.get('device_bbox_extent_xyz_m')
+        yaw = row.get('rider_yaw_deg')
+        require(isinstance(center, list) and len(center) == 2 and
+                all(type(v) in (int, float) and math.isfinite(v) for v in center) and
+                isinstance(extent, list) and len(extent) == 3 and
+                all(type(v) in (int, float) and math.isfinite(v) and v > 0 for v in extent) and
+                type(yaw) in (int, float) and math.isfinite(yaw),
+                'Original electric device footprint source missing')
+        theta = math.radians(yaw)
+        cosine, sine = math.cos(theta), math.sin(theta)
+        corners = [(center[0] + x * cosine - y * sine,
+                    center[1] + x * sine + y * cosine)
+                   for x in (-extent[0], extent[0])
+                   for y in (-extent[1], extent[1])]
+        fully_inside += all(inside(corner, polygon) for corner in corners)
+    require(fully_inside > 0, 'Original electric device footprint never fully on sidewalk')
+    return {'device_footprint_fully_on_sidewalk_frames': fully_inside}
 
 
 def case_identity(case):
@@ -234,6 +260,7 @@ def audit(attempt, case):
     check_operator_association(observed, context, behavior)
     trace = [json.loads(line) for line in paths['trace.jsonl'].read_text().splitlines()]
     poses = [json.loads(line) for line in paths['bicycle-poses.jsonl'].read_text().splitlines()]
+    footprint = check_original_device_footprint(poses, context)
     require(len(trace) == len(poses) == 600 and all(
         trace[i].get('frame') == poses[i].get('native_frame') and
         abs(trace[i].get('time_s', -1) - poses[i]['time_s']) < 1e-6
@@ -263,9 +290,10 @@ def audit(attempt, case):
     check_sealed_sources(seal, paths)
     return {'format': 'worker-c230207-electric-source-audit-v1',
             'case_id': case, 'passed': True, 'native_executed': True,
-            'checks': ['native_source', 'all_participants', 'time_join',
+            'checks': ['native_source', 'all_participants', 'device_footprint', 'time_join',
                        'full_video_decode', 'actual_pixels', 'physical_completion'],
             'electric_asset_binding': binding, 'source_sha256': source_hashes,
+            'device_footprint': footprint,
             'candidate_source': candidate_source,
             'video_decode': videos, 'review_sha256': sha(review_path),
             'legal_verdict_claimed': False}

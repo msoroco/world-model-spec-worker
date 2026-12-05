@@ -247,6 +247,8 @@ class ElectricFinalizeTests(unittest.TestCase):
                         rider_velocity_z_mps=0.0,
                         operator_velocity_z_mps=0.0,
                         operator_velocity_xy_mps=[0, 0],
+                        rider_yaw_deg=0.0,
+                        device_bbox_extent_xyz_m=[0.8, 0.3, 0.5],
                         operator_bbox_extent_xyz_m=[0.3, 0.25, 0.9])
         self.write_sources()
         result = validate_electric_recording(self.root)
@@ -302,6 +304,18 @@ class ElectricFinalizeTests(unittest.TestCase):
                 rows[311] = json.dumps({**self.row, field: value})
                 poses.write_text('\n'.join(rows) + '\n')
                 with self.assertRaisesRegex(ValueError, 'operator pose and actor join'):
+                    validate_electric_recording(self.root)
+        for field, value in (('rider_yaw_deg', float('nan')),
+                             ('device_bbox_extent_xyz_m', [0, 0.3, 0.5]),
+                             ('device_bbox_extent_xyz_m', [float('nan'), 0.3, 0.5]),
+                             ('device_bbox_extent_xyz_m', [0.8, 0.3])):
+            with self.subTest(field=field, value=value):
+                self.write_sources()
+                poses = self.root / 'bicycle-poses.jsonl'
+                rows = poses.read_text().splitlines()
+                rows[311] = json.dumps({**self.row, field: value})
+                poses.write_text('\n'.join(rows) + '\n')
+                with self.assertRaisesRegex(ValueError, 'device footprint source missing'):
                     validate_electric_recording(self.root)
         self.row['operator_actor_id'] = 99
         self.write_sources()

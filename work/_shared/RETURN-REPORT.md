@@ -1541,3 +1541,17 @@ C230266 now rejects degenerate or nonfinite rider, operator and pedestrian bound
 ## 2026-12-05 C230207 vertical velocity source join
 
 C230207 now records original device and operator vertical velocities and rejects saved vertical motion inconsistent with those readbacks. All 73 Native tests, 16 conditional offline/missing-review checks, 12 synthetic saved fallback checks and six synthetic comparisons pass. Current hashes and exact logs are in its result.json and HANDOFF.md. Pinned CPU preflight and scoped `--complete` pass; scoped strict exits 1 because C230207 remains partial. C230266 is the other partial, leaving 251 of 253 ready. The batch-wide strict gate has not run. Original electric assets, independent reviews, selected capture and physical/legal review remain unfinished. No original electric capture or acceptance is claimed.
+
+## 2026-12-05 C230266 original electric sidewalk footprint audit
+
+C230266 now rejects original saved rider or pedestrian footprints outside the authored sidewalk, projecting Native extents through actor heading. All 72 package tests pass. Pinned CPU preflight and scoped `--complete` pass; exact scoped strict exits 1 at truthful partial status. Proof hashes and gate logs are in its `result.json` and `HANDOFF.md`. The candidate catalog and reviewed additional bindings contain no law-preserving replacement cell for LVMC-11-40-180-A or -C. Distinct original electric source assets and registry bytes, independent reviews, selected capture and physical/legal review remain unfinished. C230207 is the other partial; 251 of 253 are ready. The full batch strict gate has not run. No original electric recording or acceptance is claimed.
+
+Current C230266 pinned-taxonomy asset preflight exits 0 but finds zero source-bound electric bicycle/scooter classes. Its exact log hash is in the assignment result. The package remains partial; no selected electric case or batch strict pass is claimed.
+
+## 2026-12-05 C230266 original road and lane source binding
+
+C230266 now derives the original electric sidewalk footprint limits from its exported road source after checking the authored straight road geometry and the Native lane -2 readback. A changed sidewalk width or wrong lane fails the saved-source audit. All 73 package tests pass; pinned CPU preflight and scoped `--complete` pass. The exact scoped strict gate exits 1 at truthful partial status. Current asset preflight finds no source-bound electric bicycle or scooter class. Proof hashes, gate logs and resume requirements are in its `result.json` and `HANDOFF.md`. C230207 is the other partial; 251 of 253 are ready. The batch-wide strict gate has not run. No original electric capture or acceptance is claimed.
+
+## 2026-12-05 C230266 heading-projected original pass
+
+C230266's saved meter and independent electric delivery audit now use heading-projected actor footprints for overlap, full pass, lateral gap and sidewalk occupancy. The 74-test package suite passes, as do refreshed 24 conditional offline/missing-source checks, 18 synthetic saved fallback checks and 12 comparisons. Pinned CPU preflight and scoped `--complete` pass; exact scoped strict exits 1 at truthful partial status. Source hashes, proof hashes, check logs and the standalone historical native-test caveat are in its `HANDOFF.md` and `result.json`. Current asset preflight still finds no source-bound electric bicycle or scooter. C230207 is the other partial; 251 of 253 are ready. The batch-wide strict gate has not run. No original electric capture or acceptance is claimed.

@@ -1,0 +1,33 @@
+"""Saved-source heading projection regression for conditional electric cases."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from measure_sidewalk import measure
+from test_saved import SCRATCH, write_fixture
+
+
+class HeadingFootprintTest(unittest.TestCase):
+    def test_heading_changes_original_pass_and_lateral_gap(self):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:
+            root = Path(temp)
+            write_fixture(root)
+            straight = measure(root)
+            path = root / 'sidewalk-actors.jsonl'
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            for row in rows:
+                row['rider_yaw_deg'] = 90.0
+                row['pedestrian_yaw_deg'] = 90.0
+            path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+            turned = measure(root)
+            self.assertGreater(turned['first_footprint_overlap_frame'],
+                               straight['first_footprint_overlap_frame'])
+            self.assertLess(turned['first_full_ahead_frame'],
+                            straight['first_full_ahead_frame'])
+            self.assertAlmostEqual(turned['minimum_lateral_footprint_gap_m'], 0.4)
+
+
+if __name__ == '__main__':
+    unittest.main()

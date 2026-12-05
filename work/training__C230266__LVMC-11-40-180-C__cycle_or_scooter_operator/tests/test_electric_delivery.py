@@ -50,6 +50,13 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.case = PLAN['cases'][0]['case_id']
+        (self.root / 'road.xodr').write_bytes(
+            (ROOT / 'native/authored-road.xodr').read_bytes())
+        write_json(self.root / 'sidewalk-map-readback.json', {
+            'source_kind': 'original_native_map_readback', 'road_id': 1,
+            'lane_id': -2, 'lane_type': 'Sidewalk',
+            'rider_device_class_verified': False,
+            'municipal_applicability_verified': False})
         mount_source = self.root / 'reviewed-mount.json'
         mount_source.write_text('{"seat_anchor": [0, 0, 1]}\n')
         self.mount_sha = hashlib.sha256(mount_source.read_bytes()).hexdigest()
@@ -193,7 +200,20 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         rows = [json.loads(line) for line in path.read_text().splitlines()]
         rows[100].pop('pedestrian_yaw_deg')
         path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
-        with self.assertRaisesRegex(ValueError, 'sidewalk footprint source missing'):
+        with self.assertRaisesRegex(ValueError, 'participant footprint missing'):
+            self.check()
+
+    def test_rejects_changed_original_sidewalk_road_and_lane(self):
+        road = self.root / 'road.xodr'
+        road.write_text(road.read_text().replace('a="3.0"', 'a="4.0"'))
+        with self.assertRaisesRegex(ValueError, 'road differs from authored geometry'):
+            self.check()
+        road.write_bytes((ROOT / 'native/authored-road.xodr').read_bytes())
+        readback = self.root / 'sidewalk-map-readback.json'
+        data = json.loads(readback.read_text())
+        data['lane_id'] = -1
+        write_json(readback, data)
+        with self.assertRaisesRegex(ValueError, 'Native sidewalk lane readback differs'):
             self.check()
 
     def test_rejects_missing_or_detached_mounted_operator(self):

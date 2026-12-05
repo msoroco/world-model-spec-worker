@@ -4,6 +4,7 @@ import unittest
 from electric_delivery_audit import (ASSIGNMENT, case_identity,
                                      check_candidate_source,
                                      check_mounted_pose_geometry,
+                                     check_original_device_footprint,
                                      check_operator_association,
                                      check_saved_motion_continuity,
                                      check_saved_vertical_continuity,
@@ -11,6 +12,24 @@ from electric_delivery_audit import (ASSIGNMENT, case_identity,
 
 
 class ElectricDeliveryAuditTests(unittest.TestCase):
+    def test_original_rotated_device_footprint_requires_full_sidewalk_occupancy(self):
+        context = {'sidewalk_xy_m': [[-2, -1], [2, -1], [2, 1], [-2, 1]]}
+        row = {'rider_xy_m': [0, 0], 'rider_yaw_deg': 0,
+               'device_bbox_extent_xyz_m': [0.6, 0.3, 0.4]}
+        self.assertEqual(check_original_device_footprint([row] * 600, context)
+                         ['device_footprint_fully_on_sidewalk_frames'], 600)
+        with self.assertRaisesRegex(ValueError, 'never fully on sidewalk'):
+            check_original_device_footprint([{**row, 'rider_xy_m': [0, 0.9]}] * 600,
+                                            context)
+        with self.assertRaisesRegex(ValueError, 'never fully on sidewalk'):
+            check_original_device_footprint([{**row, 'rider_yaw_deg': 90,
+                                             'rider_xy_m': [0, 0.7]}] * 600,
+                                            context)
+        with self.assertRaisesRegex(ValueError, 'footprint source missing'):
+            check_original_device_footprint([{**row, 'device_bbox_extent_xyz_m':
+                                             [float('nan'), 0.3, 0.4]}] * 600,
+                                            context)
+
     def setUp(self):
         self.binding = {'native_actor_id': 42,
                         'operator_actor_id': 43,

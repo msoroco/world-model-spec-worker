@@ -17,6 +17,15 @@ def finite_triplet(values):
                 for value in values))
 
 
+def projected_half_axes(extent, yaw_deg):
+    if type(yaw_deg) not in (int, float) or not math.isfinite(yaw_deg):
+        raise ValueError('Original sidewalk participant heading missing')
+    angle = math.radians(yaw_deg)
+    cosine, sine = abs(math.cos(angle)), abs(math.sin(angle))
+    return (cosine * extent[0] + sine * extent[1],
+            sine * extent[0] + cosine * extent[1])
+
+
 def read_rows(root, name):
     path = Path(root)/name
     if not path.is_file():
@@ -85,15 +94,19 @@ def measure(root, expected_frames=FRAMES):
             raise ValueError('Original sidewalk participant motion readback missing')
         if any(extent <= 0 for extent in (*re, *pe)):
             raise ValueError('Original sidewalk participant extent invalid')
-        if not (-6.5<=rider[1]-re[1] and rider[1]+re[1]<=-3.5 and
-                -6.5<=ped[1]-pe[1] and ped[1]+pe[1]<=-3.5):
+        rider_yaw = row.get('rider_yaw_deg', 0) if metadata['source_kind'] != 'live_external_microphone' else row['rider_yaw_deg']
+        pedestrian_yaw = row.get('pedestrian_yaw_deg', 0) if metadata['source_kind'] != 'live_external_microphone' else row['pedestrian_yaw_deg']
+        rhx, rhy = projected_half_axes(re, rider_yaw)
+        phx, phy = projected_half_axes(pe, pedestrian_yaw)
+        if not (-6.5<=rider[1]-rhy and rider[1]+rhy<=-3.5 and
+                -6.5<=ped[1]-phy and ped[1]+phy<=-3.5):
             raise ValueError('Original participant footprint left authored sidewalk')
-        rlo,rhi=rider[0]-re[0],rider[0]+re[0]
-        plo,phi=ped[0]-pe[0],ped[0]+pe[0]
+        rlo,rhi=rider[0]-rhx,rider[0]+rhx
+        plo,phi=ped[0]-phx,ped[0]+phx
         if overlap is None and rhi>=plo:overlap=i
         if overlap is not None and ahead is None and rlo>phi:ahead=i
         if rhi>=plo and rlo<=phi:
-            gap=max(0,abs(rider[1]-ped[1])-re[1]-pe[1])
+            gap=max(0,abs(rider[1]-ped[1])-rhy-phy)
             minimum_lateral_gap=min(minimum_lateral_gap,gap)
         speed=math.sqrt(sum(v*v for v in velocity))
         if speed<=.05 and pause is None:pause=i

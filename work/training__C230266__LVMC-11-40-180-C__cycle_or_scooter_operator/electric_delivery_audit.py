@@ -11,6 +11,7 @@ import math
 from pathlib import Path
 import re
 import struct
+import xml.etree.ElementTree as ET
 
 from delivery_audit import audit as base_audit, sha, source
 from native.audio_source import RATE, load_pcm, validate_source as validate_microphone_source
@@ -105,17 +106,21 @@ def check_original_pass(rows, measured):
     """Recompute footprint overlap and full pass from original actor boxes."""
     overlap = ahead = None
     for index, row in enumerate(rows):
-        extents = []
+        longitudinal = []
         for actor in ('rider', 'pedestrian'):
             value = row.get(actor + '_bbox_extent_xyz_m')
+            yaw = row.get(actor + '_yaw_deg')
             if (not isinstance(value, list) or len(value) != 3 or
                     any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0
-                        for v in value)):
+                        for v in value) or
+                    type(yaw) not in (int, float) or not math.isfinite(yaw)):
                 raise ValueError('Original electric participant footprint missing: ' + actor)
-            extents.append(value)
+            angle = math.radians(yaw)
+            longitudinal.append(abs(math.cos(angle)) * value[0] +
+                                abs(math.sin(angle)) * value[1])
         rider, pedestrian = row['rider_xyz_m'], row['pedestrian_xyz_m']
-        rlo, rhi = rider[0] - extents[0][0], rider[0] + extents[0][0]
-        plo, phi = pedestrian[0] - extents[1][0], pedestrian[0] + extents[1][0]
+        rlo, rhi = rider[0] - longitudinal[0], rider[0] + longitudinal[0]
+        plo, phi = pedestrian[0] - longitudinal[1], pedestrian[0] + longitudinal[1]
         if overlap is None and rhi >= plo:
             overlap = index
         if overlap is not None and ahead is None and rlo > phi:
@@ -128,15 +133,69 @@ def check_original_pass(rows, measured):
     return overlap, ahead
 
 
-def check_original_sidewalk_footprints(rows):
+def original_sidewalk_bounds(attempt):
+    """Bind the recorded map geometry and Native lane readback to this road."""
+    readback = json.loads(source(attempt, 'sidewalk-map-readback.json').read_text())
+    if (readback.get('source_kind') != 'original_native_map_readback' or
+            readback.get('road_id') != 1 or readback.get('lane_id') != -2 or
+            'sidewalk' not in str(readback.get('lane_type', '')).casefold() or
+            readback.get('rider_device_class_verified') is not False or
+            readback.get('municipal_applicability_verified') is not False):
+        raise ValueError('Original electric Native sidewalk lane readback differs')
+
+    def geometry(path):
+        try:
+            road = ET.parse(path).getroot().find('.//road[@id="1"]')
+            section = road.find('./lanes/laneSection')
+            line = road.find('./planView/geometry')
+            lane_offset = road.find('./lanes/laneOffset')
+            drive = section.find('./right/lane[@id="-1"]')
+            sidewalk = section.find('./right/lane[@id="-2"]')
+            if (len(road.findall('./planView/geometry')) != 1 or
+                    len(road.findall('./lanes/laneSection')) != 1 or
+                    line.find('./line') is None or
+                    drive.get('type') != 'driving' or
+                    sidewalk.get('type') != 'sidewalk' or
+                    lane_offset is None or
+                    any(float(lane_offset.get(key, 'nan')) != 0
+                        for key in ('a', 'b', 'c', 'd'))):
+                raise ValueError('Unexpected road or sidewalk geometry')
+            widths = []
+            for lane in (drive, sidewalk):
+                width = lane.find('./width')
+                if (len(lane.findall('./width')) != 1 or
+                        float(width.get('sOffset', 'nan')) != 0 or
+                        any(float(width.get(key, 'nan')) != 0
+                            for key in ('b', 'c', 'd'))):
+                    raise ValueError('Variable sidewalk lane width')
+                widths.append(float(width.get('a', 'nan')))
+            values = [float(line.get(key, 'nan')) for key in ('x', 'y', 'hdg', 'length')]
+            values += widths
+            if (any(not math.isfinite(value) for value in values) or
+                    values[3] <= 0 or any(value <= 0 for value in widths)):
+                raise ValueError('Invalid sidewalk geometry')
+            return values
+        except (AttributeError, TypeError, ValueError, ET.ParseError) as error:
+            raise ValueError('Original electric sidewalk road source invalid') from error
+
+    authored = geometry(HERE / 'native/authored-road.xodr')
+    recorded = geometry(source(attempt, 'road.xodr'))
+    if any(abs(a - b) > 0.05 for a, b in zip(authored, recorded)):
+        raise ValueError('Original electric sidewalk road differs from authored geometry')
+    x, y, heading, length, driving_width, sidewalk_width = recorded
+    if abs(y) > 0.05 or abs(heading) > 0.001:
+        raise ValueError('Original electric sidewalk road orientation differs')
+    return x, x + length, -driving_width - sidewalk_width, -driving_width
+
+
+def check_original_sidewalk_footprints(rows, attempt):
     """Require both original actor footprints to remain in authored lane -2.
 
     The authored straight road has a 3.5 m right driving lane and a 3.0 m
     sidewalk to its right. The 0.25 m allowance covers actor bounding-box
     origins and waypoint discretization; it is not a legal clearance rule.
     """
-    sidewalk_near_y, sidewalk_far_y = -3.5, -6.5
-    road_start_x, road_end_x = -15.0, 55.0
+    road_start_x, road_end_x, sidewalk_far_y, sidewalk_near_y = original_sidewalk_bounds(attempt)
     tolerance = 0.25
     for index, row in enumerate(rows):
         for actor in ('rider', 'pedestrian'):
@@ -470,7 +529,7 @@ def validate(attempt, case, review_name):
         raise ValueError('Original electric pedestrian start differs from authored sidewalk')
     observed_pause = check_original_motion(actors)
     overlap, full_ahead = check_original_pass(actors, measured)
-    check_original_sidewalk_footprints(actors)
+    check_original_sidewalk_footprints(actors, attempt)
     saved_pause = measured.get('first_rider_pause_frame')
     if saved_pause != observed_pause:
         raise ValueError('Saved electric pause differs from original Native motion')
