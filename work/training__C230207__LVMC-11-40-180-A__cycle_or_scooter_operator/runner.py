@@ -37,6 +37,13 @@ def camera_bytes(image, name, native_frame, width, height):
     return raw
 
 
+def verify_spawned_actor(actor, blueprint, label, role_name):
+    if actor is None or actor.type_id != blueprint.id or actor.parent is not None:
+        raise RuntimeError('Original Native ' + label + ' identity readback failed')
+    if actor.attributes.get('role_name') != role_name:
+        raise RuntimeError('Original Native ' + label + ' role readback failed')
+
+
 def behavior_plan(behavior):
     if behavior not in {'mounted_sidewalk', 'walk_cycle'}:
         raise ValueError('unknown controlled behavior')
@@ -169,6 +176,7 @@ def execute(output_dir, host, port, behavior):
             carla.Location(x=plan['cycle_start_xy_m'][0], y=plan['cycle_start_xy_m'][1], z=1),
             carla.Rotation(yaw=0)))
         owned.append(bicycle)
+        verify_spawned_actor(bicycle, bicycle_bp, 'bicycle', 'c230207_human_bicycle_subject')
         operator = None
         if behavior == 'walk_cycle':
             walker_bp = blueprints.find('walker.pedestrian.0001')
@@ -177,6 +185,7 @@ def execute(output_dir, host, port, behavior):
                 carla.Location(x=plan['operator_start_xy_m'][0], y=plan['operator_start_xy_m'][1], z=1),
                 carla.Rotation(yaw=0)))
             owned.append(operator)
+            verify_spawned_actor(operator, walker_bp, 'walker', 'c230207_dismounted_operator')
         (output / 'restriction-context.json').write_text(json.dumps({
             'rider_class': 'human_propelled_bicycle', 'blueprint_id': bicycle.type_id,
             'wheel_characteristics_reviewed': False,

@@ -2,7 +2,7 @@ import unittest
 from geometry import SIGN_NAME, check as geometry_check, open_drive
 from runner import (behavior_plan, bicycle_blueprint, camera_bytes,
                     check as runner_check, cleanup_native_attempt, survey,
-                    validate_camera_plan)
+                    validate_camera_plan, verify_spawned_actor)
 
 
 class FakeCarla:
@@ -42,6 +42,25 @@ class FakeWorld:
 
 
 class NativeDraft(unittest.TestCase):
+    def test_spawned_actor_identity_and_role(self):
+        blueprint = type('Blueprint', (), {'id': 'vehicle.bh.crossbike'})()
+        actor = type('Actor', (), {'type_id': blueprint.id, 'parent': None,
+                                   'attributes': {'role_name': 'c230207_human_bicycle_subject'}})()
+        verify_spawned_actor(actor, blueprint, 'bicycle', 'c230207_human_bicycle_subject')
+        with self.assertRaisesRegex(RuntimeError, 'identity readback failed'):
+            verify_spawned_actor(None, blueprint, 'bicycle', 'c230207_human_bicycle_subject')
+        actor.type_id = 'vehicle.other'
+        with self.assertRaisesRegex(RuntimeError, 'identity readback failed'):
+            verify_spawned_actor(actor, blueprint, 'bicycle', 'c230207_human_bicycle_subject')
+        actor.type_id = blueprint.id
+        actor.parent = object()
+        with self.assertRaisesRegex(RuntimeError, 'identity readback failed'):
+            verify_spawned_actor(actor, blueprint, 'bicycle', 'c230207_human_bicycle_subject')
+        actor.parent = None
+        actor.attributes['role_name'] = 'wrong'
+        with self.assertRaisesRegex(RuntimeError, 'role readback failed'):
+            verify_spawned_actor(actor, blueprint, 'bicycle', 'c230207_human_bicycle_subject')
+
     def test_original_camera_profile_and_payload(self):
         profile = [{'name': name, 'width': width, 'height': height, 'fov_deg': 75}
                    for name, width, height, *_ in __import__('runner').CAMERAS]
