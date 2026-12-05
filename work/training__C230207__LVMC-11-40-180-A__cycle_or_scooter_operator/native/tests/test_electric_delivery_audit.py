@@ -1,24 +1,65 @@
 """Independent electric acceptance gate tests using synthetic review metadata."""
 import unittest
+import xml.etree.ElementTree as ET
 
 from electric_delivery_audit import (ASSIGNMENT, case_identity,
                                      check_candidate_source,
                                      check_mounted_pose_geometry,
                                      check_original_device_footprint,
+                                     check_original_operator_footprint,
                                      check_original_sidewalk_source,
                                      check_operator_association,
                                      check_saved_motion_continuity,
                                      check_saved_vertical_continuity,
                                      review_original)
-from geometry import open_drive
+from geometry import SIGN_NAME, open_drive
 
 
 class ElectricDeliveryAuditTests(unittest.TestCase):
+    def test_original_operator_and_device_moving_footprints_coincide(self):
+        context = {'sidewalk_xy_m': [[-2, -1], [2, -1], [2, 1], [-2, 1]]}
+        row = {'rider_xy_m': [0, 0], 'velocity_xy_mps': [1, 0],
+               'rider_yaw_deg': 0, 'device_bbox_extent_xyz_m': [.5, .2, .4],
+               'device_bbox_center_xyz_m': [0, 0, .4],
+               'operator_xy_m': [0, 0], 'operator_velocity_xy_mps': [1, 0],
+               'operator_yaw_deg': 0, 'operator_bbox_extent_xyz_m': [.3, .2, .9],
+               'operator_bbox_center_xyz_m': [0, 0, .9]}
+        self.assertEqual(check_original_operator_footprint([row] * 600, context)
+                         ['paired_moving_full_footprint_sidewalk_frames'], 600)
+        for changed in ({'operator_xy_m': [0, .9]},
+                        {'operator_bbox_center_xyz_m': [0, .9, .9]},
+                        {'operator_yaw_deg': 90,
+                         'operator_bbox_extent_xyz_m': [1.1, .2, .9]},
+                        {'operator_velocity_xy_mps': [0, 0]}):
+            with self.subTest(changed=changed), self.assertRaisesRegex(
+                    ValueError, 'never moving fully on sidewalk together'):
+                check_original_operator_footprint([{**row, **changed}] * 600, context)
+        with self.assertRaisesRegex(ValueError, 'operator footprint source missing'):
+            check_original_operator_footprint(
+                [{**row, 'operator_bbox_center_xyz_m': [float('nan'), 0, .9]}] * 600,
+                context)
+
     def test_original_sidewalk_polygon_is_bound_to_recorded_road(self):
         polygon = [[-60, -6.5], [60, -6.5], [60, -3.5], [-60, -3.5]]
-        context = {'sidewalk_xy_m': polygon}
-        self.assertEqual(check_original_sidewalk_source(context, open_drive())
-                         ['sidewalk_lane_id'], -2)
+        survey = [{'requested_x_m': x, 'native_xyz_m': [x, -5, 0],
+                   'road_id': 1, 'lane_id': -2} for x in (-40, 0, 40)]
+        sign = ET.fromstring(open_drive()).find('road/signals/signal').attrib
+        context = {'sidewalk_xy_m': polygon, 'native_sidewalk_survey': survey,
+                   'sign_id': '100', 'sign_text': SIGN_NAME, 'sign_x_m': -55,
+                   'sign_orientation': 'positive_s', 'native_sign_survey': sign}
+        joined = check_original_sidewalk_source(context, open_drive())
+        self.assertEqual(joined['native_waypoints_checked'], 3)
+        self.assertTrue(joined['native_sign_readback_joined'])
+        for changed in ({'lane_id': -1}, {'road_id': 2},
+                        {'native_xyz_m': [0, -3, 0]},
+                        {'requested_x_m': 1}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                check_original_sidewalk_source(
+                    {**context, 'native_sidewalk_survey':
+                     [survey[0], {**survey[1], **changed}, survey[2]]}, open_drive())
+        with self.assertRaises(ValueError):
+            check_original_sidewalk_source(
+                {**context, 'native_sidewalk_survey': survey[:2]}, open_drive())
         with self.assertRaises(ValueError):
             check_original_sidewalk_source(
                 {'sidewalk_xy_m': [[x, y + .25] for x, y in polygon]}, open_drive())
@@ -36,6 +77,19 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_original_sidewalk_source(context,
                                            open_drive().replace('Fremont Street', 'Other Street'))
+        for changed in ({'sign_id': '101'}, {'sign_text': 'NO BICYCLES'},
+                        {'sign_x_m': -54}, {'sign_orientation': 'negative_s'},
+                        {'native_sign_survey': None},
+                        {'native_sign_survey': {**sign, 'id': '101'}},
+                        {'native_sign_survey': {**sign, 's': '26'}},
+                        {'native_sign_survey': {**sign, 'name': 'NO BICYCLES'}}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                check_original_sidewalk_source({**context, **changed}, open_drive())
+        for changed in (('s="25"', 's="26"'),
+                        ('type="sidewalk_cycle_prohibition"', 'type="other"')):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                check_original_sidewalk_source(
+                    context, open_drive().replace(*changed))
 
     def test_original_rotated_device_footprint_requires_full_sidewalk_occupancy(self):
         context = {'sidewalk_xy_m': [[-2, -1], [2, -1], [2, 1], [-2, 1]]}

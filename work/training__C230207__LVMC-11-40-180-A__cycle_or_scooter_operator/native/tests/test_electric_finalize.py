@@ -250,7 +250,9 @@ class ElectricFinalizeTests(unittest.TestCase):
                         rider_yaw_deg=0.0,
                         device_bbox_extent_xyz_m=[0.8, 0.3, 0.5],
                         device_bbox_center_xyz_m=[0.0, 0.0, 0.5],
-                        operator_bbox_extent_xyz_m=[0.3, 0.25, 0.9])
+                        operator_bbox_extent_xyz_m=[0.3, 0.25, 0.9],
+                        operator_bbox_center_xyz_m=[0.0, 0.0, 0.9],
+                        operator_yaw_deg=0.0)
         self.write_sources()
         result = validate_electric_recording(self.root)
         self.assertEqual(result['operator_actor_id'], 43)
@@ -297,7 +299,10 @@ class ElectricFinalizeTests(unittest.TestCase):
                              ('operator_velocity_xy_mps', [float('inf'), 0]),
                              ('operator_bbox_extent_xyz_m', [0, 0.25, 0.9]),
                              ('operator_bbox_extent_xyz_m', [float('nan'), 0.25, 0.9]),
-                             ('operator_bbox_extent_xyz_m', [0.3, 0.25])):
+                             ('operator_bbox_extent_xyz_m', [0.3, 0.25]),
+                             ('operator_bbox_center_xyz_m', [float('nan'), 0, .9]),
+                             ('operator_bbox_center_xyz_m', [0, 0]),
+                             ('operator_yaw_deg', float('nan'))):
             with self.subTest(field=field):
                 self.write_sources()
                 poses = self.root / 'bicycle-poses.jsonl'

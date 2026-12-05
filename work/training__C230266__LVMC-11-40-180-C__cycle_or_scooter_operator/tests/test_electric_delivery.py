@@ -60,6 +60,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         write_json(self.root / 'sidewalk-map-readback.json', {
             'source_kind': 'original_native_map_readback', 'road_id': 1,
             'lane_id': -2, 'lane_type': 'Sidewalk',
+            'waypoint_xyz_m': [0, -5, 0],
             'rider_device_class_verified': False,
             'municipal_applicability_verified': False})
         mount_source = self.root / 'reviewed-mount.json'
@@ -242,6 +243,16 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Native sidewalk lane readback differs'):
             self.check()
 
+    def test_rejects_native_sidewalk_waypoint_outside_recorded_road(self):
+        path = self.root / 'sidewalk-map-readback.json'
+        original = json.loads(path.read_text())
+        for waypoint in (None, [2, -5, 0], [0, -3, 0],
+                         [0, -7, 0], [0, -5, float('nan')]):
+            with self.subTest(waypoint=waypoint):
+                write_json(path, {**original, 'waypoint_xyz_m': waypoint})
+                with self.assertRaisesRegex(ValueError, 'waypoint differs from road'):
+                    self.check()
+
     def test_rejects_changed_original_road_identity_and_station(self):
         road = self.root / 'road.xodr'
         authored = road.read_text()
@@ -257,6 +268,27 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                 self.assertIn(old, authored)
                 road.write_text(authored.replace(old, new, 1))
                 with self.assertRaisesRegex(ValueError, 'road source invalid'):
+                    self.check()
+
+    def test_rejects_changed_original_lane_topology(self):
+        road = self.root / 'road.xodr'
+        authored = road.read_text()
+        changes = (
+            ('<left><lane id="1" type="driving"',
+             '<left><lane id="1" type="sidewalk"'),
+            ('<center><lane id="0" type="none"',
+             '<center><lane id="0" type="driving"'),
+            ('<right><lane id="-1" type="driving"',
+             '<right><lane id="-1" type="sidewalk"'),
+            ('</right>', '<lane id="-3" type="sidewalk"/></right>'),
+            ('<left><lane id="1" type="driving" level="false"><width sOffset="0" a="3.5"',
+             '<left><lane id="1" type="driving" level="false"><width sOffset="0" a="4.0"'),
+        )
+        for old, new in changes:
+            with self.subTest(change=old):
+                self.assertIn(old, authored)
+                road.write_text(authored.replace(old, new, 1))
+                with self.assertRaises(ValueError):
                     self.check()
 
     def test_rejects_missing_or_detached_mounted_operator(self):

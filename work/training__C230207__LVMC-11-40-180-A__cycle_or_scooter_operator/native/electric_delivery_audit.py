@@ -9,6 +9,7 @@ from delivery_audit import (VIEWS, SOURCES, check_sealed_sources, decode,
                             require, sha, source)
 from electric_finalize import validate_electric_recording
 from electric_runner import selected_behavior_plan
+from geometry import SIGN_NAME
 from measure import inside, measure, valid_polygon
 
 
@@ -54,10 +55,43 @@ def check_original_sidewalk_source(context, road_text):
                     for point, target in zip(polygon,
                         ((-60, -6.5), (60, -6.5), (60, -3.5), (-60, -3.5)))),
                 'Original electric sidewalk polygon differs from road source')
+        survey = context.get('native_sidewalk_survey')
+        require(isinstance(survey, list) and len(survey) == 3,
+                'Original electric Native sidewalk waypoint survey missing')
+        for row, expected_x in zip(survey, (-40, 0, 40)):
+            xyz = row.get('native_xyz_m')
+            require(type(row.get('requested_x_m')) in (int, float) and
+                    row['requested_x_m'] == expected_x and
+                    row.get('road_id') == 1 and row.get('lane_id') == -2 and
+                    isinstance(xyz, list) and len(xyz) == 3 and
+                    all(type(value) in (int, float) and math.isfinite(value)
+                        for value in xyz) and
+                    abs(xyz[0] - expected_x) <= 1 and abs(xyz[1] + 5) <= 1 and
+                    inside(xyz[:2], polygon),
+                    'Original electric Native sidewalk waypoint survey differs')
+        signs = road.findall('signals/signal')
+        require(len(signs) == 1, 'Original electric sign source differs')
+        sign = signs[0].attrib
+        require(all(sign.get(key) == value for key, value in
+                    (('id', '100'), ('name', SIGN_NAME), ('orientation', '+'),
+                     ('type', 'sidewalk_cycle_prohibition'),
+                     ('subtype', 'bicycle_ebicycle_escooter'))) and
+                float(sign.get('s')) == 25 and float(sign.get('t')) == -6.2 and
+                context.get('sign_id') == sign['id'] and
+                context.get('sign_text') == sign['name'] and
+                context.get('sign_orientation') == 'positive_s' and
+                context.get('sign_x_m') == -55,
+                'Original electric sign source or context differs')
+        native_sign = context.get('native_sign_survey')
+        require(isinstance(native_sign, dict) and
+                all(native_sign.get(key) == sign.get(key) for key in
+                    ('id', 'name', 'orientation', 'type', 'subtype', 's', 't')),
+                'Original electric Native sign survey differs')
     except (ET.ParseError, TypeError, AttributeError, ValueError) as error:
         raise ValueError('Original electric sidewalk road or polygon source invalid') from error
     return {'road_id': 1, 'sidewalk_lane_id': -2, 'sidewalk_width_m': 3.0,
-            'survey_polygon_xy_m': polygon}
+            'survey_polygon_xy_m': polygon, 'native_waypoints_checked': 3,
+            'native_sign_readback_joined': True}
 
 
 def check_original_device_footprint(poses, context):
@@ -96,6 +130,47 @@ def check_original_device_footprint(poses, context):
             'Original electric device never moving with full footprint on sidewalk')
     return {'device_footprint_fully_on_sidewalk_frames': fully_inside,
             'device_moving_fully_on_sidewalk_frames': moving_inside}
+
+
+def check_original_operator_footprint(poses, context):
+    """Require one moving original frame with both full footprints on sidewalk."""
+    polygon = context.get('sidewalk_xy_m')
+    require(valid_polygon(polygon) and len(poses) == 600,
+            'Original electric operator sidewalk source incomplete')
+    paired_moving_inside = 0
+    for row in poses:
+        inside_flags = []
+        moving_flags = []
+        for prefix, position_key, velocity_key in (
+                ('device', 'rider_xy_m', 'velocity_xy_mps'),
+                ('operator', 'operator_xy_m', 'operator_velocity_xy_mps')):
+            center = row.get(position_key)
+            velocity = row.get(velocity_key)
+            extent = row.get(prefix + '_bbox_extent_xyz_m')
+            offset = row.get(prefix + '_bbox_center_xyz_m')
+            yaw = row.get('rider_yaw_deg' if prefix == 'device' else 'operator_yaw_deg')
+            require(isinstance(center, list) and len(center) == 2 and
+                    all(type(v) in (int, float) and math.isfinite(v) for v in center) and
+                    isinstance(velocity, list) and len(velocity) == 2 and
+                    all(type(v) in (int, float) and math.isfinite(v) for v in velocity) and
+                    isinstance(extent, list) and len(extent) == 3 and
+                    all(type(v) in (int, float) and math.isfinite(v) and v > 0 for v in extent) and
+                    isinstance(offset, list) and len(offset) == 3 and
+                    all(type(v) in (int, float) and math.isfinite(v) for v in offset) and
+                    type(yaw) in (int, float) and math.isfinite(yaw),
+                    'Original electric ' + prefix + ' footprint source missing')
+            angle = math.radians(yaw)
+            cosine, sine = math.cos(angle), math.sin(angle)
+            corners = [(center[0] + (offset[0] + x) * cosine - (offset[1] + y) * sine,
+                        center[1] + (offset[0] + x) * sine + (offset[1] + y) * cosine)
+                       for x in (-extent[0], extent[0])
+                       for y in (-extent[1], extent[1])]
+            inside_flags.append(all(inside(corner, polygon) for corner in corners))
+            moving_flags.append(math.hypot(*velocity) > .25)
+        paired_moving_inside += all(inside_flags) and all(moving_flags)
+    require(paired_moving_inside > 0,
+            'Original electric operator and device never moving fully on sidewalk together')
+    return {'paired_moving_full_footprint_sidewalk_frames': paired_moving_inside}
 
 
 def case_identity(case):
@@ -314,6 +389,7 @@ def audit(attempt, case):
     trace = [json.loads(line) for line in paths['trace.jsonl'].read_text().splitlines()]
     poses = [json.loads(line) for line in paths['bicycle-poses.jsonl'].read_text().splitlines()]
     footprint = check_original_device_footprint(poses, context)
+    operator_footprint = check_original_operator_footprint(poses, context)
     require(len(trace) == len(poses) == 600 and all(
         trace[i].get('frame') == poses[i].get('native_frame') and
         abs(trace[i].get('time_s', -1) - poses[i]['time_s']) < 1e-6
@@ -346,7 +422,8 @@ def audit(attempt, case):
             'checks': ['native_source', 'all_participants', 'device_footprint', 'time_join',
                        'full_video_decode', 'actual_pixels', 'physical_completion'],
             'electric_asset_binding': binding, 'source_sha256': source_hashes,
-            'device_footprint': footprint, 'sidewalk_source': sidewalk_source,
+            'device_footprint': footprint, 'operator_footprint': operator_footprint,
+            'sidewalk_source': sidewalk_source,
             'candidate_source': candidate_source,
             'video_decode': videos, 'review_sha256': sha(review_path),
             'legal_verdict_claimed': False}

@@ -164,6 +164,10 @@ def original_sidewalk_bounds(attempt):
             section = road.find('./lanes/laneSection')
             line = road.find('./planView/geometry')
             lane_offset = road.find('./lanes/laneOffset')
+            left_lanes = section.findall('./left/lane')
+            center_lanes = section.findall('./center/lane')
+            right_lanes = section.findall('./right/lane')
+            left = section.find('./left/lane[@id="1"]')
             drive = section.find('./right/lane[@id="-1"]')
             sidewalk = section.find('./right/lane[@id="-2"]')
             if (road.get('name') != 'C230266_road' or
@@ -176,6 +180,12 @@ def original_sidewalk_bounds(attempt):
                     float(section.get('s', 'nan')) != 0 or
                     float(lane_offset.get('s', 'nan')) != 0 or
                     line.find('./line') is None or
+                    [(lane.get('id'), lane.get('type')) for lane in left_lanes] !=
+                    [('1', 'driving')] or
+                    [(lane.get('id'), lane.get('type')) for lane in center_lanes] !=
+                    [('0', 'none')] or
+                    [(lane.get('id'), lane.get('type')) for lane in right_lanes] !=
+                    [('-1', 'driving'), ('-2', 'sidewalk')] or
                     drive.get('type') != 'driving' or
                     sidewalk.get('type') != 'sidewalk' or
                     lane_offset is None or
@@ -183,7 +193,7 @@ def original_sidewalk_bounds(attempt):
                         for key in ('a', 'b', 'c', 'd'))):
                 raise ValueError('Unexpected road or sidewalk geometry')
             widths = []
-            for lane in (drive, sidewalk):
+            for lane in (left, drive, sidewalk):
                 width = lane.find('./width')
                 if (len(lane.findall('./width')) != 1 or
                         float(width.get('sOffset', 'nan')) != 0 or
@@ -204,9 +214,17 @@ def original_sidewalk_bounds(attempt):
     recorded = geometry(source(attempt, 'road.xodr'))
     if any(abs(a - b) > 0.05 for a, b in zip(authored, recorded)):
         raise ValueError('Original electric sidewalk road differs from authored geometry')
-    x, y, heading, length, driving_width, sidewalk_width = recorded
+    x, y, heading, length, left_width, driving_width, sidewalk_width = recorded
     if abs(y) > 0.05 or abs(heading) > 0.001:
         raise ValueError('Original electric sidewalk road orientation differs')
+    waypoint = readback.get('waypoint_xyz_m')
+    if (not isinstance(waypoint, list) or len(waypoint) != 3 or
+            any(type(value) not in (int, float) or not math.isfinite(value)
+                for value in waypoint) or
+            abs(waypoint[0]) > 1 or abs(waypoint[1] + 5) > 1 or
+            not x <= waypoint[0] <= x + length or
+            not -driving_width - sidewalk_width <= waypoint[1] <= -driving_width):
+        raise ValueError('Original electric Native sidewalk waypoint differs from road')
     return x, x + length, -driving_width - sidewalk_width, -driving_width
 
 

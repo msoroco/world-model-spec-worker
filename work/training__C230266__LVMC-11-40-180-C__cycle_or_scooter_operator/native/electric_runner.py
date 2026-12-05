@@ -564,6 +564,9 @@ def execute(config, output_dir, host, port):
         (output/'sidewalk-map-readback.json').write_text(json.dumps({
             'source_kind':'original_native_map_readback', 'road_id':sidewalk.road_id,
             'lane_id':sidewalk.lane_id, 'lane_type':str(sidewalk.lane_type),
+            'waypoint_xyz_m':[sidewalk.transform.location.x,
+                              sidewalk.transform.location.y,
+                              sidewalk.transform.location.z],
             'rider_device_class_verified':False,
             'municipal_applicability_verified':False}, indent=2)+'\n')
         library = world.get_blueprint_library()
