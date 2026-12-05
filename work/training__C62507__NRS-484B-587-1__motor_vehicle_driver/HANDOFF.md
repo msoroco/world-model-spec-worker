@@ -1,0 +1,5 @@
+# C62507 controlled-access exit supplement
+
+Current frozen candidate catalog grounds C62507 for NRS-484B-587-1, permits motor_vehicle_driver, and allocates it to no set. This full-train supplement covers the from-highway exit branch that C228131 enter_road cannot realize. Two 600-frame requested exit modes and source-bound Native acquisition, finalization and comparison modules were copied from the C228131 unselected prototype. Twenty CPU candidate tests pass (`exit-candidate-tests.log`, SHA-256 e3ded3b8d1a4b189262d688d12d68c3f29c9adb52684a42275d3fd9c1b242b17). These are construction and diagnostic proofs only; there is no selected manifest, public compatibility receipt, original Native motion, official-device authority, physical acceptance or legal verdict.
+
+Next: bind the reviewed supplemental assignment; author primary and three distinct offline and public-tested fallbacks for each exit case, signed measurement contracts and fixture recipes; run saved processing, independent delivery/comparison audits, exact strict gate and queue build. Keep C228131 entry package unchanged until its own strict gate passes.
