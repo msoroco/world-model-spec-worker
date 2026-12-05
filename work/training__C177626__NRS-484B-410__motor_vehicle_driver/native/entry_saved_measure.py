@@ -33,7 +33,7 @@ def measure(actors_path, frame_map_path, source_review_path, manifest_path, outp
     if original_attempt is not None:
         attempt = Path(original_attempt).resolve()
         expected_files = {'private-entry-actors.jsonl': actors_path,
-                          'video_frames.jsonl': frame_map_path,
+                          'entry-camera-frames.jsonl': frame_map_path,
                           'private-entry-review.json': source_review_path}
         if any((attempt / name).resolve() != path for name, path in expected_files.items()):
             raise ValueError('Entry measurement sources differ from original attempt')

@@ -20,7 +20,7 @@ NATIVE_FILES = (
     "entry_construction.py", "entry_geometry.py", "entry_controller.py",
     "entry_native_core.py", "entry_native_runner.py", "entry_capture_audit.py",
     "entry_capture_media_audit.py", "entry_media_audit.py", "entry_boundary.py",
-    "entry_saved_measure.py",
+    "entry_saved_measure.py", "finalize.py",
     "bridge_entry_source.py",
 )
 
@@ -112,10 +112,10 @@ def build() -> dict:
     write(HERE / "case-plan.json", plan)
 
     for name in NATIVE_FILES:
-        raw = (ORIGINAL / "native" / name).read_bytes()
         target = HERE / "native" / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(raw)
+        if not target.exists():
+            target.write_bytes((ORIGINAL / "native" / name).read_bytes())
 
     recording = {
         "channels": [{"name": name, "unit": "structured", "sampling_rate_hz": 20,
@@ -130,6 +130,29 @@ def build() -> dict:
         "context_inputs": [],
         "limitations": ["Authored geometry and synthetic CPU evidence do not establish Nevada highway status, Native motion or legal safety."],
     }
+    proposals = {
+        "cell_id": "C177626", "actor": "motor_vehicle_driver",
+        "status": "draft", "sweep_specs": [], "sweeps_expanded": True,
+        "cases": [{"case_id": AID + "__baseline", "target_law_id": None,
+                   "target_type": "baseline",
+                   "rationale": "Record the authored private-way and highway setting before selecting an entry-gap probe.",
+                   "variable_assignments": {},
+                   "unresolved_judgment_calls": ["Nevada public highway", "with safety"],
+                   "recording_description": recording}] + [
+            {"case_id": case_id, "target_law_id": law["id"],
+             "target_type": "boundary_probe",
+             "rationale": "Request a measured entry under the " + condition + " traffic origin; the legal safety conclusion remains source review.",
+             "variable_assignments": {"traffic_origin": {"kind": "world_setup",
+                                                    "value": condition}},
+             "unresolved_judgment_calls": ["Nevada public highway", "with safety"],
+             "paired_probe_id": "entry_observed_gap_pair",
+             "deliberate_differences": ["traffic_origin"],
+             "probe": {"primary_variable": "measured entry event and observed traffic gap",
+                       "comparison_or_standard": "separate independent pre-movement safety review",
+                       "target_value_or_branch": condition},
+             "recording_description": recording}
+            for case_id, condition in zip(ids, CONDITIONS)]}
+    write(HERE / "proposals/cases.json", proposals)
     manifest = {
         "format": "worker-execution-manifest", "assignment_id": AID,
         "runtime_manifest_sha256": digest(REPO / "runtime/SOURCE-MANIFEST.json"),
@@ -141,6 +164,36 @@ def build() -> dict:
                  "candidate_risk": {"status": "physical",
                      "reason": "Original roadway designation, source cameras, vehicle path and independent safety review pending."},
                  "candidates": []}
+        measurements = ("entry_boundary_event", "pre_movement_safety_review",
+                        "highway_context", "parking_exception_context")
+        source_files = ("private-entry-actors.jsonl", "entry-camera-frames.jsonl",
+                        "private-entry-review.json", "entry-boundary-manifest.json",
+                        "private-origin-source.txt", "public-highway-source.txt",
+                        "boundary.json", "pre-movement-review.json")
+        contract = {
+            "format": "worker-measurement-contract", "case_id": case_id,
+            "requirements": [{"disposition_index": index,
+                              "requirement": disposition["requirement"],
+                              "source": disposition["source"],
+                              "output_key": measurements[index],
+                              "method": measurements[index],
+                              "value_type": "object",
+                              "kind": "measured" if index < 2 else "sourced_context",
+                              "inputs": list(source_files)}
+                             for index, disposition in enumerate(plan["requirement_dispositions"])],
+            "negative": {"remove": ["public-highway-source.txt"],
+                         "error_contains": "Missing required source: public-highway-source.txt"},
+        }
+        contract_path = HERE / "draft-exact" / condition / "measurement-contract.json"
+        write(contract_path, contract)
+        entry["measurement_contract"] = str(contract_path.relative_to(HERE))
+        entry["measurement_procedure"] = {"entrypoint": "native/finalize.py"}
+        recipe_path = HERE / ("diagnostic-" + condition + "-recipe.json")
+        if recipe_path.is_file():
+            entry["fixture_recipe"] = str(recipe_path.relative_to(REPO))
+        entry["native_handoff"] = {"python_env_var": "CARLA_PYTHON",
+                                   "host_env_var": "CARLA_HOST",
+                                   "port_env_var": "CARLA_PORT"}
         for candidate in CANDIDATES:
             config = json.loads((ORIGINAL / "entry-construction-draft" /
                                  f"{condition}-{candidate}.json").read_text())
@@ -150,6 +203,7 @@ def build() -> dict:
             config["source_packets"] = []
             config["case"] = {"case_id": case_id}
             config["recording_description"] = recording
+            config["rate_hz"] = 20
             config["physical_completion"] = {
                 "criterion": "travel_progress", "minimum_progress_m": 20,
                 "completion_goal_method": "Engineering route progress from original positions; no statutory cutoff.",
@@ -212,7 +266,7 @@ if __name__ == "__main__":
                 "case_id": case_id, "law_id": law["id"], "cell_id": "C177626",
                 "actor": "motor_vehicle_driver", "entrypoint": "runner.py",
                 "files": files, "recording_description": recording,
-                "measurement_plan": {"entrypoint": "native/entry_saved_measure.py",
+                "measurement_plan": {"entrypoint": "native/finalize.py",
                                      "required_sources": ["overview", "approach", "reference_corner", "driver_reference"]},
                 "static_checks": ["authored entry route", "600 frames at 20 Hz", "four source cameras"],
                 "termination_rules": ["600 frames", "destroy actors and restore world"],
