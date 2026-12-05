@@ -84,13 +84,25 @@ def bind_electric(attempt, item):
                  'electric_motor_power_reviewed'))):
         raise ValueError('Electric source rows or independent class/type/power review missing')
     receipt = item.get('delivery_receipt')
+    measured = item['result']['measured_values']
+    microphone = json.loads((Path(attempt) / 'pedestrian-microphone.json').read_text())
     if (not isinstance(receipt, dict) or
             receipt.get('auditor_sha256') != sha(ROOT / 'electric_delivery_audit.py') or
             receipt.get('electric_source_reviewed') is not True or
             receipt.get('human_review_sha256') != sha(Path(attempt) / item['review_name']) or
             receipt.get('electric_source_binding', {}).get('electric_evidence_sha256') != sha(path) or
             receipt.get('electric_source_binding', {}).get('blueprint_id') != evidence['blueprint_id'] or
-            receipt.get('electric_source_binding', {}).get('source_hashes') != evidence['source_hashes']):
+            receipt.get('electric_source_binding', {}).get('source_hashes') != evidence['source_hashes'] or
+            receipt.get('electric_source_binding', {}).get('original_footprint_overlap_frame') !=
+            measured.get('first_footprint_overlap_frame') or
+            receipt.get('electric_source_binding', {}).get('original_full_ahead_frame') !=
+            measured.get('first_full_ahead_frame') or
+            receipt.get('electric_source_binding', {}).get('observed_microphone_pulse_frame') !=
+            measured.get('first_microphone_pulse_video_frame_approx') or
+            receipt.get('electric_source_binding', {}).get('pedestrian_actor_id') !=
+            measured.get('pedestrian_id') or
+            receipt.get('electric_source_binding', {}).get('original_microphone_pcm_sha256') !=
+            microphone.get('pcm_sha256')):
         raise ValueError('Individual electric delivery receipt lacks original source binding')
     return sha(path)
 

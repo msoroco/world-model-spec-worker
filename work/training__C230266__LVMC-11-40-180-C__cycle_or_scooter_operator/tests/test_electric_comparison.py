@@ -108,6 +108,8 @@ class ElectricComparisonChecks(unittest.TestCase):
                       'electric_device_evidence_sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
             review_path = attempt / 'review.json'
             review_path.write_text(json.dumps(review))
+            microphone = {'pedestrian_id': 9, 'pcm_sha256': 'e' * 64}
+            (attempt / 'pedestrian-microphone.json').write_text(json.dumps(microphone))
             receipt = {'auditor_sha256': hashlib.sha256(
                            (PACKAGE / 'electric_delivery_audit.py').read_bytes()).hexdigest(),
                        'electric_source_reviewed': True,
@@ -115,12 +117,28 @@ class ElectricComparisonChecks(unittest.TestCase):
                        'electric_source_binding': {
                            'electric_evidence_sha256': review['electric_device_evidence_sha256'],
                            'blueprint_id': 'vehicle.custom.ebike',
-                           'source_hashes': dict(evidence['source_hashes'])}}
-            item = {'config': config, 'result': {'measured_values': {'rider_id': 7}},
+                           'source_hashes': dict(evidence['source_hashes']),
+                           'original_footprint_overlap_frame': 350,
+                           'original_full_ahead_frame': 400,
+                           'observed_microphone_pulse_frame': 80,
+                           'pedestrian_actor_id': 9,
+                           'original_microphone_pcm_sha256': 'e' * 64}}
+            measured = {'rider_id': 7, 'pedestrian_id': 9,
+                        'first_footprint_overlap_frame': 350,
+                        'first_full_ahead_frame': 400,
+                        'first_microphone_pulse_video_frame_approx': 80}
+            item = {'config': config, 'result': {'measured_values': measured},
                     'actors': [{'rider_id': 7, 'rider_device_blueprint': 'vehicle.custom.ebike'}],
                     'review': review, 'review_name': 'review.json',
                     'delivery_receipt': receipt}
             self.assertEqual(bind_electric(attempt, item), item['review']['electric_device_evidence_sha256'])
+            no_signal = {**measured, 'first_microphone_pulse_video_frame_approx': None}
+            no_signal_receipt = {**receipt, 'electric_source_binding': {
+                **receipt['electric_source_binding'], 'observed_microphone_pulse_frame': None}}
+            self.assertEqual(bind_electric(attempt, {**item,
+                'result': {'measured_values': no_signal},
+                'delivery_receipt': no_signal_receipt}),
+                item['review']['electric_device_evidence_sha256'])
             with self.assertRaisesRegex(ValueError, 'source rows'):
                 bind_electric(attempt, {**item, 'actors': [{'rider_id': 8,
                     'rider_device_blueprint': 'vehicle.custom.ebike'}]})
@@ -136,6 +154,15 @@ class ElectricComparisonChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'delivery receipt'):
                 bind_electric(attempt, {**item, 'delivery_receipt': {
                     **receipt, 'human_review_sha256': '0' * 64}})
+            for key in ('original_footprint_overlap_frame', 'original_full_ahead_frame',
+                        'observed_microphone_pulse_frame', 'pedestrian_actor_id',
+                        'original_microphone_pcm_sha256'):
+                with self.subTest(receipt_field=key):
+                    changed = {**receipt['electric_source_binding'], key: (
+                        'f' * 64 if key == 'original_microphone_pcm_sha256' else 500)}
+                    with self.assertRaisesRegex(ValueError, 'delivery receipt'):
+                        bind_electric(attempt, {**item, 'delivery_receipt': {
+                            **receipt, 'electric_source_binding': changed}})
 
 
 if __name__ == '__main__':

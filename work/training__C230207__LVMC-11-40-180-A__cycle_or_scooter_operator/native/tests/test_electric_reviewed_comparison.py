@@ -26,7 +26,9 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                         'review_sha256': comparison['fixed_review_sha256']},
                     'candidate_source': {'candidate_id': 'primary'},
                     'review_sha256': 'b' * 64,
-                    'video_decode': {row['name']: {'sha256': 'c' * 64}
+                    'source_sha256': {name: 'd' * 64 for name in MODULE.SOURCES},
+                    'video_decode': {row['name']: {'sha256': 'c' * 64,
+                                                  'first_frame_rgb_sha256': 'e' * 64}
                                      for row in MODULE.CAMERAS}}
         return comparison, [receipt(case) for case in cases]
 
@@ -40,6 +42,9 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                 self.assertTrue(result['passed'])
                 self.assertTrue(result['native_executed'])
                 self.assertEqual(result['case_ids'], [row['case_id'] for row in receipts])
+                self.assertEqual(result['original_source_sha256'],
+                                 [row['source_sha256'] for row in receipts])
+                self.assertEqual(len(result['first_frame_rgb_sha256']), 2)
                 self.assertEqual(individual.call_count, 2)
                 self.assertFalse(result['legal_verdict_claimed'])
                 with patch.object(MODULE, 'audit', return_value={
@@ -62,6 +67,36 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                         MODULE, 'electric_delivery_audit', side_effect=[receipts[0], changed_candidate]):
                     with self.assertRaisesRegex(ValueError, 'fixed candidate differs'):
                         MODULE.audit_reviewed('walk', 'ride', kind)
+                missing_source = {**receipts[1], 'source_sha256': {}}
+                with patch.object(MODULE, 'audit', return_value=comparison), patch.object(
+                        MODULE, 'electric_delivery_audit', side_effect=[receipts[0], missing_source]):
+                    with self.assertRaisesRegex(ValueError, 'original source hashes missing'):
+                        MODULE.audit_reviewed('walk', 'ride', kind)
+                missing_pixels = {**receipts[1], 'video_decode': {
+                    **receipts[1]['video_decode'], 'overview': {'sha256': 'c' * 64}}}
+                with patch.object(MODULE, 'audit', return_value=comparison), patch.object(
+                        MODULE, 'electric_delivery_audit', side_effect=[receipts[0], missing_pixels]):
+                    with self.assertRaisesRegex(ValueError, 'original videos missing'):
+                        MODULE.audit_reviewed('walk', 'ride', kind)
+
+    def test_cli_requires_reviewed_mode_for_original_pair(self):
+        for kind in ('electric_bicycle', 'electric_scooter'):
+            with self.subTest(kind=kind):
+                comparison, receipts = self.pair(kind)
+                with patch.object(MODULE, 'audit', return_value=comparison), patch.object(
+                        MODULE, 'electric_delivery_audit') as individual:
+                    with self.assertRaisesRegex(ValueError, 'requires --reviewed'):
+                        MODULE.audit_cli('walk', 'ride', kind, reviewed=False)
+                    individual.assert_not_called()
+                with patch.object(MODULE, 'audit', return_value={
+                        **comparison, 'diagnostic_fixture': True}):
+                    self.assertTrue(MODULE.audit_cli('walk', 'ride', kind,
+                                                      reviewed=False)['diagnostic_fixture'])
+                with patch.object(MODULE, 'audit', return_value=comparison), patch.object(
+                        MODULE, 'electric_delivery_audit', side_effect=receipts) as individual:
+                    self.assertTrue(MODULE.audit_cli('walk', 'ride', kind,
+                                                     reviewed=True)['passed'])
+                    self.assertEqual(individual.call_count, 2)
 
 
 if __name__ == '__main__':

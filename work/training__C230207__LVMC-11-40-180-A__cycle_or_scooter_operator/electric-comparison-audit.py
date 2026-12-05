@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'native'))
 from electric_finalize import validate_electric_recording
 from electric_delivery_audit import audit as electric_delivery_audit
+from delivery_audit import SOURCES
 
 CAMERAS = ({'name': 'overview', 'width': 1920, 'height': 1080},
            {'name': 'approach', 'width': 1280, 'height': 720},
@@ -79,6 +80,7 @@ def audit(walk_attempt, ride_attempt, machine_class):
                 root / 'video_frames.jsonl')
     ordinary = ordinary_pre_audit()(sources(walk_attempt), sources(ride_attempt))
     return {**ordinary, 'format': 'worker-electric-comparison-source-preaudit-v1',
+            'preaudit_only': True,
             'machine_class': machine_class,
             'comparison_id': machine_class + '_walk_versus_ride',
             'fixed_reviewed_asset_blueprint_id': walk_binding['blueprint_id'],
@@ -111,22 +113,44 @@ def audit_reviewed(walk_attempt, ride_attempt, machine_class):
                 binding.get('review_sha256') != comparison['fixed_review_sha256']):
             raise ValueError('Reviewed electric comparison individual delivery missing')
         videos = receipt.get('video_decode', {})
+        sources = receipt.get('source_sha256', {})
+        if (set(sources) != set(SOURCES) or
+                any(not isinstance(value, str) or len(value) != 64
+                    for value in sources.values())):
+            raise ValueError('Reviewed electric comparison original source hashes missing')
         if (set(videos) != {row['name'] for row in CAMERAS} or
-                any(not isinstance(videos[name].get('sha256'), str)
+                any(not isinstance(videos[name].get('sha256'), str) or
+                    len(videos[name]['sha256']) != 64 or
+                    not isinstance(videos[name].get('first_frame_rgb_sha256'), str) or
+                    len(videos[name]['first_frame_rgb_sha256']) != 64
                     for name in videos)):
             raise ValueError('Reviewed electric comparison original videos missing')
         receipts.append(receipt)
     if receipts[0].get('candidate_source') != receipts[1].get('candidate_source'):
         raise ValueError('Reviewed electric comparison fixed candidate differs')
     return {'format': 'worker-c230207-reviewed-electric-comparison-v1',
-            'passed': True, 'native_executed': True,
+            'passed': True, 'preaudit_only': False, 'native_executed': True,
             'case_ids': [row['case_id'] for row in receipts],
             'source_comparison': comparison,
             'delivery_review_sha256': [row['review_sha256'] for row in receipts],
+            'original_source_sha256': [row['source_sha256'] for row in receipts],
             'original_video_sha256': [
                 {name: video['sha256'] for name, video in row['video_decode'].items()}
                 for row in receipts],
+            'first_frame_rgb_sha256': [
+                {name: video['first_frame_rgb_sha256']
+                 for name, video in row['video_decode'].items()}
+                for row in receipts],
             'legal_verdict_claimed': False}
+
+
+def audit_cli(walk_attempt, ride_attempt, machine_class, reviewed):
+    if reviewed:
+        return audit_reviewed(walk_attempt, ride_attempt, machine_class)
+    receipt = audit(walk_attempt, ride_attempt, machine_class)
+    if receipt['diagnostic_fixture'] is False:
+        raise ValueError('Original electric comparison requires --reviewed')
+    return receipt
 
 
 if __name__ == '__main__':
@@ -136,6 +160,5 @@ if __name__ == '__main__':
     parser.add_argument('--machine-class', required=True)
     parser.add_argument('--reviewed', action='store_true')
     args = parser.parse_args()
-    checker = audit_reviewed if args.reviewed else audit
-    print(json.dumps(checker(args.walk_attempt, args.ride_attempt,
-                             args.machine_class), sort_keys=True))
+    print(json.dumps(audit_cli(args.walk_attempt, args.ride_attempt,
+                              args.machine_class, args.reviewed), sort_keys=True))
