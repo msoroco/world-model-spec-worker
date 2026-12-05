@@ -235,6 +235,21 @@ def verify_camera_image(image, native_frame, width, height):
     return image.raw_data
 
 
+def verify_native_tick(frame, elapsed, index, first_frame, first_elapsed):
+    """Reject a source clock that cannot represent the selected 20 Hz interval."""
+    if (type(frame) is not int or type(index) is not int or index < 0 or
+            type(elapsed) not in (int, float) or not math.isfinite(elapsed) or
+            elapsed < 0):
+        raise RuntimeError('Original electric Native frame clock invalid')
+    if index == 0:
+        return frame, elapsed, 0.0
+    if (type(first_frame) is not int or type(first_elapsed) not in (int, float) or
+            not math.isfinite(first_elapsed) or frame != first_frame + index or
+            abs((elapsed - first_elapsed) - index / RATE) > 0.001):
+        raise RuntimeError('Original electric Native frame clock differs from 20 Hz capture')
+    return first_frame, first_elapsed, elapsed - first_elapsed
+
+
 def verify_encoded_camera(path, width, height, frames=FRAMES):
     """Inspect each encoded original camera before confirming the attempt."""
     probe = subprocess.run([
@@ -457,6 +472,7 @@ def execute(output_dir, host, port, behavior):
                                   required_observations=[])
         with FrameMap(output / 'video_frames.jsonl') as frame_map, \
                 (output / 'bicycle-poses.jsonl').open('x') as poses:
+            first_frame = None
             first_elapsed = None
             for index in range(FRAMES):
                 bicycle.set_target_velocity(carla.Vector3D(x=plan['target_speed_mps'], y=0, z=0))
@@ -470,9 +486,8 @@ def execute(output_dir, host, port, behavior):
                 if native_snapshot.frame != native_frame:
                     raise RuntimeError('Native frame/snapshot identity differs')
                 absolute_time = native_snapshot.timestamp.elapsed_seconds
-                if first_elapsed is None:
-                    first_elapsed = absolute_time
-                relative_time = absolute_time - first_elapsed
+                first_frame, first_elapsed, relative_time = verify_native_tick(
+                    native_frame, absolute_time, index, first_frame, first_elapsed)
                 transform = bicycle.get_transform()
                 velocity = bicycle.get_velocity()
                 operator_transform = operator.get_transform() if operator is not None else None

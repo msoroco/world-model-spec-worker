@@ -27,10 +27,41 @@ from electric_runner import (RiderPolicy, check, execute,
                              operator_mount_plan, spawn_mounted_operator,
                              verify_mounted_operator,
                              cleanup_native_attempt)
-from audio_source import LiveMicrophone
+from audio_source import LiveMicrophone, validate_source
 
 
 class ElectricRunnerChecks(unittest.TestCase):
+    def test_saved_live_microphone_requires_full_pcm_and_local_source(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            root = Path(folder)
+            pcm = root / 'pedestrian-microphone.s16le'
+            raw = b'\x00\x00' * 800
+            pcm.write_bytes(raw)
+            metadata = {'source_kind': 'live_external_microphone',
+                        'pcm_path': pcm.name, 'sample_rate_hz': 8000,
+                        'channels': 1, 'pcm_sha256': hashlib.sha256(raw).hexdigest(),
+                        'pcm_bytes': len(raw), 'start_monotonic_ns': 1,
+                        'first_chunk_monotonic_ns': 2,
+                        'device_placement_verified': False}
+            rows = [{'video_frame': i, 'native_frame': 100 + i,
+                     'monotonic_ns': 3 + i} for i in range(2)]
+            (root / 'pedestrian-microphone-frames.jsonl').write_text(
+                ''.join(json.dumps(row) + '\n' for row in rows))
+            path = root / 'pedestrian-microphone.json'
+            path.write_text(json.dumps(metadata) + '\n')
+            self.assertEqual(validate_source(root, expected_frames=2)['pcm_bytes'], 1600)
+            short = raw[:-2]
+            pcm.write_bytes(short)
+            metadata.update(pcm_sha256=hashlib.sha256(short).hexdigest(),
+                            pcm_bytes=len(short))
+            path.write_text(json.dumps(metadata) + '\n')
+            with self.assertRaisesRegex(ValueError, 'shorter than complete Native capture'):
+                validate_source(root, expected_frames=2)
+            metadata['pcm_path'] = '../pedestrian-microphone.s16le'
+            path.write_text(json.dumps(metadata) + '\n')
+            with self.assertRaisesRegex(ValueError, 'source path differs'):
+                validate_source(root, expected_frames=2)
+
     def test_original_actor_extent_readback_rejects_degenerate_footprint(self):
         actor = SimpleNamespace(bounding_box=SimpleNamespace(
             extent=SimpleNamespace(x=0.25, y=0.2, z=0.9)))
@@ -333,6 +364,39 @@ class ElectricRunnerChecks(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'PCM copy stopped'):
             microphone.mark_frame(2, 103)
         self.assertEqual([row['native_frame'] for row in microphone.frames], [101, 102])
+
+    def test_live_microphone_finish_requires_complete_pcm(self):
+        class Process:
+            def terminate(self):
+                pass
+
+            def wait(self, timeout=None):
+                return 0
+
+        class Thread:
+            def join(self, timeout=None):
+                pass
+
+            def is_alive(self):
+                return False
+
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            microphone = LiveMicrophone(folder, 'live-device', 72)
+            microphone.process = Process()
+            microphone.thread = Thread()
+            microphone.start_ns = 100
+            microphone.first_chunk_ns = 200
+            microphone.frames = [
+                {'video_frame': i, 'native_frame': i + 101,
+                 'monotonic_ns': 1_000_000_000 + i * 50_000_000,
+                 'pedestrian_id': 72}
+                for i in range(600)]
+            microphone.pcm.write_bytes(b'\0' * (600 * 400 * 2 - 2))
+            with self.assertRaisesRegex(ValueError, 'PCM shorter than complete Native capture'):
+                microphone.finish()
+            self.assertFalse((Path(folder) / 'pedestrian-microphone.json').exists())
+            microphone.pcm.write_bytes(b'\0' * (600 * 400 * 2))
+            self.assertEqual(microphone.finish()['frames'], 600)
 
     def test_capture_start_rechecks_review_and_both_live_actors(self):
         blueprint = type('Blueprint', (), {'id': 'walker.pedestrian.0001'})()

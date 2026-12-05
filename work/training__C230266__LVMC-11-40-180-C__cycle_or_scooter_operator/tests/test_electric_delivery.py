@@ -191,6 +191,22 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         self.assertEqual(self.check()['device_class'], 'electric_bicycle')
         self.assertEqual(self.check()['blueprint_id'], 'vehicle.source.ebike')
 
+    def test_saved_capture_policy_rejects_shared_wrong_scope_or_camera(self):
+        self.assertEqual(self.check()['device_class'], 'electric_bicycle')
+        for key, value in (('law_id', 'CHANGED-LAW'), ('duration_s', 29),
+                           ('rate_hz', 10), ('selected_case_id', 'another-case')):
+            with self.subTest(key=key):
+                original = self.config[key]
+                self.config[key] = value
+                self.save()
+                with self.assertRaisesRegex(ValueError, 'saved capture plan differs'):
+                    self.check()
+                self.config[key] = original
+        self.config['cameras'][0]['width'] = 64
+        self.save()
+        with self.assertRaisesRegex(ValueError, 'saved capture plan differs'):
+            self.check()
+
     def test_rejects_original_actor_leaving_sidewalk(self):
         path = self.root / 'sidewalk-actors.jsonl'
         rows = [json.loads(line) for line in path.read_text().splitlines()]
@@ -487,6 +503,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
             with self.subTest(case=planned['case_id']):
                 self.case = planned['case_id']
                 self.config['case_id'] = self.case
+                self.config['selected_case_id'] = self.case
                 self.config['device_class'] = planned['device_class']
                 self.evidence['device_class_requested'] = planned['device_class']
                 self.config['target_request'] = {
@@ -562,6 +579,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         planned = PLAN['cases'][1]
         self.case = planned['case_id']
         self.config['case_id'] = self.case
+        self.config['selected_case_id'] = self.case
         self.config['target_request']['signal_requested'] = False
         self.config['signal_frame'] = None
         self.result['target_checks'][0]['requested']['signal_requested'] = False
@@ -658,6 +676,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         planned = PLAN['cases'][1]
         self.case = planned['case_id']
         self.config['case_id'] = self.case
+        self.config['selected_case_id'] = self.case
         self.config['target_request']['signal_requested'] = False
         self.config['signal_frame'] = None
         self.result['measured_values']['first_microphone_pulse_video_frame_approx'] = None

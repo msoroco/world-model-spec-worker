@@ -36,16 +36,26 @@ def validate_source(output, expected_frames=600):
     if not metadata_path.is_file():
         raise ValueError('Original pedestrian microphone source missing')
     metadata = json.loads(metadata_path.read_text())
-    raw = output / metadata['pcm_path']
-    if metadata.get('source_kind') not in ('live_external_microphone','synthetic_cpu') or not raw.is_file():
+    if metadata.get('source_kind') not in ('live_external_microphone','synthetic_cpu'):
         raise ValueError('Original pedestrian microphone source missing')
     if metadata.get('sample_rate_hz') != RATE or metadata.get('channels') != CHANNELS:
         raise ValueError('Pedestrian microphone format changed')
+    if metadata['source_kind'] == 'live_external_microphone':
+        if metadata.get('pcm_path') != 'pedestrian-microphone.s16le':
+            raise ValueError('Original microphone source path differs')
+    elif metadata.get('pcm_path') != 'pedestrian-microphone.hex':
+        raise ValueError('Diagnostic microphone source path differs')
+    raw = output / metadata['pcm_path']
+    if not raw.is_file():
+        raise ValueError('Original pedestrian microphone source missing')
     pcm=load_pcm(output,metadata)
     if hashlib.sha256(pcm).hexdigest() != metadata.get('pcm_sha256'):
         raise ValueError('Original microphone bytes changed')
     if len(pcm) != metadata.get('pcm_bytes') or len(pcm) % BYTES_PER_SAMPLE:
         raise ValueError('Original microphone sample count differs')
+    if (metadata['source_kind'] == 'live_external_microphone' and
+            len(pcm) < expected_frames * (RATE // 20) * CHANNELS * BYTES_PER_SAMPLE):
+        raise ValueError('Original microphone PCM shorter than complete Native capture')
     rows = [json.loads(line) for line in (output / 'pedestrian-microphone-frames.jsonl').read_text().splitlines()]
     if (type(metadata.get('start_monotonic_ns')) is not int or
             type(metadata.get('first_chunk_monotonic_ns')) is not int or
@@ -164,6 +174,9 @@ class LiveMicrophone:
             raise RuntimeError('Original microphone copy failed: ' + str(self.error))
         if len(self.frames) != expected_frames:
             raise ValueError('Original microphone frame map incomplete')
+        minimum_bytes = expected_frames * (RATE // 20) * CHANNELS * BYTES_PER_SAMPLE
+        if not self.pcm.is_file() or self.pcm.stat().st_size < minimum_bytes:
+            raise ValueError('Original microphone PCM shorter than complete Native capture')
         metadata = {'source_kind': 'live_external_microphone', 'device': self.device,
                     'pedestrian_id': self.participant_id, 'pcm_path': self.pcm.name,
                     'pcm_sha256': digest(self.pcm), 'pcm_bytes': self.pcm.stat().st_size,

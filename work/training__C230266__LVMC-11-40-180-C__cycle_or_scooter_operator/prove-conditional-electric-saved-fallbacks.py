@@ -15,7 +15,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-SCRATCH = ROOT / '.runtime-work/c230266-electric-saved-fallbacks'
+SCRATCH = Path(os.environ.get('C230266_ELECTRIC_SAVED_SCRATCH',
+                            ROOT / '.runtime-work/c230266-electric-saved-fallbacks')).resolve()
+if ROOT / '.runtime-work' not in SCRATCH.parents:
+    raise ValueError('Electric saved fallback scratch must be under .runtime-work')
 
 
 def sha(path):

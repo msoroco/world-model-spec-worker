@@ -15,7 +15,7 @@ from electric_runner import (CAMERAS, behavior_plan, selected_behavior_plan, sel
                              spawn_mounted_operator, verify_spawned_operator,
                              verify_spawned_device,
                              verify_capture_start, verify_capture_end,
-                             verify_camera_image,
+                             verify_camera_image, verify_native_tick,
                              verify_encoded_camera,
                              cleanup_native_attempt)
 from electric_runner import (actor_extent_readback, device_bbox_center_readback,
@@ -29,6 +29,22 @@ class Actor:
 
 
 class ElectricRunnerTests(unittest.TestCase):
+    def test_original_native_clock_requires_contiguous_20hz_frames(self):
+        first_frame, first_elapsed, relative = verify_native_tick(
+            100, 85.0, 0, None, None)
+        self.assertEqual((first_frame, first_elapsed, relative), (100, 85.0, 0.0))
+        for index in range(1, 600):
+            frame, elapsed, relative = verify_native_tick(
+                100 + index, 85.0 + index / 20, index, first_frame, first_elapsed)
+            self.assertEqual(frame, first_frame)
+            self.assertAlmostEqual(relative, index / 20)
+        for frame, elapsed, index in ((102, 85.05, 1), (101, 85.1, 1),
+                                      (101, float('nan'), 1), (True, 85.05, 1),
+                                      (101, -1, 1)):
+            with self.subTest(frame=frame, elapsed=elapsed, index=index):
+                with self.assertRaisesRegex(RuntimeError, 'Native frame clock'):
+                    verify_native_tick(frame, elapsed, index, first_frame, first_elapsed)
+
     def test_original_operator_extent_readback_rejects_degenerate_actor(self):
         actor = SimpleNamespace(bounding_box=SimpleNamespace(
             extent=SimpleNamespace(x=0.3, y=0.25, z=0.9)))
