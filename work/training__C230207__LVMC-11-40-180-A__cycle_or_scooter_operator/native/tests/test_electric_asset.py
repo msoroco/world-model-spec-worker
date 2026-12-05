@@ -3,8 +3,11 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import sys
 import tempfile
+from types import ModuleType, SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 
 MODULE = Path(__file__).resolve().parents[1] / 'electric_asset.py'
@@ -12,6 +15,7 @@ SPEC = importlib.util.spec_from_file_location('c230207_electric_asset', MODULE)
 electric_asset = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(electric_asset)
 from electric_source_preflight import preflight
+from electric_runner import execute
 
 
 class Blueprint:
@@ -374,6 +378,96 @@ class ElectricAssetTests(unittest.TestCase):
                     bad = dict(self.review, **{field: {**self.review[field], **alteration}})
                     with self.assertRaisesRegex(ValueError, 'Unbound or empty'):
                         electric_asset.validate_review_sources('electric_bicycle', bad, self.root)
+
+    def test_capture_rejects_changed_source_before_native_world_access(self):
+        attempt = self.root / 'changed-source-attempt'
+        attempt.mkdir()
+        config = {'case_id': 'training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator__electric_bicycle_walk_cycle',
+                  'law_id': 'LVMC-11-40-180-A', 'cell_id': 'C230207',
+                  'actor': 'cycle_or_scooter_operator',
+                  'controlled_behavior': 'walk_cycle', 'candidate_id': 'primary',
+                  'requested_speed_mps': 2.3, 'cycle_start_x_m': -65.0,
+                  'machine_class': 'electric_bicycle', 'electric_asset_review': self.review,
+                  'electric_asset_source_root': str(self.root)}
+        (attempt / 'config.json').write_text(json.dumps(config) + '\n')
+        (self.root / 'review.txt').write_text('Changed source after review.\n')
+        with self.assertRaisesRegex(ValueError, 'source hash changed'):
+            execute(attempt, 'localhost', 2000, 'walk_cycle')
+        self.assertFalse((attempt / 'road.xodr').exists())
+
+    def test_capture_rejects_missing_mount_before_native_world_access(self):
+        attempt = self.root / 'missing-mount-attempt'
+        attempt.mkdir()
+        review = dict(self.review)
+        review.pop('rider_mount')
+        config = {'case_id': 'training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator__electric_bicycle_mounted_sidewalk',
+                  'law_id': 'LVMC-11-40-180-A', 'cell_id': 'C230207',
+                  'actor': 'cycle_or_scooter_operator',
+                  'controlled_behavior': 'mounted_sidewalk', 'candidate_id': 'primary',
+                  'requested_speed_mps': 2.3, 'cycle_start_x_m': -65.0,
+                  'machine_class': 'electric_bicycle', 'electric_asset_review': review,
+                  'electric_asset_source_root': str(self.root)}
+        (attempt / 'config.json').write_text(json.dumps(config) + '\n')
+        with self.assertRaisesRegex(ValueError, 'Source-backed electric rider mount plan required'):
+            execute(attempt, 'localhost', 2000, 'mounted_sidewalk')
+        self.assertFalse((attempt / 'road.xodr').exists())
+
+    def test_capture_requires_live_reviewed_blueprint_before_world_replacement(self):
+        attempt = self.root / 'live-blueprint-attempt'
+        attempt.mkdir()
+        config = {'case_id': 'training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator__electric_bicycle_walk_cycle',
+                  'law_id': 'LVMC-11-40-180-A', 'cell_id': 'C230207',
+                  'actor': 'cycle_or_scooter_operator',
+                  'controlled_behavior': 'walk_cycle', 'candidate_id': 'primary',
+                  'requested_speed_mps': 2.3, 'cycle_start_x_m': -65.0,
+                  'machine_class': 'electric_bicycle', 'electric_asset_review': self.review,
+                  'electric_asset_source_root': str(self.root)}
+        (attempt / 'config.json').write_text(json.dumps(config) + '\n')
+
+        class Client:
+            def __init__(self, blueprint_id):
+                self.blueprint_id = blueprint_id
+                self.generated = False
+
+            def set_timeout(self, timeout):
+                self.timeout = timeout
+
+            def get_world(self):
+                return SimpleNamespace(get_actors=lambda: [],
+                                       get_blueprint_library=lambda: Library(self.blueprint_id))
+
+            def generate_opendrive_world(self, *args, **kwargs):
+                self.generated = True
+                raise RuntimeError('World generation reached')
+
+        carla = ModuleType('carla')
+        carla.OpendriveGenerationParameters = lambda **kwargs: kwargs
+        pipeline = ModuleType('pipeline_capture')
+        native_output = ModuleType('worker_exchange.native_output')
+        world_restore = ModuleType('worker_exchange.world_restore')
+        pipeline.PipelineCapture = object
+        native_output.FrameMap = object
+        native_output.seal_capture = lambda *args, **kwargs: None
+        world_restore.snapshot = lambda client: {
+            'settings': SimpleNamespace(synchronous_mode=False)}
+        world_restore.restore = lambda *args, **kwargs: None
+        exchange = ModuleType('worker_exchange')
+        exchange.__path__ = []
+        modules = {'carla': carla, 'pipeline_capture': pipeline,
+                   'worker_exchange': exchange,
+                   'worker_exchange.native_output': native_output,
+                   'worker_exchange.world_restore': world_restore}
+        with patch.dict(sys.modules, modules):
+            missing = Client('vehicle.other')
+            carla.Client = lambda host, port: missing
+            with self.assertRaisesRegex(ValueError, 'Exact reviewed electric blueprint unavailable'):
+                execute(attempt, 'localhost', 2000, 'walk_cycle')
+            self.assertFalse(missing.generated)
+            present = Client(self.review['blueprint_id'])
+            carla.Client = lambda host, port: present
+            with self.assertRaisesRegex(RuntimeError, 'World generation reached'):
+                execute(attempt, 'localhost', 2000, 'walk_cycle')
+            self.assertTrue(present.generated)
 
 
 if __name__ == '__main__':

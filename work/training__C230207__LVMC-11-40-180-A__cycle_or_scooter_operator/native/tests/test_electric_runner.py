@@ -1,12 +1,15 @@
 """CPU acquisition gates for an electric asset, without CARLA connection."""
 import hashlib
+import json
 import unittest
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from electric_runner import (behavior_plan, selected_behavior_plan, check, electric_config,
+from electric_runner import (behavior_plan, selected_behavior_plan, selected_case_identity,
+                             check, electric_config,
+                             execute,
                              electric_context, mounted_operator_plan,
                              spawn_mounted_operator)
 
@@ -18,6 +21,23 @@ class Actor:
 
 
 class ElectricRunnerTests(unittest.TestCase):
+    def test_exact_case_identity_bound_before_native_world_access(self):
+        base = {'law_id': 'LVMC-11-40-180-A', 'cell_id': 'C230207',
+                'actor': 'cycle_or_scooter_operator'}
+        for kind in ('electric_bicycle', 'electric_scooter'):
+            for behavior in ('walk_cycle', 'mounted_sidewalk'):
+                case = ('training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator'
+                        f'__{kind}_{behavior}')
+                config = {**base, 'case_id': case}
+                self.assertEqual(selected_case_identity(config, behavior, kind), case)
+                for field, wrong in [('case_id', case + '_other'),
+                                     ('law_id', 'LVMC-11-40-180-C'),
+                                     ('cell_id', 'C230266'),
+                                     ('actor', 'motor_vehicle_driver')]:
+                    with self.subTest(kind=kind, behavior=behavior, field=field):
+                        with self.assertRaisesRegex(ValueError, 'case identity differs'):
+                            selected_case_identity({**config, field: wrong}, behavior, kind)
+
     def test_class_specific_config_and_capture_plan(self):
         for kind in ('electric_bicycle', 'electric_scooter'):
             config = {'machine_class': kind,
@@ -40,13 +60,34 @@ class ElectricRunnerTests(unittest.TestCase):
                              (2.3, -56), (True, -65)):
             with self.subTest(speed=speed, start=start), self.assertRaises(ValueError):
                 behavior_plan('walk_cycle', speed, start)
-        config = {'controlled_behavior': 'walk_cycle',
-                  'requested_speed_mps': 1.8, 'cycle_start_x_m': -58}
+        config = {'controlled_behavior': 'walk_cycle', 'candidate_id': 'fallback1',
+                  'requested_speed_mps': 1.8, 'cycle_start_x_m': -65}
         self.assertEqual(selected_behavior_plan(config, 'walk_cycle')['target_speed_mps'], 1.8)
         self.assertEqual(selected_behavior_plan(config, 'walk_cycle')['operator_start_xy_m'],
-                         [-58, -4.2])
+                         [-65, -4.2])
         with self.assertRaisesRegex(ValueError, 'selected construction behavior differs'):
             selected_behavior_plan(config, 'mounted_sidewalk')
+
+    def test_native_candidate_profile_rejected_before_carla_import(self):
+        scratch = Path(__file__).resolve().parents[4] / '.runtime-work'
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            root = Path(folder)
+            config = {'controlled_behavior': 'walk_cycle', 'candidate_id': 'fallback1',
+                      'requested_speed_mps': 2.3, 'cycle_start_x_m': -65}
+            (root / 'config.json').write_text(json.dumps(config) + '\n')
+            with self.assertRaisesRegex(ValueError, 'Native candidate profile differs'):
+                execute(root, 'localhost', 2000, 'walk_cycle')
+            for candidate, speed, start in (
+                    ('primary', 2.3, -65), ('fallback1', 1.8, -65),
+                    ('fallback2', 2.7, -65), ('fallback3', 2.3, -58)):
+                with self.subTest(candidate=candidate):
+                    selected = {**config, 'candidate_id': candidate,
+                                'requested_speed_mps': speed, 'cycle_start_x_m': start}
+                    self.assertEqual(selected_behavior_plan(selected, 'walk_cycle')
+                                     ['cycle_start_xy_m'][0], start)
+                    with self.assertRaisesRegex(ValueError, 'Native candidate profile differs'):
+                        selected_behavior_plan({**selected, 'requested_speed_mps': speed + .1},
+                                               'walk_cycle')
 
     def test_unbound_or_relative_source_rejected(self):
         base = {'machine_class': 'electric_scooter',

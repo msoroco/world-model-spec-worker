@@ -10,10 +10,17 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 from geometry import check as geometry_check, open_drive, SIGN_NAME
-from electric_asset import bind_asset, spawn_asset
+from electric_asset import bind_asset, spawn_asset, validate_review_sources
 
 FRAMES = 600
 RATE = 20
+ASSIGNMENT = 'training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator'
+CANDIDATE_PROFILES = {
+    'primary': (2.3, -65.0),
+    'fallback1': (1.8, -65.0),
+    'fallback2': (2.7, -65.0),
+    'fallback3': (2.3, -58.0),
+}
 CAMERAS = (
     ('overview', 1920, 1080, 0, -18, 16, -40),
     ('approach', 1280, 720, -65, -9, 7, -18),
@@ -42,8 +49,23 @@ def behavior_plan(behavior, target_speed_mps=2.3, cycle_start_x_m=-65):
 def selected_behavior_plan(config, behavior):
     if config.get('controlled_behavior') != behavior:
         raise ValueError('selected construction behavior differs')
-    return behavior_plan(behavior, config.get('requested_speed_mps', 2.3),
-                         config.get('cycle_start_x_m', -65))
+    candidate = config.get('candidate_id')
+    expected = CANDIDATE_PROFILES.get(candidate) if isinstance(candidate, str) else None
+    actual = (config.get('requested_speed_mps'), config.get('cycle_start_x_m'))
+    if (expected is None or actual != expected or
+            any(type(value) not in (int, float) for value in actual)):
+        raise ValueError('Original electric Native candidate profile differs from authored construction')
+    return behavior_plan(behavior, *actual)
+
+
+def selected_case_identity(config, behavior, machine_class):
+    expected = f'{ASSIGNMENT}__{machine_class}_{behavior}'
+    if (config.get('case_id') != expected or
+            config.get('law_id') != 'LVMC-11-40-180-A' or
+            config.get('cell_id') != 'C230207' or
+            config.get('actor') != 'cycle_or_scooter_operator'):
+        raise ValueError('Original electric Native case identity differs from authored construction')
+    return expected
 
 
 def check():
@@ -173,10 +195,6 @@ def survey(world, carla):
 
 
 def execute(output_dir, host, port, behavior):
-    import carla
-    from pipeline_capture import PipelineCapture
-    from worker_exchange.native_output import FrameMap, seal_capture
-    from worker_exchange.world_restore import snapshot, restore
     check()
     output = Path(output_dir).resolve()
     if not output.is_dir() or (output / 'bicycle-poses.jsonl').exists():
@@ -184,6 +202,14 @@ def execute(output_dir, host, port, behavior):
     config = json.loads((output / 'config.json').read_text())
     plan = selected_behavior_plan(config, behavior)
     machine_class, review, source_root = electric_config(config)
+    selected_case_identity(config, behavior, machine_class)
+    source_binding = validate_review_sources(machine_class, review, source_root)
+    if behavior == 'mounted_sidewalk':
+        plan['operator_mount_review'] = mounted_operator_plan(review, source_binding, source_root)
+    import carla
+    from pipeline_capture import PipelineCapture
+    from worker_exchange.native_output import FrameMap, seal_capture
+    from worker_exchange.world_restore import snapshot, restore
     client = carla.Client(host, port)
     client.set_timeout(180)
     saved = snapshot(client)
@@ -191,6 +217,7 @@ def execute(output_dir, host, port, behavior):
     if saved['settings'].synchronous_mode or any(a.type_id.startswith(
             ('vehicle.', 'walker.', 'sensor.', 'controller.')) for a in old.get_actors()):
         raise RuntimeError('requires an exclusive idle asynchronous Native world')
+    bind_asset(old.get_blueprint_library(), machine_class, review, source_root)
     owned, encoders, queues = [], {}, {}
     encoder_exits = {}
     capture = None
