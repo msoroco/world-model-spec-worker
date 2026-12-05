@@ -226,3 +226,7 @@ After final audit and result bytes, `.venv-cpu/bin/python -B worker_check.py --a
 ## 2026-12-04 supplemental package materialized
 
 C177626 now has a separate partial package with two exact entry cases and eight offline-passing primary/fallback bundles. See `work/training__C177626__NRS-484B-410__motor_vehicle_driver/HANDOFF.md` and `entry-construction-proof.json`. The reviewed binding and selected public/saved/semantic/delivery chains remain unfinished; C227853 stays partial and its scoped `--complete` check passes.
+
+## 2026-12-04 registered C177626 CPU-ready entry supplement
+
+The current 23,650-cell candidate catalog includes C177626, allocates it to full-train and permits motor_vehicle_driver. The reviewed additional binding is registered in `work/_shared/branch-coverage.json`. Its separate `work/training__C177626__NRS-484B-410__motor_vehicle_driver/` package passed the exact scoped strict CPU delivery gate with two selected off-highway entry cases and three tested fallbacks each. The old missing-registry diagnosis above is superseded. C227853 remains partial: its alternative entry disposition is still pending in its own plan, and its full-law branch integration, top-level canonical preparation and three-fallback requirement have not passed a scoped strict gate. Original Native public-highway sources, camera pixels and legal safety remain for local review; no physical or legal acceptance is claimed.
