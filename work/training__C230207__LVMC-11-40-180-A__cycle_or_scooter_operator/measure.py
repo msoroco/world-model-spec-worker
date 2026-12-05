@@ -43,13 +43,13 @@ def measure(poses_path, context_path, frame_map_path):
         raise ValueError('nonconsecutive Native frame identity')
     if not all(type(r.get('time_s')) in (int, float) and
                math.isfinite(r['time_s']) and
-               abs(r['time_s'] - i / 20) < .005 for i, r in enumerate(rows)):
+               abs(r['time_s'] - i / 20) <= .001 for i, r in enumerate(rows)):
         raise ValueError('missing original 20 Hz timing')
     for row, frame in zip(rows, mapping):
         if (row['native_frame'] != frame.get('native_frame') or
                 type(frame.get('time_s')) not in (int, float) or
                 not math.isfinite(frame['time_s']) or
-                abs(row['time_s'] - frame['time_s']) > .005):
+                abs(row['time_s'] - frame['time_s']) > .001):
             raise ValueError('pose/frame map source join failed')
         cameras = frame.get('camera_native_frames', {})
         if set(cameras) != {'overview', 'approach', 'reference_corner', 'driver_reference'} or any(v != row['native_frame'] for v in cameras.values()):

@@ -150,7 +150,18 @@ class NativeDraft(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, '20 Hz timing'):
                         measure(poses, context, frames)
             rows[311]['time_s'] = 311 / 20
+            rows[311]['time_s'] += .002
+            maps[311]['time_s'] += .002
+            save()
+            with self.assertRaisesRegex(ValueError, '20 Hz timing'):
+                measure(poses, context, frames)
+            rows[311]['time_s'] = 311 / 20
+            maps[311]['time_s'] = 311 / 20
             maps[311]['time_s'] = float('inf')
+            save()
+            with self.assertRaisesRegex(ValueError, 'pose/frame map source join'):
+                measure(poses, context, frames)
+            maps[311]['time_s'] = 311 / 20 + .002
             save()
             with self.assertRaisesRegex(ValueError, 'pose/frame map source join'):
                 measure(poses, context, frames)

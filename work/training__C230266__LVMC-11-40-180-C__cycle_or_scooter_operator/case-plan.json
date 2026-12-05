@@ -155,7 +155,7 @@
             "failure_condition": "no full pass by the final 600th source frame despite intended pass"
           },
           "changed_knobs": [
-            "rider nominal approach speed 1.4 to 1.7 m/s, with pause and signal request preserved"
+            "rider nominal approach speed 1.4 to 1.7 m/s, with pause and no signal request preserved"
           ],
           "cpu_proof": {
             "offline_exit_code": 0,
@@ -175,7 +175,7 @@
             "failure_condition": "primary pause consumes the pass window and no full pass is observed by frame 599"
           },
           "changed_knobs": [
-            "reduce rider stationary pause from 30 to 20 Native frames while retaining the signal at frame 80 and post-pause 1.4 m/s rider target"
+            "reduce rider stationary pause from 30 to 20 Native frames while retaining no signal request and the post-pause 1.4 m/s rider target"
           ],
           "cpu_proof": {
             "offline_exit_code": 0,
@@ -195,7 +195,7 @@
             "failure_condition": "pedestrian advances beyond the constructed pass window before a full pass is observed"
           },
           "changed_knobs": [
-            "reduce pedestrian target pace from 0.8 to 0.65 m/s while retaining the rider speed, pause window and signal request"
+            "reduce pedestrian target pace from 0.8 to 0.65 m/s while retaining the rider speed, pause window and no signal request"
           ],
           "cpu_proof": {
             "offline_exit_code": 0,
@@ -229,7 +229,7 @@
             "failure_condition": "no full pass by the final 600th source frame despite intended pass"
           },
           "changed_knobs": [
-            "rider nominal approach speed 1.4 to 1.7 m/s, with pause and signal request preserved"
+            "rider nominal approach speed 1.4 to 1.7 m/s, with no pause and signal request preserved"
           ],
           "cpu_proof": {
             "offline_exit_code": 0,
@@ -242,14 +242,14 @@
         {
           "candidate_id": "fallback2",
           "construction_path": "native-fallback/probe_c/fallback2/construction.json",
-          "construction_sha256": "44f1da656918a23b2107ad96efaf27aafa7c5b0b0e624e09c53688567d35aad7",
+          "construction_sha256": "2f1a9279ef58a648dd3b8627e2e6b96421d4f218e9b95f91e8483e6f3f14d78c",
           "trigger": {
-            "source": "original rider and pedestrian actor trajectories",
-            "metric": "rider pause completion and first_full_ahead_frame",
-            "failure_condition": "primary pause consumes the pass window and no full pass is observed by frame 599"
+            "source": "original rider and pedestrian actor trajectories plus source audio clock",
+            "metric": "first_full_ahead_frame and signal_request_frame",
+            "failure_condition": "the frame-80 signal request is too late for an observed full pass while the no-pause rider behavior is retained"
           },
           "changed_knobs": [
-            "reduce rider stationary pause from 30 to 20 Native frames while retaining the signal at frame 80 and post-pause 1.4 m/s rider target"
+            "advance the audible signal request from frame 80 to frame 60 while preserving no rider pause and the rider and pedestrian target speeds"
           ],
           "cpu_proof": {
             "offline_exit_code": 0,
@@ -269,7 +269,7 @@
             "failure_condition": "pedestrian advances beyond the constructed pass window before a full pass is observed"
           },
           "changed_knobs": [
-            "reduce pedestrian target pace from 0.8 to 0.65 m/s while retaining the rider speed, pause window and signal request"
+            "reduce pedestrian target pace from 0.8 to 0.65 m/s while retaining the rider speed, no-pause window and signal request"
           ],
           "cpu_proof": {
             "offline_exit_code": 0,

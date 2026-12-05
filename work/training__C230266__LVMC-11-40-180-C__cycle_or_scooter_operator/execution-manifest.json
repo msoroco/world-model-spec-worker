@@ -301,7 +301,7 @@
             "failure_condition": "no full pass by the final 600th source frame despite intended pass"
           },
           "changed_knobs": [
-            "rider nominal approach speed 1.4 to 1.7 m/s, with pause and signal request preserved"
+            "rider nominal approach speed 1.4 to 1.7 m/s, with pause and no signal request preserved"
           ],
           "fixture_recipe": "work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/diagnostic-recipe-probe_b.json",
           "status": "unselected_cpu_diagnostic",
@@ -343,7 +343,7 @@
             "failure_condition": "primary pause consumes the pass window and no full pass is observed by frame 599"
           },
           "changed_knobs": [
-            "reduce rider stationary pause from 30 to 20 Native frames while retaining the signal at frame 80 and post-pause 1.4 m/s rider target"
+            "reduce rider stationary pause from 30 to 20 Native frames while retaining no signal request and the post-pause 1.4 m/s rider target"
           ],
           "fixture_recipe": "work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/diagnostic-recipe-probe_b.json",
           "status": "unselected_cpu_diagnostic",
@@ -385,7 +385,7 @@
             "failure_condition": "pedestrian advances beyond the constructed pass window before a full pass is observed"
           },
           "changed_knobs": [
-            "reduce pedestrian target pace from 0.8 to 0.65 m/s while retaining the rider speed, pause window and signal request"
+            "reduce pedestrian target pace from 0.8 to 0.65 m/s while retaining the rider speed, pause window and no signal request"
           ],
           "fixture_recipe": "work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/diagnostic-recipe-probe_b.json",
           "status": "unselected_cpu_diagnostic",
@@ -573,7 +573,7 @@
             "failure_condition": "no full pass by the final 600th source frame despite intended pass"
           },
           "changed_knobs": [
-            "rider nominal approach speed 1.4 to 1.7 m/s, with pause and signal request preserved"
+            "rider nominal approach speed 1.4 to 1.7 m/s, with no pause and signal request preserved"
           ],
           "fixture_recipe": "work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/diagnostic-recipe-probe_c.json",
           "status": "unselected_cpu_diagnostic",
@@ -608,39 +608,39 @@
         {
           "id": "fallback2",
           "construction": "native-fallback/probe_c/fallback2/construction.json",
-          "construction_sha256": "44f1da656918a23b2107ad96efaf27aafa7c5b0b0e624e09c53688567d35aad7",
+          "construction_sha256": "2f1a9279ef58a648dd3b8627e2e6b96421d4f218e9b95f91e8483e6f3f14d78c",
           "trigger": {
-            "source": "original rider and pedestrian actor trajectories",
-            "metric": "rider pause completion and first_full_ahead_frame",
-            "failure_condition": "primary pause consumes the pass window and no full pass is observed by frame 599"
+            "source": "original rider and pedestrian actor trajectories plus source audio clock",
+            "metric": "first_full_ahead_frame and signal_request_frame",
+            "failure_condition": "the frame-80 signal request is too late for an observed full pass while the no-pause rider behavior is retained"
           },
           "changed_knobs": [
-            "reduce rider stationary pause from 30 to 20 Native frames while retaining the signal at frame 80 and post-pause 1.4 m/s rider target"
+            "advance the audible signal request from frame 80 to frame 60 while preserving no rider pause and the rider and pedestrian target speeds"
           ],
           "fixture_recipe": "work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/diagnostic-recipe-probe_c.json",
           "status": "unselected_cpu_diagnostic",
           "offline": {
             "command": ".venv-cpu/bin/python -B runtime.py offline --manifest work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/execution-manifest.json --case training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator__probe_c --candidate fallback2 --output .runtime-work/c230266-selected/offline2-c-fallback2",
             "exit_code": 0,
-            "construction_sha256": "44f1da656918a23b2107ad96efaf27aafa7c5b0b0e624e09c53688567d35aad7",
+            "construction_sha256": "2f1a9279ef58a648dd3b8627e2e6b96421d4f218e9b95f91e8483e6f3f14d78c",
             "log": "selected-meter-proof/c-fallback2-offline.log",
-            "log_sha256": "13ca137c5cb733ec53104ebdf5fcec2afdfb6f1756748455a2b5ed8dfbc1caee"
+            "log_sha256": "b5be855e7a97fca9805681c82a7891a00b3d3b5977fec70e1a99548dd91ea97a"
           },
           "compatibility": {
             "receipt": "selected-meter-proof/c-fallback2-compatibility.json",
-            "sha256": "9652a9195b9b31617b1defa276345a38c225d3f8eb7cda339674431e623db86c",
+            "sha256": "4b63b482b18931625ca4d4049b82f6d0233c26a28d8277f77b4036824f3be2a9",
             "log": "selected-meter-proof/c-fallback2-analysis.log",
             "log_sha256": "85e30d51909186abbc8acc061f7e2c34f9207a7c5aaea3dc76811cd0ed469a6a",
             "negative_log": "selected-meter-proof/c-fallback2-negative.log",
-            "negative_log_sha256": "fb4b05f2c1aa1361d8064273c7a40af47556f9a0797aa34750ef9ba1ae85211f"
+            "negative_log_sha256": "ea07972c628d38e7277507052d3581e4c20f8b22469d798ef81fcd62fb3a0d17"
           },
           "negative": {
             "log": "selected-meter-proof/c-fallback2-negative.log",
-            "log_sha256": "fb4b05f2c1aa1361d8064273c7a40af47556f9a0797aa34750ef9ba1ae85211f"
+            "log_sha256": "ea07972c628d38e7277507052d3581e4c20f8b22469d798ef81fcd62fb3a0d17"
           },
           "saved_processing": {
             "receipt": "selected-meter-proof/c-fallback2-processing.json",
-            "sha256": "f7ac597c5ec940a3c05e4cef6d4bf51a57e5b10f805774b46088f35dc34fae03",
+            "sha256": "466497eac20d405036b34c3ee44c177c45d5ab57ab55a4bf06acaab47e267063",
             "analysis_log": "selected-meter-proof/c-fallback2-saved-analysis.log",
             "analysis_log_sha256": "85e30d51909186abbc8acc061f7e2c34f9207a7c5aaea3dc76811cd0ed469a6a",
             "recorded_only": true,
@@ -657,7 +657,7 @@
             "failure_condition": "pedestrian advances beyond the constructed pass window before a full pass is observed"
           },
           "changed_knobs": [
-            "reduce pedestrian target pace from 0.8 to 0.65 m/s while retaining the rider speed, pause window and signal request"
+            "reduce pedestrian target pace from 0.8 to 0.65 m/s while retaining the rider speed, no-pause window and signal request"
           ],
           "fixture_recipe": "work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/diagnostic-recipe-probe_c.json",
           "status": "unselected_cpu_diagnostic",

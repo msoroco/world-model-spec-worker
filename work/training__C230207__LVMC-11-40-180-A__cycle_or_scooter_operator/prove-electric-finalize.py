@@ -66,7 +66,10 @@ def fixture(kind, behavior):
     for row in rows:
         row.update(machine_class=kind, rider_blueprint_id=blueprint,
                    rider_actor_id=42, electric_asset_blueprint_id=blueprint,
-                   controlled_behavior=behavior)
+                   controlled_behavior=behavior,
+                   mounted_posture='dismounted' if behavior == 'walk_cycle' else 'mounted',
+                   operator_parent_actor_id=None if behavior == 'walk_cycle' else 42,
+                   operator_attachment_verified=behavior == 'mounted_sidewalk')
     (attempt / 'bicycle-poses.jsonl').write_text(''.join(json.dumps(row) + '\n' for row in rows))
     return attempt, source
 
