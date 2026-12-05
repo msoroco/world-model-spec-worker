@@ -90,6 +90,24 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
                 check_original_sidewalk_source(
                     context, open_drive().replace(*changed))
+        for path, key, value in (
+                ('road', 'junction', '0'),
+                ('road/lanes/laneSection/center/lane', 'type', 'driving')):
+            with self.subTest(path=path, key=key), self.assertRaises(ValueError):
+                changed_road = ET.fromstring(open_drive())
+                changed_road.find(path).set(key, value)
+                check_original_sidewalk_source(
+                    context, ET.tostring(changed_road, encoding='unicode'))
+        for path, tag, attributes in (
+                ('road/lanes/laneSection/left', 'lane', {'id': '1', 'type': 'driving'}),
+                ('road/planView', 'geometry', {'s': '40', 'x': '-40'}),
+                ('road/lanes/laneSection/right/lane[@id="-2"]', 'width',
+                 {'sOffset': '1', 'a': '2'})):
+            with self.subTest(path=path, tag=tag), self.assertRaises(ValueError):
+                changed_road = ET.fromstring(open_drive())
+                ET.SubElement(changed_road.find(path), tag, **attributes)
+                check_original_sidewalk_source(
+                    context, ET.tostring(changed_road, encoding='unicode'))
 
     def test_original_rotated_device_footprint_requires_full_sidewalk_occupancy(self):
         context = {'sidewalk_xy_m': [[-2, -1], [2, -1], [2, 1], [-2, 1]]}

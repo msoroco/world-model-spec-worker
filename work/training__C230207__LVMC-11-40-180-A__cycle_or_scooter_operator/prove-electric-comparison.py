@@ -53,9 +53,35 @@ def main():
     try:
         audit(walk, ride, 'electric_bicycle')
     except ValueError as error:
-        assert 'fixed capture policy differs: cameras' in str(error), str(error)
+        assert 'exact authored capture plan differs' in str(error), str(error)
     else:
         raise AssertionError('Changed fixed camera policy accepted')
+    walk, _ = fixture('electric_bicycle', 'walk_cycle')
+    ride, _ = fixture('electric_bicycle', 'mounted_sidewalk')
+    for attempt in (walk, ride):
+        config_path = attempt / 'config.json'
+        config = json.loads(config_path.read_text())
+        config['law_id'] = 'CHANGED-LAW'
+        config_path.write_text(json.dumps(config) + '\n')
+    try:
+        audit(walk, ride, 'electric_bicycle')
+    except ValueError as error:
+        assert 'exact authored case scope differs' in str(error), str(error)
+    else:
+        raise AssertionError('Matched wrong assignment scope accepted')
+    walk, _ = fixture('electric_bicycle', 'walk_cycle')
+    ride, _ = fixture('electric_bicycle', 'mounted_sidewalk')
+    for attempt in (walk, ride):
+        config_path = attempt / 'config.json'
+        config = json.loads(config_path.read_text())
+        config['cameras'][0]['width'] = 64
+        config_path.write_text(json.dumps(config) + '\n')
+    try:
+        audit(walk, ride, 'electric_bicycle')
+    except ValueError as error:
+        assert 'exact authored capture plan differs' in str(error), str(error)
+    else:
+        raise AssertionError('Matched wrong camera plan accepted')
     walk, source = fixture('electric_scooter', 'walk_cycle')
     ride, _ = fixture('electric_scooter', 'mounted_sidewalk')
     source.write_text('Changed comparison asset fixture.\n')
@@ -69,6 +95,8 @@ def main():
             'comparison_ids': reports, 'negative_cross_class': True,
             'negative_changed_fixed_sign': True,
             'negative_changed_camera_policy': True,
+            'negative_matched_wrong_scope': True,
+            'negative_matched_wrong_camera_plan': True,
             'negative_stale_asset_source': True,
             'physical_acceptance_claimed': False}
 

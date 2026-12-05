@@ -25,6 +25,25 @@ CANDIDATE_BEHAVIOR = {
     'fallback2': (1.4, 0.65, -10),
     'fallback3': (1.4, 0.8, -14),
 }
+CAMERA_PLAN = [
+    {'name': name, 'width': width, 'height': height,
+     'pose_strategy': 'fixed_sidewalk_wide' if name == 'overview' else 'fixed_sidewalk_detail',
+     'fov_deg': 75}
+    for name, width, height in (('overview', 1920, 1080),
+                                ('approach', 1280, 720),
+                                ('reference_corner', 1280, 720),
+                                ('driver_reference', 1280, 720))
+]
+
+
+def check_exact_capture_plan(config, case):
+    if (config.get('case_id') != case or config.get('selected_case_id') != case or
+            (config.get('cell_id'), config.get('law_id'), config.get('actor')) !=
+            ('C230266', 'LVMC-11-40-180-C', 'cycle_or_scooter_operator') or
+            type(config.get('rate_hz')) is not int or config['rate_hz'] != 20 or
+            type(config.get('duration_s')) is not int or config['duration_s'] != 30 or
+            config.get('cameras') != CAMERA_PLAN):
+        raise ValueError('Original electric saved capture plan differs from authored case')
 
 
 def check_candidate_behavior(config):
@@ -444,6 +463,8 @@ def check_original_playback(attempt, actors, planned, evidence, review):
     return {'requested': True, 'playback_rows': 1, 'source_sha256': sha(path),
             'video_frame': 80, 'native_frame': actors[80]['native_frame'],
             'speaker_device_sha256': row['speaker_device_sha256'],
+            'playback_started_monotonic_ns': start,
+            'playback_finished_monotonic_ns': finish,
             'microphone_frame_before_ns': before_ns,
             'microphone_frame_after_ns': after_ns}
 
@@ -481,6 +502,7 @@ def check_original_microphone(attempt, result, actors):
             break
     if first_window is None:
         pulse_frame = None
+        pulse_time_ns = None
     else:
         copied_chunk_duration_ns = 8192 * 1_000_000_000 // (RATE * 2)
         pulse_time_ns = (metadata['first_chunk_monotonic_ns'] - copied_chunk_duration_ns +
@@ -490,12 +512,14 @@ def check_original_microphone(attempt, result, actors):
             result.get('measured_values', {}).get('first_microphone_pulse_video_frame_approx') != pulse_frame):
         raise ValueError('Saved electric microphone pulse differs from original PCM and clock')
     return {**receipt, 'first_pulse_window': first_window,
-            'first_pulse_video_frame_approx': pulse_frame}
+            'first_pulse_video_frame_approx': pulse_frame,
+            'first_pulse_monotonic_ns_approx': pulse_time_ns}
 
 
 def validate(attempt, case, review_name):
     attempt = Path(attempt).resolve()
     config = json.loads(source(attempt, 'config.json').read_text())
+    check_exact_capture_plan(config, case)
     result = json.loads(source(attempt, 'result.json').read_text())
     evidence_path = source(attempt, 'electric-device-evidence.json')
     evidence = json.loads(evidence_path.read_text())
@@ -586,6 +610,15 @@ def validate(attempt, case, review_name):
     observed_pulse = check_observed_signal(result, planned, overlap)
     playback = check_original_playback(attempt, actors, planned, evidence, review)
     microphone = check_original_microphone(attempt, result, actors)
+    if planned['requested_signal']:
+        # The first copied 8192-byte chunk has an upper-bound timestamp.
+        # Allow one chunk of uncertainty on either side of live playback.
+        chunk_uncertainty_ns = 8192 * 1_000_000_000 // (RATE * 2)
+        pulse_ns = microphone['first_pulse_monotonic_ns_approx']
+        if (pulse_ns is None or
+                pulse_ns < playback['playback_started_monotonic_ns'] - chunk_uncertainty_ns or
+                pulse_ns > playback['playback_finished_monotonic_ns'] + chunk_uncertainty_ns):
+            raise ValueError('Original electric microphone pulse differs from live rider playback clock')
     for index, row in enumerate(actors):
         speed = row.get('requested_speed_mps')
         pedestrian_speed = row.get('pedestrian_requested_speed_mps')

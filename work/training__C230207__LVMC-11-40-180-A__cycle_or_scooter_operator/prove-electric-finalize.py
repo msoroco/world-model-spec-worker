@@ -40,6 +40,8 @@ def fixture(kind, behavior):
     config.update(case_id=case_id, selected_case_id=case_id,
                   supported_case_ids=[case_id], case={'case_id': case_id},
                   rider_class=kind, machine_class=kind,
+                  candidate_id='primary', requested_speed_mps=2.3,
+                  cycle_start_x_m=-65.0,
                   electric_asset_review=review,
                   electric_asset_source_root=str(source_root))
     (attempt / 'config.json').write_text(json.dumps(config, indent=2) + '\n')

@@ -75,6 +75,11 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                          'rider_mount_source_sha256': self.mount_sha,
                          'source_hashes': {}}
         self.config = {'case_id': self.case, 'device_class': 'electric_bicycle',
+                       'selected_case_id': self.case,
+                       'cell_id': 'C230266', 'law_id': 'LVMC-11-40-180-C',
+                       'actor': 'cycle_or_scooter_operator',
+                       'rate_hz': 20, 'duration_s': 30,
+                       'cameras': json.loads((ROOT / 'config.json').read_text())['cameras'],
                        'source_bound_blueprint_id': 'vehicle.source.ebike',
                        'target_request': {'signal_requested': True,
                                           'pause_requested': True},
@@ -607,6 +612,31 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                     path.read_bytes()).hexdigest()
                 write_json(self.root / 'independent-sidewalk-review.json', self.review)
                 with self.assertRaisesRegex(ValueError, 'playback clock differs'):
+                    self.check()
+
+    def test_rejects_microphone_pulse_detached_from_live_playback(self):
+        pcm_path = self.root / 'pedestrian-microphone.s16le'
+        metadata_path = self.root / 'pedestrian-microphone.json'
+        result_path = self.root / 'result.json'
+        frame_rows = [json.loads(line) for line in
+                      (self.root / 'pedestrian-microphone-frames.jsonl').read_text().splitlines()]
+        for window in (40, 130):
+            with self.subTest(window=window):
+                pcm = bytearray(480000)
+                pcm[window * 800:(window + 1) * 800] = struct.pack('<h', 10000) * 400
+                pcm_path.write_bytes(pcm)
+                metadata = json.loads(metadata_path.read_text())
+                metadata['pcm_sha256'] = hashlib.sha256(pcm).hexdigest()
+                write_json(metadata_path, metadata)
+                pulse_ns = (metadata['first_chunk_monotonic_ns'] - 512_000_000 +
+                            window * 50_000_000)
+                pulse_frame = next((row['video_frame'] for row in frame_rows
+                                    if row['monotonic_ns'] >= pulse_ns), 600)
+                result = json.loads(result_path.read_text())
+                result['measured_values']['first_microphone_pulse_window'] = window
+                result['measured_values']['first_microphone_pulse_video_frame_approx'] = pulse_frame
+                write_json(result_path, result)
+                with self.assertRaisesRegex(ValueError, 'pulse differs from live rider playback clock'):
                     self.check()
 
     def test_rejects_rehashed_speaker_device_substitution(self):

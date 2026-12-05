@@ -32,17 +32,25 @@ def check_original_sidewalk_source(context, road_text):
         geometry = road.find('planView/geometry')
         lane_offset = road.find('lanes/laneOffset')
         sections = road.findall('lanes/laneSection')
+        left_lanes = road.findall('lanes/laneSection/left/lane')
+        center_lanes = road.findall('lanes/laneSection/center/lane')
         lanes = road.findall('lanes/laneSection/right/lane')
         require(road.get('id') == '1' and road.get('name') == 'Fremont Street' and
+                road.get('junction') == '-1' and
                 float(road.get('length')) == 160 and geometry is not None and
+                len(road.findall('planView/geometry')) == 1 and
                 geometry.find('line') is not None and
                 all(float(geometry.get(key)) == value for key, value in
                     (('s', 0), ('x', -80), ('y', 0), ('hdg', 0), ('length', 160))) and
                 len(sections) == 1 and float(sections[0].get('s')) == 0 and
-                lane_offset is not None and
+                lane_offset is not None and len(road.findall('lanes/laneOffset')) == 1 and
                 all(float(lane_offset.get(key)) == 0 for key in ('s', 'a', 'b', 'c', 'd')) and
+                not left_lanes and
+                [(lane.get('id'), lane.get('type')) for lane in center_lanes] ==
+                [('0', 'none')] and
                 [(lane.get('id'), lane.get('type')) for lane in lanes] ==
                 [('-1', 'driving'), ('-2', 'sidewalk')] and
+                all(len(lane.findall('width')) == 1 for lane in lanes) and
                 [float(lane.find('width').get('a')) for lane in lanes] == [3.5, 3.0] and
                 all(float(lane.find('width').get(key)) == 0
                     for lane in lanes for key in ('sOffset', 'b', 'c', 'd')),
