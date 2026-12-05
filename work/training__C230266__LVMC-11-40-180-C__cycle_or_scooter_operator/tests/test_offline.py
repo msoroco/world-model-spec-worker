@@ -2,7 +2,7 @@ import json
 import unittest
 from pathlib import Path
 from runner import (RiderPolicy, camera_bytes, check, cleanup_native_attempt,
-                    select_blueprint, verify_spawned_actor)
+                    select_blueprint, spawn_mounted_operator, verify_spawned_actor)
 from audio_source import validate_source
 import hashlib
 import tempfile
@@ -11,6 +11,39 @@ HERE = Path(__file__).resolve().parent.parent
 
 
 class SidewalkOffline(unittest.TestCase):
+    def test_mounted_operator_attachment_and_readback(self):
+        bicycle = type('Bicycle', (), {'id': 17})()
+        blueprint = type('Blueprint', (), {'id': 'walker.pedestrian.0001'})()
+        operator = type('Operator', (), {'id': 19, 'type_id': blueprint.id,
+            'parent': bicycle, 'attributes': {'role_name': 'c230266_mounted_operator'}})()
+        class Carla:
+            class AttachmentType:
+                Rigid = 'rigid'
+            class Location:
+                def __init__(self, x, y, z):
+                    self.x, self.y, self.z = x, y, z
+            class Rotation:
+                def __init__(self, yaw):
+                    self.yaw = yaw
+            class Transform:
+                def __init__(self, location, rotation):
+                    self.location, self.rotation = location, rotation
+        class World:
+            def spawn_actor(self, bp, transform, **kwargs):
+                self.call = bp, transform, kwargs
+                return operator
+        world = World()
+        self.assertIs(spawn_mounted_operator(world, Carla, blueprint, bicycle), operator)
+        self.assertEqual(world.call[1].location.z, 0.8)
+        self.assertIs(world.call[2]['attach_to'], bicycle)
+        self.assertEqual(world.call[2]['attachment_type'], Carla.AttachmentType.Rigid)
+        verify_spawned_actor(operator, blueprint, 'mounted operator',
+                             'c230266_mounted_operator', expected_parent=bicycle)
+        operator.parent = type('Wrong', (), {'id': 20})()
+        with self.assertRaisesRegex(RuntimeError, 'identity readback failed'):
+            verify_spawned_actor(operator, blueprint, 'mounted operator',
+                                 'c230266_mounted_operator', expected_parent=bicycle)
+
     def test_original_actor_identity_readback(self):
         blueprints = [type('Blueprint', (), {'id': name})() for name in
                       ('walker.pedestrian.0040', 'walker.pedestrian.0002')]

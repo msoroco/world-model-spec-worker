@@ -2,16 +2,27 @@ import unittest
 from geometry import SIGN_NAME, check as geometry_check, open_drive
 from runner import (behavior_plan, bicycle_blueprint, camera_bytes,
                     check as runner_check, cleanup_native_attempt, survey,
-                    validate_camera_plan, verify_spawned_actor)
+                    spawn_mounted_operator, validate_camera_plan, verify_spawned_actor)
 
 
 class FakeCarla:
+    class AttachmentType:
+        Rigid = 'rigid'
+
     class LaneType:
         Sidewalk = 'sidewalk'
 
     class Location:
         def __init__(self, x, y, z):
             self.x, self.y, self.z = x, y, z
+
+    class Rotation:
+        def __init__(self, yaw):
+            self.yaw = yaw
+
+    class Transform:
+        def __init__(self, location, rotation):
+            self.location, self.rotation = location, rotation
 
 
 class FakeWaypoint:
@@ -60,6 +71,29 @@ class NativeDraft(unittest.TestCase):
         actor.attributes['role_name'] = 'wrong'
         with self.assertRaisesRegex(RuntimeError, 'role readback failed'):
             verify_spawned_actor(actor, blueprint, 'bicycle', 'c230207_human_bicycle_subject')
+
+    def test_mounted_operator_attachment_and_readback(self):
+        bicycle = type('Bicycle', (), {'id': 17})()
+        blueprint = type('Blueprint', (), {'id': 'walker.pedestrian.0001'})()
+        actor = type('Actor', (), {'type_id': blueprint.id, 'parent': bicycle,
+                                   'attributes': {'role_name': 'c230207_mounted_operator'}})()
+        class World:
+            def spawn_actor(self, bp, transform, **kwargs):
+                self.call = (bp, transform, kwargs)
+                return actor
+        world = World()
+        self.assertIs(spawn_mounted_operator(world, FakeCarla, blueprint, bicycle,
+                                             [0, 0, 0.8]), actor)
+        self.assertIs(world.call[0], blueprint)
+        self.assertEqual(world.call[1].location.z, 0.8)
+        self.assertIs(world.call[2]['attach_to'], bicycle)
+        self.assertEqual(world.call[2]['attachment_type'], FakeCarla.AttachmentType.Rigid)
+        verify_spawned_actor(actor, blueprint, 'mounted walker',
+                             'c230207_mounted_operator', expected_parent=bicycle)
+        actor.parent = type('Other', (), {'id': 18})()
+        with self.assertRaisesRegex(RuntimeError, 'identity readback failed'):
+            verify_spawned_actor(actor, blueprint, 'mounted walker',
+                                 'c230207_mounted_operator', expected_parent=bicycle)
 
     def test_original_camera_profile_and_payload(self):
         profile = [{'name': name, 'width': width, 'height': height, 'fov_deg': 75}
@@ -134,6 +168,8 @@ class NativeDraft(unittest.TestCase):
         self.assertEqual(walk['operator_start_xy_m'], [-65, -4.2])
         self.assertEqual(walk['operator_cycle_max_separation_m'], 1.5)
         self.assertIsNone(ride['operator_start_xy_m'])
+        self.assertEqual(ride['operator_mount_offset_xyz_m'], [0, 0, 0.8])
+        self.assertIsNone(walk['operator_mount_offset_xyz_m'])
         with self.assertRaisesRegex(ValueError, 'unknown controlled behavior'):
             behavior_plan('wrong')
 

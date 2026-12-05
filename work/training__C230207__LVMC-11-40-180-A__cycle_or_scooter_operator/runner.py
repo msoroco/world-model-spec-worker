@@ -37,11 +37,22 @@ def camera_bytes(image, name, native_frame, width, height):
     return raw
 
 
-def verify_spawned_actor(actor, blueprint, label, role_name):
-    if actor is None or actor.type_id != blueprint.id or actor.parent is not None:
+def verify_spawned_actor(actor, blueprint, label, role_name, expected_parent=None):
+    parent = actor.parent if actor is not None else None
+    parent_matches = (parent is None if expected_parent is None else
+                      parent is not None and parent.id == expected_parent.id)
+    if actor is None or actor.type_id != blueprint.id or not parent_matches:
         raise RuntimeError('Original Native ' + label + ' identity readback failed')
     if actor.attributes.get('role_name') != role_name:
         raise RuntimeError('Original Native ' + label + ' role readback failed')
+
+
+def spawn_mounted_operator(world, carla, blueprint, bicycle, mount_xyz_m):
+    actor = world.spawn_actor(blueprint, carla.Transform(
+        carla.Location(x=mount_xyz_m[0], y=mount_xyz_m[1], z=mount_xyz_m[2]),
+        carla.Rotation(yaw=0)), attach_to=bicycle,
+        attachment_type=carla.AttachmentType.Rigid)
+    return actor
 
 
 def behavior_plan(behavior):
@@ -49,6 +60,7 @@ def behavior_plan(behavior):
         raise ValueError('unknown controlled behavior')
     return {'behavior': behavior, 'cycle_start_xy_m': [-65, -5],
             'operator_start_xy_m': [-65, -4.2] if behavior == 'walk_cycle' else None,
+            'operator_mount_offset_xyz_m': [0, 0, 0.8] if behavior == 'mounted_sidewalk' else None,
             'target_speed_mps': 2.3, 'operator_cycle_max_separation_m':
                 1.5 if behavior == 'walk_cycle' else None}
 
@@ -186,6 +198,14 @@ def execute(output_dir, host, port, behavior):
                 carla.Rotation(yaw=0)))
             owned.append(operator)
             verify_spawned_actor(operator, walker_bp, 'walker', 'c230207_dismounted_operator')
+        else:
+            walker_bp = blueprints.find('walker.pedestrian.0001')
+            walker_bp.set_attribute('role_name', 'c230207_mounted_operator')
+            operator = spawn_mounted_operator(world, carla, walker_bp, bicycle,
+                                              plan['operator_mount_offset_xyz_m'])
+            owned.append(operator)
+            verify_spawned_actor(operator, walker_bp, 'mounted walker',
+                                 'c230207_mounted_operator', expected_parent=bicycle)
         (output / 'restriction-context.json').write_text(json.dumps({
             'rider_class': 'human_propelled_bicycle', 'blueprint_id': bicycle.type_id,
             'wheel_characteristics_reviewed': False,
@@ -199,6 +219,9 @@ def execute(output_dir, host, port, behavior):
             'controlled_behavior': behavior,
             'operator_actor_id': operator.id if operator is not None else None,
             'operator_blueprint_id': operator.type_id if operator is not None else None,
+            'mounted_operator_attachment_verified': behavior == 'mounted_sidewalk',
+            'mounted_operator_mount_reviewed': False,
+            'mounted_operator_mount_offset_xyz_m': plan['operator_mount_offset_xyz_m'],
             'dismounted_association_max_separation_m': plan['operator_cycle_max_separation_m'],
             'physical_sign_pixels_verified': False}, indent=2) + '\n')
         for name, width, height, x, y, z, pitch in CAMERAS:
@@ -226,7 +249,7 @@ def execute(output_dir, host, port, behavior):
             first_elapsed = None
             for index in range(FRAMES):
                 bicycle.set_target_velocity(carla.Vector3D(x=plan['target_speed_mps'], y=0, z=0))
-                if operator is not None:
+                if behavior == 'walk_cycle':
                     operator.apply_control(carla.WalkerControl(direction=carla.Vector3D(x=1, y=0, z=0),
                                                               speed=plan['target_speed_mps'], jump=False))
                 native_frame = world.tick()

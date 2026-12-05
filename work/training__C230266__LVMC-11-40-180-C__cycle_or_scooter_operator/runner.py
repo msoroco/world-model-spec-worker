@@ -34,11 +34,21 @@ def select_blueprint(matches, label):
     return min(matches, key=lambda item: item.id)
 
 
-def verify_spawned_actor(actor, blueprint, label, role_name=None):
-    if actor is None or actor.type_id != blueprint.id or actor.parent is not None:
+def verify_spawned_actor(actor, blueprint, label, role_name=None, expected_parent=None):
+    parent = actor.parent if actor is not None else None
+    parent_matches = (parent is None if expected_parent is None else
+                      parent is not None and parent.id == expected_parent.id)
+    if actor is None or actor.type_id != blueprint.id or not parent_matches:
         raise RuntimeError('Original Native ' + label + ' identity readback failed')
     if role_name is not None and actor.attributes.get('role_name') != role_name:
         raise RuntimeError('Original Native ' + label + ' role readback failed')
+
+
+def spawn_mounted_operator(world, carla, blueprint, bicycle):
+    # Provisional seat placement; original video still requires physical review.
+    return world.spawn_actor(blueprint, carla.Transform(
+        carla.Location(x=0, y=0, z=0.8), carla.Rotation(yaw=0)),
+        attach_to=bicycle, attachment_type=carla.AttachmentType.Rigid)
 
 
 def check(config):
@@ -185,6 +195,12 @@ def execute(config, output_dir, host, port):
             carla.Location(x=-10,y=-4.5,z=1.0),carla.Rotation(yaw=0)))
         owned.append(bicycle)
         verify_spawned_actor(bicycle, bicycle_bp, 'bicycle', 'c230266_rider')
+        operator_bp = library.find('walker.pedestrian.0001')
+        operator_bp.set_attribute('role_name', 'c230266_mounted_operator')
+        operator = spawn_mounted_operator(world, carla, operator_bp, bicycle)
+        owned.append(operator)
+        verify_spawned_actor(operator, operator_bp, 'mounted operator',
+                             'c230266_mounted_operator', expected_parent=bicycle)
         pedestrians = library.filter(config['pedestrian_blueprint_filter'])
         pedestrian_bp = select_blueprint(pedestrians, 'Pedestrian')
         pedestrian = world.spawn_actor(pedestrian_bp, carla.Transform(
@@ -254,11 +270,17 @@ def execute(config, output_dir, host, port):
                 frame_map.append(native_frame,time_s,camera_native_frames=image_frames)
                 microphone.mark_frame(index,native_frame)
                 bt,pt=bicycle.get_transform(),pedestrian.get_transform()
+                ot=operator.get_transform()
                 bv,pv=bicycle.get_velocity(),pedestrian.get_velocity()
                 be,pe=bicycle.bounding_box.extent,pedestrian.bounding_box.extent
                 actors.write(json.dumps({'video_frame':index,'native_frame':native_frame,
                     'time_s':time_s,'rider_id':bicycle.id,'pedestrian_id':pedestrian.id,
                     'rider_device_blueprint':bicycle.type_id,
+                    'mounted_operator_id':operator.id,
+                    'mounted_operator_blueprint':operator.type_id,
+                    'mounted_operator_xyz_m':[ot.location.x,ot.location.y,ot.location.z],
+                    'mounted_operator_attachment_verified':True,
+                    'mounted_operator_mount_reviewed':False,
                     'rider_xyz_m':[bt.location.x,bt.location.y,bt.location.z],
                     'pedestrian_xyz_m':[pt.location.x,pt.location.y,pt.location.z],
                     'rider_bbox_extent_xyz_m':[be.x,be.y,be.z],
