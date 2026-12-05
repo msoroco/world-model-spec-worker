@@ -1,0 +1,255 @@
+{
+  "actor": "cycle_or_scooter_operator",
+  "assignment_id": "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator",
+  "camera_plan": {
+    "composition": "synchronized_four_view_primary",
+    "coverage": [
+      {
+        "interval": "full 30 s / 600 frames",
+        "subject": "full approach, bicycle body and exit",
+        "view": "overview"
+      },
+      {
+        "interval": "full 30 s / 600 frames",
+        "subject": "governed lane, sign and rider approach",
+        "view": "approach"
+      },
+      {
+        "interval": "full 30 s / 600 frames",
+        "subject": "signed right-turn movement and sign face",
+        "view": "reference_corner"
+      },
+      {
+        "interval": "full 30 s / 600 frames",
+        "subject": "rider posture and facing scene",
+        "view": "driver_reference"
+      }
+    ],
+    "duration_s": 30,
+    "profile": "overview1080-capability"
+  },
+  "cases": [
+    {
+      "case_id": "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1",
+      "comparison_variable": "mounted obey no-right-turn sign",
+      "kind": "delivery",
+      "source_branch": "Mounted intended right turn governed by a no-right-turn sign",
+      "target_law_id": "LVMC-11-40-080"
+    },
+    {
+      "case_id": "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2",
+      "comparison_variable": "mounted prohibited right turn",
+      "kind": "delivery",
+      "source_branch": "Mounted intended right turn governed by a no-right-turn sign",
+      "target_law_id": "LVMC-11-40-080"
+    }
+  ],
+  "cell_id": "C103714",
+  "comparisons": [
+    {
+      "case_ids": [
+        "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1",
+        "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2"
+      ],
+      "comparison_id": "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__right_turn_contrast",
+      "deliberate_differences": [
+        "mounted obey versus mounted prohibited right turn"
+      ],
+      "fixed_conditions": [
+        "same C103714 signed hill-crest cell, rider actor, original sign source, approach, cameras and duration"
+      ],
+      "gpu_audit_command": null
+    }
+  ],
+  "existing_evidence": [],
+  "frozen_cell": {
+    "allocated_sets": [],
+    "candidate_ego_parties": [
+      "cycle_or_scooter_operator"
+    ],
+    "cell_id": "C103714",
+    "control": "turn_prohibition_device",
+    "grounding": "grounded",
+    "grounding_by_party": {
+      "cycle_or_scooter_operator": [
+        "LVMC-11-40-080"
+      ]
+    },
+    "layout": "hill_crest",
+    "maneuver": "right_turn",
+    "provenance": {
+      "annotation_refs": [
+        "LVMC-11-40-080",
+        "LVMC-11-43-010-C2",
+        "LVMC-11-60-090",
+        "NRS-484B-213-2a",
+        "NRS-484B-223-4a",
+        "NRS-484B-307-2a",
+        "NRS-484B-307-3a",
+        "NRS-484B-307-8a",
+        "NRS-484B-307-8c",
+        "NRS-484B-307-8d",
+        "NRS-484B-400-1",
+        "NRS-484B-403-2",
+        "NRS-484B-407",
+        "NRS-484B-413-2",
+        "NRS-484B-603-1",
+        "NRS-484B-769"
+      ]
+    },
+    "source_laws": [
+      "LVMC-11-40-080"
+    ]
+  },
+  "law_id": "LVMC-11-40-080",
+  "observations": [
+    {
+      "mandatory": true,
+      "name": "dev.regulatory_sign",
+      "reason": "codes no_right_turn, no_right_turn, no_u_turn"
+    },
+    {
+      "mandatory": true,
+      "name": "dev.governs",
+      "reason": "the approach the sign controls"
+    },
+    {
+      "mandatory": true,
+      "name": "ru.bicycle",
+      "reason": "the machine"
+    },
+    {
+      "mandatory": true,
+      "name": "ru.electric_bicycle",
+      "reason": "or an electric bicycle"
+    },
+    {
+      "mandatory": true,
+      "name": "ru.electric_scooter",
+      "reason": "or an electric scooter"
+    },
+    {
+      "mandatory": true,
+      "name": "drv.turning",
+      "reason": "the turn made"
+    },
+    {
+      "mandatory": false,
+      "name": "drv.u_turn",
+      "reason": "U-turn is covered by original C104538 selection, not this right-turn supplement."
+    },
+    {
+      "mandatory": true,
+      "name": "ru.rider_posture",
+      "reason": "whether the rider dismounted"
+    },
+    {
+      "mandatory": true,
+      "name": "ru.pedestrian",
+      "reason": "the class the rider then joins"
+    },
+    {
+      "mandatory": true,
+      "name": "kin.speed",
+      "reason": "walking speed as the evidence of dismounting"
+    }
+  ],
+  "requirement_dispositions": [
+    {
+      "branch": "no-right-turn sign",
+      "case_ids": [
+        "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1",
+        "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2"
+      ],
+      "evidence_or_gap": "C103714 source-grounded right-turn CPU construction and proofs are being rebuilt; original sign/rider physical and legal review remains.",
+      "requirement": "LVMC-11-40-080",
+      "source": "LVMC 11.40.080",
+      "status": "selected_required"
+    }
+  ],
+  "runtime_uncertainties": [
+    "Original sign authorization, rider posture, device class, Native route realization and camera visibility remain unverified."
+  ],
+  "selected_branch": "Mounted intended right turn governed by a no-right-turn sign",
+  "source_observation_mapping": {
+    "dev.governs": {
+      "channels": [
+        "dev.governs"
+      ],
+      "evidence": "Source-joined original Native/decoded camera observation planned for selected right-turn cases",
+      "source_refs": []
+    },
+    "dev.regulatory_sign": {
+      "channels": [
+        "dev.regulatory_sign"
+      ],
+      "evidence": "Source-joined original Native/decoded camera observation planned for selected right-turn cases",
+      "source_refs": []
+    },
+    "drv.turning": {
+      "channels": [
+        "drv.turning"
+      ],
+      "evidence": "Source-joined original Native/decoded camera observation planned for selected right-turn cases",
+      "source_refs": []
+    },
+    "drv.u_turn": {
+      "channels": [],
+      "evidence": "The original C104538 U-turn package holds this distinct maneuver; this supplement selects right turns.",
+      "source_refs": [
+        {
+          "path": "inputs/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/assignment.json",
+          "sha256": "26852766d978a935a6df368234a3307d2fd57c853196f81f5762f7630ad8d3db"
+        }
+      ]
+    },
+    "kin.speed": {
+      "channels": [
+        "kin.speed"
+      ],
+      "evidence": "Source-joined original Native/decoded camera observation planned for selected right-turn cases",
+      "source_refs": []
+    },
+    "ru.bicycle": {
+      "channels": [
+        "ru.bicycle"
+      ],
+      "evidence": "Source-joined original Native/decoded camera observation planned for selected right-turn cases",
+      "source_refs": []
+    },
+    "ru.electric_bicycle": {
+      "channels": [
+        "ru.electric_bicycle"
+      ],
+      "evidence": "Source-joined original Native/decoded camera observation planned for selected right-turn cases",
+      "source_refs": []
+    },
+    "ru.electric_scooter": {
+      "channels": [
+        "ru.electric_scooter"
+      ],
+      "evidence": "Source-joined original Native/decoded camera observation planned for selected right-turn cases",
+      "source_refs": []
+    },
+    "ru.pedestrian": {
+      "channels": [
+        "ru.pedestrian"
+      ],
+      "evidence": "Source-joined original Native/decoded camera observation planned for selected right-turn cases",
+      "source_refs": []
+    },
+    "ru.rider_posture": {
+      "channels": [
+        "ru.rider_posture"
+      ],
+      "evidence": "Source-joined original Native/decoded camera observation planned for selected right-turn cases",
+      "source_refs": []
+    }
+  },
+  "sources": [
+    {
+      "path": "inputs/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/assignment.json",
+      "sha256": "26852766d978a935a6df368234a3307d2fd57c853196f81f5762f7630ad8d3db"
+    }
+  ]
+}

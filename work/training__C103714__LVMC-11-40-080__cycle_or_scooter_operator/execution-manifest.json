@@ -1,0 +1,349 @@
+{
+  "assignment_id": "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator",
+  "cases": [
+    {
+      "acquisition": {
+        "camera_frame_join": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Four original source cameras joined to Native frame and time"
+        },
+        "dev.governs": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Original sign pixels joined to surveyed approach lane; applicability review pending"
+        },
+        "dev.position": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Native landmark station and sign camera frame"
+        },
+        "dev.regulatory_sign": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Native landmark readback and original sign pixels; authorization review pending"
+        },
+        "drv.turning": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Saved rider and Native heading history identify whether a turn was attempted."
+        },
+        "kin.heading": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Original Native forward vector per joined frame"
+        },
+        "kin.speed": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Saved original trace velocity measures walking speed without a statutory cutoff."
+        },
+        "native_body_pose_control": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Original Native pose, speed and controller request"
+        },
+        "rel.occupies": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Original bicycle full-body polygon and Native lane ID"
+        },
+        "ru.bicycle": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Original Native bicycle blueprint, actor ID and full-body pose"
+        },
+        "ru.electric_bicycle": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Native machine class and original body pixels distinguish the selected bicycle from an electric bicycle."
+        },
+        "ru.electric_scooter": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Native machine class and original body pixels distinguish the selected bicycle from an electric scooter."
+        },
+        "ru.pedestrian": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Rider posture and walking-machine source rows locate the potential dismount exception."
+        },
+        "ru.rider_posture": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Original rider pixels required; Native actor class alone cannot establish mounting"
+        }
+      },
+      "candidate_risk": {
+        "reason": "Original Native rider path, sign visibility and camera coverage may fail; source-joined physical review required.",
+        "status": "physical"
+      },
+      "candidates": [
+        {
+          "changed_knobs": [
+            "controller target speed 2.7 to 2.3 m/s",
+            "controller lookahead 3.0 to 3.0 m"
+          ],
+          "construction": "cases/controlled_1/fallback1-construction.json",
+          "construction_sha256": "c32a7040bee71da96ca99ed6421f8c4e26ff746cf84a0f26e0323a09e41c4918",
+          "id": "fallback1",
+          "trigger": {
+            "failure_condition": "lateral error above 0.5 m through the shared approach",
+            "metric": "cross_track_error_m",
+            "source": "original Native rider center/heading trace joined to original camera frames"
+          }
+        },
+        {
+          "changed_knobs": [
+            "controller target speed 2.7 to 2.7 m/s",
+            "controller lookahead 3.0 to 4.0 m"
+          ],
+          "construction": "cases/controlled_1/fallback2-construction.json",
+          "construction_sha256": "15e48718d5b19d5cb41e3a1fe48a480e03ea93ca4990ef57182ebb06e0e22b3d",
+          "id": "fallback2",
+          "trigger": {
+            "failure_condition": "persistent absolute heading error above 12 degrees at turn onset",
+            "metric": "heading_error_deg",
+            "source": "original Native rider center/heading trace joined to original camera frames"
+          }
+        },
+        {
+          "changed_knobs": [
+            "controller target speed 2.7 to 2.4 m/s",
+            "controller lookahead 3.0 to 4.5 m"
+          ],
+          "construction": "cases/controlled_1/fallback3-construction.json",
+          "construction_sha256": "e9255e6550c127e01245cedc3e026f8a5f9f507961e22959c6729035fab37a75",
+          "id": "fallback3",
+          "trigger": {
+            "failure_condition": "terminal distance from intended lane center above 0.5 m",
+            "metric": "post_turn_settle_m",
+            "source": "original Native rider center/heading trace joined to original camera frames"
+          }
+        }
+      ],
+      "case_id": "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1",
+      "construction": "cases/controlled_1/primary-construction.json",
+      "construction_sha256": "75d422845c52a8de408f780772e0b65d43cc08e1162b3091b6ff5731b442d666",
+      "delivery_acceptance": {
+        "case_id": "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1",
+        "checks": [
+          "native_source",
+          "all_participants",
+          "time_join",
+          "full_video_decode",
+          "actual_pixels",
+          "physical_completion"
+        ],
+        "command": ".venv-cpu/bin/python work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --selftest",
+        "negative_command": ".venv-cpu/bin/python work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --negative-selftest",
+        "negative_exit_code": 1,
+        "negative_expected_error": "Missing delivery source: rider_native_samples.jsonl",
+        "negative_log": "delivery-controlled_1-negative.log",
+        "negative_log_sha256": "dfed0e36a002c419b3896fa3c0f751868786bec4431e45e49d7f12eea1a44678",
+        "scope": "synthetic diagnostic mechanics; original sign, rider pixels and physical completion await source review",
+        "script": "native/delivery_audit.py",
+        "script_sha256": "fe226245b8b056fc3cefef27c63eb15a3bc82d21c55a4a666dc0749b336bcaee",
+        "sets": [
+          "full-train"
+        ],
+        "test_exit_code": 0,
+        "test_log": "delivery-controlled_1-positive.log",
+        "test_log_sha256": "96b3d333138d047a433ee66a164f757f9021c2ebdee9bb09bd22ffc69f6a840e"
+      },
+      "fixture_recipe": "work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/diagnostic/controlled_1-recipe.json",
+      "gpu_commands": null,
+      "kind": "delivery",
+      "measurement_contract": "diagnostic/controlled_1-contract.json",
+      "measurement_procedure": {
+        "entrypoint": "finalize.py",
+        "method": "measure_signed_turn"
+      },
+      "native_handoff": {
+        "host_env_var": "CARLA_HOST",
+        "port_env_var": "CARLA_PORT",
+        "python_env_var": "CARLA_PYTHON"
+      },
+      "negative": {
+        "log": "proof/controlled_1/primary/negative-analysis.log"
+      },
+      "physical_preparation": {
+        "receipt": "physical-proof/controlled_1/proof.json",
+        "sha256": "b9df4c8e756a3e90817a301e67a99670762ac9a3df705c75cc8dcee84837a140"
+      }
+    },
+    {
+      "acquisition": {
+        "camera_frame_join": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Four original source cameras joined to Native frame and time"
+        },
+        "dev.governs": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Original sign pixels joined to surveyed approach lane; applicability review pending"
+        },
+        "dev.position": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Native landmark station and sign camera frame"
+        },
+        "dev.regulatory_sign": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Native landmark readback and original sign pixels; authorization review pending"
+        },
+        "drv.turning": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Saved rider and Native heading history identify whether a turn was attempted."
+        },
+        "kin.heading": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Original Native forward vector per joined frame"
+        },
+        "kin.speed": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Saved original trace velocity measures walking speed without a statutory cutoff."
+        },
+        "native_body_pose_control": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Original Native pose, speed and controller request"
+        },
+        "rel.occupies": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Original bicycle full-body polygon and Native lane ID"
+        },
+        "ru.bicycle": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Original Native bicycle blueprint, actor ID and full-body pose"
+        },
+        "ru.electric_bicycle": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Native machine class and original body pixels distinguish the selected bicycle from an electric bicycle."
+        },
+        "ru.electric_scooter": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Native machine class and original body pixels distinguish the selected bicycle from an electric scooter."
+        },
+        "ru.pedestrian": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Rider posture and walking-machine source rows locate the potential dismount exception."
+        },
+        "ru.rider_posture": {
+          "entrypoint": "native_capture.py",
+          "evidence": "original Native rider, lane, sign, body, frame map and four source camera streams; physical and sign-authorization review pending",
+          "method": "Original rider pixels required; Native actor class alone cannot establish mounting"
+        }
+      },
+      "candidate_risk": {
+        "reason": "Original Native rider path, sign visibility and camera coverage may fail; source-joined physical review required.",
+        "status": "physical"
+      },
+      "candidates": [
+        {
+          "changed_knobs": [
+            "controller target speed 2.7 to 2.3 m/s",
+            "controller lookahead 3.0 to 3.0 m"
+          ],
+          "construction": "cases/controlled_2/fallback1-construction.json",
+          "construction_sha256": "20da90b10eb6a2e468108a7cd7683b130687eb1588e1596f9d91a885f3c233af",
+          "id": "fallback1",
+          "trigger": {
+            "failure_condition": "lateral error above 0.5 m through the shared approach",
+            "metric": "cross_track_error_m",
+            "source": "original Native rider center/heading trace joined to original camera frames"
+          }
+        },
+        {
+          "changed_knobs": [
+            "controller target speed 2.7 to 2.7 m/s",
+            "controller lookahead 3.0 to 4.0 m"
+          ],
+          "construction": "cases/controlled_2/fallback2-construction.json",
+          "construction_sha256": "df68bcba20563596d6655449aa8d3011c29177f484c0e73b6ebfb4e0da75dc42",
+          "id": "fallback2",
+          "trigger": {
+            "failure_condition": "persistent absolute heading error above 12 degrees at turn onset",
+            "metric": "heading_error_deg",
+            "source": "original Native rider center/heading trace joined to original camera frames"
+          }
+        },
+        {
+          "changed_knobs": [
+            "controller target speed 2.7 to 2.4 m/s",
+            "controller lookahead 3.0 to 4.5 m"
+          ],
+          "construction": "cases/controlled_2/fallback3-construction.json",
+          "construction_sha256": "cf63ec167255ed841053887368ff2634b3f8e0bde2482f238fdf481c57d564ef",
+          "id": "fallback3",
+          "trigger": {
+            "failure_condition": "terminal distance from intended lane center above 0.5 m",
+            "metric": "post_turn_settle_m",
+            "source": "original Native rider center/heading trace joined to original camera frames"
+          }
+        }
+      ],
+      "case_id": "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2",
+      "construction": "cases/controlled_2/primary-construction.json",
+      "construction_sha256": "83f2269ed9399378f3761bf7bd34c35ff235c8c192b7697bbaa35f4e979c7308",
+      "delivery_acceptance": {
+        "case_id": "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2",
+        "checks": [
+          "native_source",
+          "all_participants",
+          "time_join",
+          "full_video_decode",
+          "actual_pixels",
+          "physical_completion"
+        ],
+        "command": ".venv-cpu/bin/python work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --selftest",
+        "negative_command": ".venv-cpu/bin/python work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --negative-selftest",
+        "negative_exit_code": 1,
+        "negative_expected_error": "Missing delivery source: rider_native_samples.jsonl",
+        "negative_log": "delivery-controlled_2-negative.log",
+        "negative_log_sha256": "dfed0e36a002c419b3896fa3c0f751868786bec4431e45e49d7f12eea1a44678",
+        "scope": "synthetic diagnostic mechanics; original sign, rider pixels and physical completion await source review",
+        "script": "native/delivery_audit.py",
+        "script_sha256": "fe226245b8b056fc3cefef27c63eb15a3bc82d21c55a4a666dc0749b336bcaee",
+        "sets": [
+          "full-train"
+        ],
+        "test_exit_code": 0,
+        "test_log": "delivery-controlled_2-positive.log",
+        "test_log_sha256": "9140816a90b6007b4f76c5722f21963d1b1909d64d0648a51bf985f31813398d"
+      },
+      "fixture_recipe": "work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/diagnostic/controlled_2-recipe.json",
+      "gpu_commands": null,
+      "kind": "delivery",
+      "measurement_contract": "diagnostic/controlled_2-contract.json",
+      "measurement_procedure": {
+        "entrypoint": "finalize.py",
+        "method": "measure_signed_turn"
+      },
+      "native_handoff": {
+        "host_env_var": "CARLA_HOST",
+        "port_env_var": "CARLA_PORT",
+        "python_env_var": "CARLA_PYTHON"
+      },
+      "negative": {
+        "log": "proof/controlled_2/primary/negative-analysis.log"
+      },
+      "physical_preparation": {
+        "receipt": "physical-proof/controlled_2/proof.json",
+        "sha256": "479bef2604158d01a9754312f1e8e9b8f6602ea887a42758035b7bea2c813cb2"
+      }
+    }
+  ],
+  "format": "worker-execution-manifest",
+  "runtime_manifest_sha256": "c29d825006b7fc21c92013810d0089bf2866084eb953cecbe3bc62443830b5fc"
+}

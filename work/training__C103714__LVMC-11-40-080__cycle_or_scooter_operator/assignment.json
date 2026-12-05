@@ -1,0 +1,244 @@
+{
+  "actor": "cycle_or_scooter_operator",
+  "assignment_id": "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator",
+  "branches": [
+    {
+      "actor": "cycle_or_scooter_operator",
+      "branch": "Mounted intended right turn governed by a no-right-turn sign",
+      "cell_id": "C103714",
+      "coverage_status": "pending_review",
+      "law_id": "LVMC-11-40-080",
+      "law_partition": "training",
+      "recording_ids": [],
+      "requirement": "LVMC-11-40-080",
+      "scenario_partition": "training",
+      "source": "inputs/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/assignment.json",
+      "source_sha256": "26852766d978a935a6df368234a3307d2fd57c853196f81f5762f7630ad8d3db"
+    }
+  ],
+  "cell": {
+    "allocated_sets": [],
+    "candidate_ego_parties": [
+      "cycle_or_scooter_operator"
+    ],
+    "cell_id": "C103714",
+    "control": "turn_prohibition_device",
+    "grounding": "grounded",
+    "grounding_by_party": {
+      "cycle_or_scooter_operator": [
+        "LVMC-11-40-080"
+      ]
+    },
+    "layout": "hill_crest",
+    "maneuver": "right_turn",
+    "provenance": {
+      "annotation_refs": [
+        "LVMC-11-40-080",
+        "LVMC-11-43-010-C2",
+        "LVMC-11-60-090",
+        "NRS-484B-213-2a",
+        "NRS-484B-223-4a",
+        "NRS-484B-307-2a",
+        "NRS-484B-307-3a",
+        "NRS-484B-307-8a",
+        "NRS-484B-307-8c",
+        "NRS-484B-307-8d",
+        "NRS-484B-400-1",
+        "NRS-484B-403-2",
+        "NRS-484B-407",
+        "NRS-484B-413-2",
+        "NRS-484B-603-1",
+        "NRS-484B-769"
+      ]
+    },
+    "source_laws": [
+      "LVMC-11-40-080"
+    ]
+  },
+  "cell_id": "C103714",
+  "dependency_review": "The export includes exact law, catalog cell, available reviewed witness or membership-only provenance, current selection snapshot, relevant archived handoff guidance and review context. Verify every dependency before drafting. Identify missing external authority or Native capability rather than inventing it.",
+  "external_imports": [
+    "carla"
+  ],
+  "law": {
+    "id": "LVMC-11-40-080",
+    "source": "LVMC 11.40.080",
+    "text": "Whenever authorized signs are erected indicating that no right turn, right turn or U-turn is permitted, it shall be unlawful for any person operating a bicycle, electric bicycle, or electric scooter to disobey the direction of any such sign, except where such person dismounts from the bicycle, electric bicycle, or electric scooter to make any such turn, in which event such person shall then obey the regulations applicable to pedestrians.",
+    "title": "Restricted turns"
+  },
+  "law_id": "LVMC-11-40-080",
+  "objective": "Prepare source-grounded prohibited right-turn obey/turn comparison for LVMC-11-40-080 at eligible C103714 with cycle_or_scooter_operator, preserving training role.",
+  "observation_terms_contract": "Summary required_observations are law-planning terms, not Core IDs. Map every term to measured evidence; put only supported pinned ontology IDs in config.required_atoms.",
+  "remaining_requirement": "Construct and prove the no-right-turn mounted obey and prohibited-turn alternatives with original Native sign authority, rider and machine review pending.",
+  "role": "training",
+  "selection_targets": [
+    "full-train"
+  ],
+  "set_ids": [
+    "full-train"
+  ],
+  "source_observation_terms": [
+    {
+      "note": "codes no_right_turn, no_right_turn, no_u_turn",
+      "term": "dev.regulatory_sign"
+    },
+    {
+      "note": "the approach the sign controls",
+      "term": "dev.governs"
+    },
+    {
+      "note": "the machine",
+      "term": "ru.bicycle"
+    },
+    {
+      "note": "or an electric bicycle",
+      "term": "ru.electric_bicycle"
+    },
+    {
+      "note": "or an electric scooter",
+      "term": "ru.electric_scooter"
+    },
+    {
+      "note": "the turn made",
+      "term": "drv.turning"
+    },
+    {
+      "note": "or the U-turn",
+      "term": "drv.u_turn"
+    },
+    {
+      "note": "whether the rider dismounted",
+      "term": "ru.rider_posture"
+    },
+    {
+      "note": "the class the rider then joins",
+      "term": "ru.pedestrian"
+    },
+    {
+      "note": "walking speed as the evidence of dismounting",
+      "term": "kin.speed"
+    }
+  ],
+  "summary": {
+    "activation_conditions": [
+      "authorized signs indicate that a right turn, right turn or U-turn is not permitted",
+      "the subject rides a bicycle, electric bicycle or electric scooter and makes that turn"
+    ],
+    "exceptions": [
+      "where the rider dismounts to make the turn, in which case the pedestrian rules apply instead"
+    ],
+    "id": "LVMC-11-40-080",
+    "residue": [
+      "a dismount is read from posture and speed; a source that cannot tell a walked machine from a ridden one reports unknown"
+    ],
+    "source": "LVMC 11.40.080",
+    "subject": "rider",
+    "theme": "cycles_and_devices",
+    "tier": "C",
+    "timing_requirements": [
+      {
+        "kind": "point_event",
+        "requirement": "the turn is the act judged"
+      },
+      {
+        "kind": "ordering",
+        "requirement": "the dismount must precede the turn for the exception to hold"
+      }
+    ],
+    "title": "Restricted turns"
+  },
+  "summary_candidates": [
+    {
+      "runs": [
+        "demo-six-parallel-test-20261008",
+        "demo-thirteen-complete-20261010",
+        "heldout-C230289-r2",
+        "heldout-C230289-r3",
+        "heldout-C230289",
+        "heldout-lean-v1",
+        "C353238-fewshot",
+        "C353238-fewshot-wide",
+        "catalog-import",
+        "production-motor-v1",
+        "production-motor-v2"
+      ],
+      "summary": {
+        "activation_conditions": [
+          "authorized signs indicate that a right turn, right turn or U-turn is not permitted",
+          "the subject rides a bicycle, electric bicycle or electric scooter and makes that turn"
+        ],
+        "exceptions": [
+          "where the rider dismounts to make the turn, in which case the pedestrian rules apply instead"
+        ],
+        "id": "LVMC-11-40-080",
+        "required_observations": [
+          {
+            "atom": "dev.regulatory_sign",
+            "note": "codes no_right_turn, no_right_turn, no_u_turn"
+          },
+          {
+            "atom": "dev.governs",
+            "note": "the approach the sign controls"
+          },
+          {
+            "atom": "ru.bicycle",
+            "note": "the machine"
+          },
+          {
+            "atom": "ru.electric_bicycle",
+            "note": "or an electric bicycle"
+          },
+          {
+            "atom": "ru.electric_scooter",
+            "note": "or an electric scooter"
+          },
+          {
+            "atom": "drv.turning",
+            "note": "the turn made"
+          },
+          {
+            "atom": "drv.u_turn",
+            "note": "or the U-turn"
+          },
+          {
+            "atom": "ru.rider_posture",
+            "note": "whether the rider dismounted"
+          },
+          {
+            "atom": "ru.pedestrian",
+            "note": "the class the rider then joins"
+          },
+          {
+            "atom": "kin.speed",
+            "note": "walking speed as the evidence of dismounting"
+          }
+        ],
+        "residue": [
+          "a dismount is read from posture and speed; a source that cannot tell a walked machine from a ridden one reports unknown"
+        ],
+        "source": "LVMC 11.40.080",
+        "subject": "rider",
+        "theme": "cycles_and_devices",
+        "tier": "C",
+        "timing_requirements": [
+          {
+            "kind": "point_event",
+            "requirement": "the turn is the act judged"
+          },
+          {
+            "kind": "ordering",
+            "requirement": "the dismount must precede the turn for the exception to hold"
+          }
+        ],
+        "title": "Restricted turns"
+      }
+    }
+  ],
+  "summary_source_sha256": "766028e343fd061d4c3dd5178abad9e01250c5ebe2a874b966f773e43ca91a8c",
+  "summary_status": "recovered_requires_source_review",
+  "supplemental_binding": {
+    "binding_reason": "Current candidate catalog C103714 is a grounded hill-crest right-turn prohibition-device cell, explicitly eligible for cycle_or_scooter_operator and unallocated to a conflicting set; preserve the full-train role.",
+    "original_assignment_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator",
+    "original_cell_incompatibility": "Frozen C104538 is a U-turn cell and cannot execute a right-turn prohibition branch."
+  }
+}
