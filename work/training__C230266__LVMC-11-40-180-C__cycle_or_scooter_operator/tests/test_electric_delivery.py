@@ -22,7 +22,8 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         stopped = pause and 83 <= i < 110
         rider_progress = (82 if stopped else i - 27 if pause and i >= 110 else i)
         return {'video_frame': i, 'native_frame': i + 101, 'time_s': i / 20,
-                'rider_id': 71, 'rider_device_blueprint': 'vehicle.source.ebike',
+                'rider_id': 71, 'pedestrian_id': 72,
+                'rider_device_blueprint': 'vehicle.source.ebike',
                 'rider_xyz_m': [-10 + rider_progress * .07, -4.5, 1.0],
                 'pedestrian_xyz_m': [i * .04, -5.7, 1.0],
                 'rider_bbox_extent_xyz_m': [.45, .3, .5],
@@ -153,6 +154,34 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         self.config['rider_target_speed_mps'] = 1.4
         self.save()
         with self.assertRaisesRegex(ValueError, 'candidate behavior differs'):
+            self.check()
+
+    def test_original_participant_sidewalk_starts(self):
+        actor_path = self.root / 'sidewalk-actors.jsonl'
+        original = [json.loads(line) for line in actor_path.read_text().splitlines()]
+        for actor, position, error in (
+                ('rider', [-10, -3.5, 1.0], 'rider start differs'),
+                ('pedestrian', [1.0, -5.7, 1.0], 'pedestrian start differs'),
+                ('pedestrian', [0, -4.7, 1.0], 'pedestrian start differs')):
+            with self.subTest(actor=actor, position=position):
+                rows = [dict(row) for row in original]
+                rows[0][actor + '_xyz_m'] = position
+                actor_path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+                with self.assertRaisesRegex(ValueError, error):
+                    self.check()
+
+    def test_original_pedestrian_actor_matches_saved_microphone_participant(self):
+        self.assertEqual(self.check()['pedestrian_actor_id'], 72)
+        actor_path = self.root / 'sidewalk-actors.jsonl'
+        rows = [json.loads(line) for line in actor_path.read_text().splitlines()]
+        rows[200]['pedestrian_id'] = 999
+        actor_path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        with self.assertRaisesRegex(ValueError, 'pedestrian actor differs'):
+            self.check()
+        self.save()
+        self.result['measured_values']['pedestrian_id'] = None
+        write_json(self.root / 'result.json', self.result)
+        with self.assertRaisesRegex(ValueError, 'pedestrian actor ID missing'):
             self.check()
 
     def test_rejects_changed_actor_and_source(self):

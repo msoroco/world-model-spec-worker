@@ -14,6 +14,34 @@ from finalize import (finalize as finalize_sidewalk, required,
 from electric_asset import review_digest, validate_review_sources
 from electric_runner import mounted_operator_plan
 
+CANDIDATE_PROFILES = {
+    'primary': (2.3, -65.0),
+    'fallback1': (1.8, -65.0),
+    'fallback2': (2.7, -65.0),
+    'fallback3': (2.3, -58.0),
+}
+
+
+def validate_candidate_config(config, native):
+    fields = ('candidate_id', 'requested_speed_mps', 'cycle_start_x_m')
+    present = [field in config for field in fields]
+    if not any(present) and not native:
+        return None
+    if not all(present):
+        raise ValueError('Saved electric candidate profile incomplete')
+    candidate_id = config['candidate_id']
+    expected = CANDIDATE_PROFILES.get(candidate_id)
+    if expected is None:
+        raise ValueError('Saved electric candidate ID unknown')
+    actual = (config['requested_speed_mps'], config['cycle_start_x_m'])
+    if (actual != expected or
+            isinstance(config['requested_speed_mps'], bool) or
+            isinstance(config['cycle_start_x_m'], bool)):
+        raise ValueError('Saved electric candidate profile differs from authored construction')
+    return {'candidate_id': candidate_id,
+            'controlled_behavior': config['controlled_behavior'],
+            'requested_speed_mps': expected[0], 'cycle_start_x_m': expected[1]}
+
 
 def sidewalk_riding_observation(observed, config):
     """Expose the unchanged sidewalk measurement method for electric cases."""
@@ -97,6 +125,7 @@ def validate_electric_recording(attempt):
             raise ValueError('Original electric operator actor source missing')
     elif provenance.get('diagnostic_fixture') is not True or provenance.get('source') != 'synthetic_native_sample':
         raise ValueError('Electric acquisition source kind unknown')
+    candidate = validate_candidate_config(config, provenance.get('diagnostic_fixture') is False)
     poses_path = attempt / 'bicycle-poses.jsonl'
     if not poses_path.is_file():
         raise ValueError('Original electric actor poses missing')
@@ -126,6 +155,7 @@ def validate_electric_recording(attempt):
             'review_sha256': bound['review_sha256'],
             'review_source_sha256': hashes,
             'acquisition_provenance_sha256': hashlib.sha256(provenance_path.read_bytes()).hexdigest(),
+            'candidate_source': candidate,
             'original_class_pixels_verified': False,
             'physical_acceptance_claimed': False}
 

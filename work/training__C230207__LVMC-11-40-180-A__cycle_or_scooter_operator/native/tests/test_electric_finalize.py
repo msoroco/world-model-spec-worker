@@ -65,6 +65,41 @@ class ElectricFinalizeTests(unittest.TestCase):
         self.assertFalse(binding['original_class_pixels_verified'])
         self.assertFalse(binding['physical_acceptance_claimed'])
 
+    def test_saved_candidate_profile_bound_to_authored_construction(self):
+        profiles = {
+            'primary': ('mounted_sidewalk', 2.3, -65.0),
+            'fallback1': ('walk_cycle', 1.8, -65.0),
+            'fallback2': ('mounted_sidewalk', 2.7, -65.0),
+            'fallback3': ('mounted_sidewalk', 2.3, -58.0),
+        }
+        for candidate_id, (behavior, speed, start) in profiles.items():
+            with self.subTest(candidate_id=candidate_id):
+                self.config.update(candidate_id=candidate_id,
+                                   controlled_behavior=behavior,
+                                   requested_speed_mps=speed,
+                                   cycle_start_x_m=start)
+                self.context['controlled_behavior'] = behavior
+                self.row['controlled_behavior'] = behavior
+                self.provenance['controlled_behavior'] = behavior
+                self.write_sources()
+                candidate = validate_electric_recording(self.root)['candidate_source']
+                self.assertEqual(candidate['candidate_id'], candidate_id)
+                self.assertEqual(candidate['requested_speed_mps'], speed)
+                self.config['requested_speed_mps'] = speed + 0.1
+                self.write_sources()
+                with self.assertRaisesRegex(ValueError, 'candidate profile differs'):
+                    validate_electric_recording(self.root)
+                self.config['requested_speed_mps'] = speed
+                self.config['cycle_start_x_m'] = start + 1.0
+                self.write_sources()
+                with self.assertRaisesRegex(ValueError, 'candidate profile differs'):
+                    validate_electric_recording(self.root)
+                self.config['cycle_start_x_m'] = start
+        self.config['candidate_id'] = 'unknown'
+        self.write_sources()
+        with self.assertRaisesRegex(ValueError, 'candidate ID unknown'):
+            validate_electric_recording(self.root)
+
     def test_saved_portable_root_rechecks_original_source_bytes(self):
         self.config['electric_asset_source_root'] = None
         self.write_sources()
@@ -182,6 +217,8 @@ class ElectricFinalizeTests(unittest.TestCase):
                       native_blueprint_registration=registration_ref)
         review['source_refs'].extend([asset_ref, registration_ref])
         self.config['controlled_behavior'] = 'mounted_sidewalk'
+        self.config.update(candidate_id='primary', requested_speed_mps=2.3,
+                           cycle_start_x_m=-65.0)
         self.context.update(controlled_behavior='mounted_sidewalk',
                             operator_actor_id=43,
                             operator_blueprint_id='walker.pedestrian.0001',

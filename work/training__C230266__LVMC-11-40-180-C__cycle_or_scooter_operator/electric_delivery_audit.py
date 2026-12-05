@@ -238,12 +238,30 @@ def validate(attempt, case, review_name):
             result.get('electric_device_evidence', {}).get('blueprint_id') != evidence['blueprint_id'] or
             result.get('electric_device_evidence', {}).get('source_hashes') != evidence.get('source_hashes')):
         raise ValueError('Saved electric result differs from original actor binding')
+    pedestrian_id = measured.get('pedestrian_id')
+    if type(pedestrian_id) is not int or pedestrian_id <= 0:
+        raise ValueError('Saved electric pedestrian actor ID missing')
     actors = [json.loads(line) for line in source(attempt, 'sidewalk-actors.jsonl').read_text().splitlines()]
     if len(actors) != 600 or any(row.get('rider_id') != evidence['actor_id'] or
             row.get('rider_device_blueprint') != evidence['blueprint_id'] for row in actors):
         raise ValueError('Original electric actor readback incomplete or changed')
-    if abs(actors[0]['rider_xyz_m'][0] - rider_start_x) > 0.25:
+    if any(type(row.get('pedestrian_id')) is not int or
+           row['pedestrian_id'] != pedestrian_id for row in actors):
+        raise ValueError('Original electric pedestrian actor differs from saved microphone participant')
+    rider_start = actors[0].get('rider_xyz_m')
+    pedestrian_start = actors[0].get('pedestrian_xyz_m')
+    if (not isinstance(rider_start, list) or len(rider_start) != 3 or
+            any(type(value) not in (int, float) or not math.isfinite(value)
+                for value in rider_start) or
+            abs(rider_start[0] - rider_start_x) > 0.25 or
+            abs(rider_start[1] + 4.5) > 0.25):
         raise ValueError('Original electric rider start differs from selected candidate')
+    if (not isinstance(pedestrian_start, list) or len(pedestrian_start) != 3 or
+            any(type(value) not in (int, float) or not math.isfinite(value)
+                for value in pedestrian_start) or
+            abs(pedestrian_start[0]) > 0.25 or
+            abs(pedestrian_start[1] + 5.7) > 0.25):
+        raise ValueError('Original electric pedestrian start differs from authored sidewalk')
     observed_pause = check_original_motion(actors)
     overlap, full_ahead = check_original_pass(actors, measured)
     saved_pause = measured.get('first_rider_pause_frame')
@@ -280,6 +298,7 @@ def validate(attempt, case, review_name):
         raise ValueError('Electric review cannot prelabel legal outcome')
     return {'case_id': case, 'electric_evidence_sha256': sha(evidence_path),
             'device_class': config['device_class'], 'blueprint_id': evidence['blueprint_id'],
+            'pedestrian_actor_id': pedestrian_id,
             'source_hashes': evidence['source_hashes'],
             'observed_microphone_pulse_frame': observed_pulse,
             'original_footprint_overlap_frame': overlap,

@@ -87,12 +87,12 @@ def main():
             ride_config['requested_speed_mps'] = walk_config['requested_speed_mps'] + 0.1
             (ride / 'config.json').write_text(json.dumps(ride_config, indent=2) + '\n')
             expect_rejection(audit, walk, ride, kind,
-                             'fixed capture policy differs: requested_speed_mps')
+                             'Saved electric candidate profile differs')
             ride_config['requested_speed_mps'] = walk_config['requested_speed_mps']
             ride_config['cycle_start_x_m'] = walk_config['cycle_start_x_m'] + 1
             (ride / 'config.json').write_text(json.dumps(ride_config, indent=2) + '\n')
             expect_rejection(audit, walk, ride, kind,
-                             'fixed capture policy differs: cycle_start_x_m')
+                             'Saved electric candidate profile differs')
             proofs.append({'machine_class': kind, 'candidate_id': candidate_id,
                            'walk_case_id': walk_case['case_id'],
                            'ride_case_id': ride_case['case_id'],
