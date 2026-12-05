@@ -109,6 +109,33 @@
             "metric": "available_approach_runway_m",
             "source": "original Native lane and body samples joined to rider camera frames"
           }
+        },
+        {
+          "changed_knobs": [
+            "release_frame 220 to 225",
+            "controller lookahead 4.0 m to 5.5 m"
+          ],
+          "construction": "current-candidates/mounted_obey/fallback2/construction.json",
+          "construction_sha256": "8c54d242557ad1a9fe31be43b70dad46839f2ce8433dd39a92664408859e49ab",
+          "id": "fallback2",
+          "trigger": {
+            "failure_condition": "persistent heading error above 12 degrees during the governed approach or turn",
+            "metric": "signed_route_heading_error_deg",
+            "source": "original Native heading and lane samples joined to rider frames"
+          }
+        },
+        {
+          "changed_knobs": [
+            "reference-corner camera from [-12,9,5] m to [-12,11,6] m"
+          ],
+          "construction": "current-candidates/mounted_obey/fallback3/construction.json",
+          "construction_sha256": "69ab0c3a550ee9ad80064fee382c4ab19e7482fdfa3fc77b09dea4085ed64468",
+          "id": "fallback3",
+          "trigger": {
+            "failure_condition": "governing no-U-turn sign visible in fewer than 90 percent of the planned approach frames",
+            "metric": "sign_camera_visibility_fraction",
+            "source": "original reference-corner camera and Native sign landmark frame join"
+          }
         }
       ],
       "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1",
@@ -122,9 +149,6 @@
       "construction_sha256": "e2277e447fcd95aac2a78967d1f75118072944d913d0eb18701d6875fe5eec82",
       "delivery_acceptance": {
         "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1",
-        "sets": [
-          "full-train"
-        ],
         "checks": [
           "native_source",
           "all_participants",
@@ -133,18 +157,21 @@
           "actual_pixels",
           "physical_completion"
         ],
-        "script": "native/delivery_audit.py",
-        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
         "command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --selftest",
-        "test_exit_code": 0,
-        "test_log": "delivery-controlled_1-selftest.log",
-        "test_log_sha256": "3e45a6819269cae7a7311d7a396dadd7352a747e3a1f23d8c0f2064803137013",
         "negative_command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --negative-selftest",
         "negative_exit_code": 1,
         "negative_expected_error": "Missing delivery source: rider_native_samples.jsonl",
         "negative_log": "delivery-controlled_1-negative-selftest.log",
         "negative_log_sha256": "8a3cf8ca4898f3382915794c7e2deb9dbf6cd830147f958a2170d1a97d1372bb",
-        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending"
+        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending",
+        "script": "native/delivery_audit.py",
+        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
+        "sets": [
+          "full-train"
+        ],
+        "test_exit_code": 0,
+        "test_log": "delivery-controlled_1-selftest.log",
+        "test_log_sha256": "3e45a6819269cae7a7311d7a396dadd7352a747e3a1f23d8c0f2064803137013"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/v2-mounted-obey-primary-recipe.json",
       "kind": "delivery",
@@ -294,6 +321,33 @@
             "metric": "available_approach_runway_m",
             "source": "original Native lane and body samples joined to rider camera frames"
           }
+        },
+        {
+          "changed_knobs": [
+            "release_frame 220 to 225",
+            "controller lookahead 4.0 m to 5.5 m"
+          ],
+          "construction": "current-candidates/mounted_turn/fallback2/construction.json",
+          "construction_sha256": "bdec655db750b360f98662e29caa8efe3c0a6377b0c699f7ef51522dfa366cc4",
+          "id": "fallback2",
+          "trigger": {
+            "failure_condition": "persistent heading error above 12 degrees during the governed approach or turn",
+            "metric": "signed_route_heading_error_deg",
+            "source": "original Native heading and lane samples joined to rider frames"
+          }
+        },
+        {
+          "changed_knobs": [
+            "reference-corner camera from [-12,9,5] m to [-12,11,6] m"
+          ],
+          "construction": "current-candidates/mounted_turn/fallback3/construction.json",
+          "construction_sha256": "4f0e57fe220c576fc38d6f5f0ea266f05da982649c07d751da7f10981a16a52f",
+          "id": "fallback3",
+          "trigger": {
+            "failure_condition": "governing no-U-turn sign visible in fewer than 90 percent of the planned approach frames",
+            "metric": "sign_camera_visibility_fraction",
+            "source": "original reference-corner camera and Native sign landmark frame join"
+          }
         }
       ],
       "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2",
@@ -307,9 +361,6 @@
       "construction_sha256": "d7d119477bed677a1672422d1c436e63fca5717278f1921f20ae050abc37d4fd",
       "delivery_acceptance": {
         "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2",
-        "sets": [
-          "full-train"
-        ],
         "checks": [
           "native_source",
           "all_participants",
@@ -318,18 +369,21 @@
           "actual_pixels",
           "physical_completion"
         ],
-        "script": "native/delivery_audit.py",
-        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
         "command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --selftest",
-        "test_exit_code": 0,
-        "test_log": "delivery-controlled_2-selftest.log",
-        "test_log_sha256": "43d33f31ae9339d7f33f8e941497848f8cbf51bbe52d2404bf82826b45bed7a1",
         "negative_command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --negative-selftest",
         "negative_exit_code": 1,
         "negative_expected_error": "Missing delivery source: rider_native_samples.jsonl",
         "negative_log": "delivery-controlled_2-negative-selftest.log",
         "negative_log_sha256": "8a3cf8ca4898f3382915794c7e2deb9dbf6cd830147f958a2170d1a97d1372bb",
-        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending"
+        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending",
+        "script": "native/delivery_audit.py",
+        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
+        "sets": [
+          "full-train"
+        ],
+        "test_exit_code": 0,
+        "test_log": "delivery-controlled_2-selftest.log",
+        "test_log_sha256": "43d33f31ae9339d7f33f8e941497848f8cbf51bbe52d2404bf82826b45bed7a1"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/v2-mounted-turn-primary-recipe.json",
       "kind": "delivery",
@@ -479,6 +533,33 @@
             "metric": "available_approach_runway_m",
             "source": "original Native lane and body samples joined to rider camera frames"
           }
+        },
+        {
+          "changed_knobs": [
+            "release_frame 220 to 225",
+            "controller lookahead 4.0 m to 5.5 m"
+          ],
+          "construction": "current-candidates/dismounted_turn/fallback2/construction.json",
+          "construction_sha256": "cba827cc2545cbcd054bb2fb81a825540774958384f6c4a7b365320c3d2d16cc",
+          "id": "fallback2",
+          "trigger": {
+            "failure_condition": "persistent heading error above 12 degrees during the governed approach or turn",
+            "metric": "signed_route_heading_error_deg",
+            "source": "original Native heading and lane samples joined to rider frames"
+          }
+        },
+        {
+          "changed_knobs": [
+            "reference-corner camera from [-12,9,5] m to [-12,11,6] m"
+          ],
+          "construction": "current-candidates/dismounted_turn/fallback3/construction.json",
+          "construction_sha256": "63631a75e55188b50d2010d201de1aa50f232d23b5abfd07227bb43c724ca9c0",
+          "id": "fallback3",
+          "trigger": {
+            "failure_condition": "governing no-U-turn sign visible in fewer than 90 percent of the planned approach frames",
+            "metric": "sign_camera_visibility_fraction",
+            "source": "original reference-corner camera and Native sign landmark frame join"
+          }
         }
       ],
       "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3",
@@ -492,9 +573,6 @@
       "construction_sha256": "2734f9e7316bb74e1f2b88b23fddf6be89d7c2e0af0619a1007cd35e426ad779",
       "delivery_acceptance": {
         "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3",
-        "sets": [
-          "full-train"
-        ],
         "checks": [
           "native_source",
           "all_participants",
@@ -503,18 +581,21 @@
           "actual_pixels",
           "physical_completion"
         ],
-        "script": "native/delivery_audit.py",
-        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
         "command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3 --selftest",
-        "test_exit_code": 0,
-        "test_log": "delivery-controlled_3-selftest.log",
-        "test_log_sha256": "1f86ef957a9c95a0876ab77abee847f86bc2a0263ca3691794ca6056ed340b44",
         "negative_command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3 --negative-selftest",
         "negative_exit_code": 1,
         "negative_expected_error": "Missing delivery source: rider_native_samples.jsonl",
         "negative_log": "delivery-controlled_3-negative-selftest.log",
         "negative_log_sha256": "8a3cf8ca4898f3382915794c7e2deb9dbf6cd830147f958a2170d1a97d1372bb",
-        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending"
+        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending",
+        "script": "native/delivery_audit.py",
+        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
+        "sets": [
+          "full-train"
+        ],
+        "test_exit_code": 0,
+        "test_log": "delivery-controlled_3-selftest.log",
+        "test_log_sha256": "1f86ef957a9c95a0876ab77abee847f86bc2a0263ca3691794ca6056ed340b44"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/v2-dismounted-turn-primary-recipe.json",
       "kind": "delivery",
@@ -677,9 +758,6 @@
       "construction_sha256": "bd249fe10e55811111fc2d29f4c9c1d9d6353b751ffa5e0d0eea3ad5a60517f7",
       "delivery_acceptance": {
         "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey",
-        "sets": [
-          "full-train"
-        ],
         "checks": [
           "native_source",
           "all_participants",
@@ -688,18 +766,21 @@
           "actual_pixels",
           "physical_completion"
         ],
-        "script": "native/delivery_audit.py",
-        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
         "command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey --selftest",
-        "test_exit_code": 0,
-        "test_log": "delivery-electric_bicycle_obey-selftest.log",
-        "test_log_sha256": "a925ca8db6950b83210adf6b6fc08b755f196c4e0749edfa70b5a48e7b6acc90",
         "negative_command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey --negative-selftest",
         "negative_exit_code": 1,
         "negative_expected_error": "Missing delivery source: rider_native_samples.jsonl",
         "negative_log": "delivery-electric_bicycle_obey-negative-selftest.log",
         "negative_log_sha256": "8a3cf8ca4898f3382915794c7e2deb9dbf6cd830147f958a2170d1a97d1372bb",
-        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending"
+        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending",
+        "script": "native/delivery_audit.py",
+        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
+        "sets": [
+          "full-train"
+        ],
+        "test_exit_code": 0,
+        "test_log": "delivery-electric_bicycle_obey-selftest.log",
+        "test_log_sha256": "a925ca8db6950b83210adf6b6fc08b755f196c4e0749edfa70b5a48e7b6acc90"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/electric-drafts/electric_bicycle_obey/recipe.json",
       "kind": "delivery",
@@ -862,9 +943,6 @@
       "construction_sha256": "13ba2a3c710bc01c949bad208dcdefb305066db314d0ae8017e1fbd164b45e6a",
       "delivery_acceptance": {
         "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn",
-        "sets": [
-          "full-train"
-        ],
         "checks": [
           "native_source",
           "all_participants",
@@ -873,18 +951,21 @@
           "actual_pixels",
           "physical_completion"
         ],
-        "script": "native/delivery_audit.py",
-        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
         "command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn --selftest",
-        "test_exit_code": 0,
-        "test_log": "delivery-electric_bicycle_turn-selftest.log",
-        "test_log_sha256": "8cc1e6821ca73326a28beabb0dbf060c55e06380386f2bfad272acbb78013056",
         "negative_command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn --negative-selftest",
         "negative_exit_code": 1,
         "negative_expected_error": "Missing delivery source: rider_native_samples.jsonl",
         "negative_log": "delivery-electric_bicycle_turn-negative-selftest.log",
         "negative_log_sha256": "8a3cf8ca4898f3382915794c7e2deb9dbf6cd830147f958a2170d1a97d1372bb",
-        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending"
+        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending",
+        "script": "native/delivery_audit.py",
+        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
+        "sets": [
+          "full-train"
+        ],
+        "test_exit_code": 0,
+        "test_log": "delivery-electric_bicycle_turn-selftest.log",
+        "test_log_sha256": "8cc1e6821ca73326a28beabb0dbf060c55e06380386f2bfad272acbb78013056"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/electric-drafts/electric_bicycle_turn/recipe.json",
       "kind": "delivery",
@@ -1047,9 +1128,6 @@
       "construction_sha256": "4bf05216a85a767162cd2b1c6c08dbaf876a787929d9af207d3dbe18ef459126",
       "delivery_acceptance": {
         "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount",
-        "sets": [
-          "full-train"
-        ],
         "checks": [
           "native_source",
           "all_participants",
@@ -1058,18 +1136,21 @@
           "actual_pixels",
           "physical_completion"
         ],
-        "script": "native/delivery_audit.py",
-        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
         "command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount --selftest",
-        "test_exit_code": 0,
-        "test_log": "delivery-electric_bicycle_dismount-selftest.log",
-        "test_log_sha256": "1d9e0e4bc6601292bd6b6ee7a95300526a332c0d0c271edbd2b87c773b47718c",
         "negative_command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount --negative-selftest",
         "negative_exit_code": 1,
         "negative_expected_error": "Missing delivery source: rider_native_samples.jsonl",
         "negative_log": "delivery-electric_bicycle_dismount-negative-selftest.log",
         "negative_log_sha256": "8a3cf8ca4898f3382915794c7e2deb9dbf6cd830147f958a2170d1a97d1372bb",
-        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending"
+        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending",
+        "script": "native/delivery_audit.py",
+        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
+        "sets": [
+          "full-train"
+        ],
+        "test_exit_code": 0,
+        "test_log": "delivery-electric_bicycle_dismount-selftest.log",
+        "test_log_sha256": "1d9e0e4bc6601292bd6b6ee7a95300526a332c0d0c271edbd2b87c773b47718c"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/electric-drafts/electric_bicycle_dismount/recipe.json",
       "kind": "delivery",
@@ -1232,9 +1313,6 @@
       "construction_sha256": "f3e8a6485e2e3eaa12f90f762e0ff0036bf648a14ce8407b6df89855316cabe0",
       "delivery_acceptance": {
         "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey",
-        "sets": [
-          "full-train"
-        ],
         "checks": [
           "native_source",
           "all_participants",
@@ -1243,18 +1321,21 @@
           "actual_pixels",
           "physical_completion"
         ],
-        "script": "native/delivery_audit.py",
-        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
         "command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey --selftest",
-        "test_exit_code": 0,
-        "test_log": "delivery-electric_scooter_obey-selftest.log",
-        "test_log_sha256": "e8f0ca957f1739afa67ed36f14f1e5f3d3d10e0206dc94057c3b81286061352b",
         "negative_command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey --negative-selftest",
         "negative_exit_code": 1,
         "negative_expected_error": "Missing delivery source: rider_native_samples.jsonl",
         "negative_log": "delivery-electric_scooter_obey-negative-selftest.log",
         "negative_log_sha256": "8a3cf8ca4898f3382915794c7e2deb9dbf6cd830147f958a2170d1a97d1372bb",
-        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending"
+        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending",
+        "script": "native/delivery_audit.py",
+        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
+        "sets": [
+          "full-train"
+        ],
+        "test_exit_code": 0,
+        "test_log": "delivery-electric_scooter_obey-selftest.log",
+        "test_log_sha256": "e8f0ca957f1739afa67ed36f14f1e5f3d3d10e0206dc94057c3b81286061352b"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/electric-drafts/electric_scooter_obey/recipe.json",
       "kind": "delivery",
@@ -1417,9 +1498,6 @@
       "construction_sha256": "b1d10bf539119e606c463d8debd5cabd74f38c542961287d5ca0e71ea0f3b0ca",
       "delivery_acceptance": {
         "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn",
-        "sets": [
-          "full-train"
-        ],
         "checks": [
           "native_source",
           "all_participants",
@@ -1428,18 +1506,21 @@
           "actual_pixels",
           "physical_completion"
         ],
-        "script": "native/delivery_audit.py",
-        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
         "command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn --selftest",
-        "test_exit_code": 0,
-        "test_log": "delivery-electric_scooter_turn-selftest.log",
-        "test_log_sha256": "629a071c0870b10e1ac6416badc1220702d8ec69eaea06b5514c7ee977d2f61e",
         "negative_command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn --negative-selftest",
         "negative_exit_code": 1,
         "negative_expected_error": "Missing delivery source: rider_native_samples.jsonl",
         "negative_log": "delivery-electric_scooter_turn-negative-selftest.log",
         "negative_log_sha256": "8a3cf8ca4898f3382915794c7e2deb9dbf6cd830147f958a2170d1a97d1372bb",
-        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending"
+        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending",
+        "script": "native/delivery_audit.py",
+        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
+        "sets": [
+          "full-train"
+        ],
+        "test_exit_code": 0,
+        "test_log": "delivery-electric_scooter_turn-selftest.log",
+        "test_log_sha256": "629a071c0870b10e1ac6416badc1220702d8ec69eaea06b5514c7ee977d2f61e"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/electric-drafts/electric_scooter_turn/recipe.json",
       "kind": "delivery",
@@ -1602,9 +1683,6 @@
       "construction_sha256": "532433ed51afb7a10f814cb41934546f7b673b38cbb782e54a07f71f2d656f79",
       "delivery_acceptance": {
         "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount",
-        "sets": [
-          "full-train"
-        ],
         "checks": [
           "native_source",
           "all_participants",
@@ -1613,18 +1691,21 @@
           "actual_pixels",
           "physical_completion"
         ],
-        "script": "native/delivery_audit.py",
-        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
         "command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount --selftest",
-        "test_exit_code": 0,
-        "test_log": "delivery-electric_scooter_dismount-selftest.log",
-        "test_log_sha256": "cfb148d26f6d08c47ecfd672fd1d2b917672565f6e257f3a547b329509fdb528",
         "negative_command": ".venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount --negative-selftest",
         "negative_exit_code": 1,
         "negative_expected_error": "Missing delivery source: rider_native_samples.jsonl",
         "negative_log": "delivery-electric_scooter_dismount-negative-selftest.log",
         "negative_log_sha256": "8a3cf8ca4898f3382915794c7e2deb9dbf6cd830147f958a2170d1a97d1372bb",
-        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending"
+        "scope": "synthetic CPU audit mechanics; original sign, rider posture and pedestrian-rule conduct pending",
+        "script": "native/delivery_audit.py",
+        "script_sha256": "1954f1066575ce07c06ee7e8727286fc32875fa4289a8f0454ad78ac9f26cbd3",
+        "sets": [
+          "full-train"
+        ],
+        "test_exit_code": 0,
+        "test_log": "delivery-electric_scooter_dismount-selftest.log",
+        "test_log_sha256": "cfb148d26f6d08c47ecfd672fd1d2b917672565f6e257f3a547b329509fdb528"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/electric-drafts/electric_scooter_dismount/recipe.json",
       "kind": "delivery",
