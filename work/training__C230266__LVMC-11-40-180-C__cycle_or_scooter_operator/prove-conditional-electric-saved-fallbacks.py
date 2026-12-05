@@ -114,6 +114,7 @@ def main():
             for actor in actors:
                 actor['rider_device_blueprint'] = evidence['blueprint_id']
                 actor['rider_role_name'] = 'c230266_rider'
+                actor['rider_parent_actor_id'] = None
                 actor['pedestrian_blueprint_id'] = 'walker.pedestrian.0001'
                 actor['pedestrian_role_name'] = 'c230266_pedestrian_reference'
                 actor['pedestrian_parent_actor_id'] = None

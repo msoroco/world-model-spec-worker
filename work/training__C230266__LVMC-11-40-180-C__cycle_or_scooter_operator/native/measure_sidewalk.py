@@ -27,6 +27,7 @@ def read_rows(root, name):
 def measure(root, expected_frames=FRAMES):
     root=Path(root)
     audio=validate_source(root,expected_frames)
+    metadata=json.loads((root/'pedestrian-microphone.json').read_text())
     actors=read_rows(root,'sidewalk-actors.jsonl')
     mapping=read_rows(root,'video_frames.jsonl')
     images=read_rows(root,'camera-frames.jsonl')
@@ -73,6 +74,12 @@ def measure(root, expected_frames=FRAMES):
         velocity=row['rider_velocity_xyz_mps']
         if not all(finite_triplet(values) for values in (rider,ped,re,pe,velocity)):
             raise ValueError('Nonfinite original sidewalk participant source')
+        if metadata['source_kind'] == 'live_external_microphone' and (
+                not finite_triplet(row.get('pedestrian_velocity_xyz_mps')) or
+                any(type(row.get(name)) not in (int, float) or
+                    not math.isfinite(row[name])
+                    for name in ('rider_yaw_deg', 'pedestrian_yaw_deg'))):
+            raise ValueError('Original sidewalk participant motion readback missing')
         if any(extent <= 0 for extent in (*re, *pe)):
             raise ValueError('Original sidewalk participant extent invalid')
         if not (-6.5<=rider[1]-re[1] and rider[1]+re[1]<=-3.5 and
@@ -87,7 +94,6 @@ def measure(root, expected_frames=FRAMES):
             minimum_lateral_gap=min(minimum_lateral_gap,gap)
         speed=math.sqrt(sum(v*v for v in velocity))
         if speed<=.05 and pause is None:pause=i
-    metadata=json.loads((root/'pedestrian-microphone.json').read_text())
     raw=load_pcm(root,metadata)
     samples=struct.unpack('<'+'h'*(len(raw)//2),raw)
     first_pulse=None

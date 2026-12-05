@@ -150,6 +150,16 @@ def verify_spawned_operator(actor, role_name, behavior, bicycle):
     return actor
 
 
+def verify_spawned_device(actor, blueprint_id):
+    """Require the reviewed electric device to remain the same unattached actor."""
+    if (actor is None or actor.type_id != blueprint_id or
+            getattr(actor, 'attributes', {}).get('role_name') !=
+            'c230207_reviewed_electric_subject' or
+            getattr(actor, 'parent', None) is not None):
+        raise RuntimeError('Original electric device type, role or attachment readback differs')
+    return actor
+
+
 def verify_capture_start(library, machine_class, review, source_root, spawned_bound,
                          bicycle, operator, role_name, behavior, plan):
     """Recheck reviewed bytes and live actors after recorder setup, before frame one."""
@@ -158,7 +168,8 @@ def verify_capture_start(library, machine_class, review, source_root, spawned_bo
             spawned_bound.get('native_actor_id') != bicycle.id or
             bicycle.type_id != current['blueprint_id'] or
             getattr(bicycle, 'attributes', {}).get('role_name') !=
-            'c230207_reviewed_electric_subject'):
+            'c230207_reviewed_electric_subject' or
+            getattr(bicycle, 'parent', None) is not None):
         raise RuntimeError('Original electric asset binding changed before capture')
     if behavior == 'mounted_sidewalk' and mounted_operator_plan(
             review, current, source_root) != plan.get('operator_mount_review'):
@@ -323,6 +334,7 @@ def execute(output_dir, host, port, behavior):
             role_name='c230207_reviewed_electric_subject')
         if spawned_bound['blueprint_id'] != asset_bound['blueprint_id']:
             raise RuntimeError('Spawned electric asset binding changed')
+        verify_spawned_device(bicycle, spawned_bound['blueprint_id'])
         owned.append(bicycle)
         operator = None
         if behavior in {'walk_cycle', 'mounted_sidewalk'}:
@@ -376,6 +388,7 @@ def execute(output_dir, host, port, behavior):
                     operator.apply_control(carla.WalkerControl(direction=carla.Vector3D(x=1, y=0, z=0),
                                                               speed=plan['target_speed_mps'], jump=False))
                 native_frame = world.tick()
+                verify_spawned_device(bicycle, spawned_bound['blueprint_id'])
                 verify_spawned_operator(operator, role_name, behavior, bicycle)
                 native_snapshot = world.get_snapshot()
                 if native_snapshot.frame != native_frame:
@@ -407,6 +420,8 @@ def execute(output_dir, host, port, behavior):
                     'operator_requested_speed_mps': plan['target_speed_mps']
                     if behavior == 'walk_cycle' else None,
                     'rider_actor_id': bicycle.id, 'rider_blueprint_id': bicycle.type_id,
+                    'rider_role_name': getattr(bicycle, 'attributes', {}).get('role_name'),
+                    'rider_parent_actor_id': getattr(getattr(bicycle, 'parent', None), 'id', None),
                     'mounted_posture': 'unverified', 'machine_class': machine_class,
                     'electric_asset_blueprint_id': spawned_bound['blueprint_id'],
                     'controlled_behavior': behavior,

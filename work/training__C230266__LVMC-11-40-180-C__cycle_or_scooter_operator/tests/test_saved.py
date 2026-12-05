@@ -8,6 +8,7 @@ import unittest
 from measure_sidewalk import measure
 
 NAMES=('overview','approach','reference_corner','driver_reference')
+SCRATCH=Path(__file__).resolve().parents[3]/'.runtime-work'
 
 
 def write_fixture(root, signal_frame=80, pause_requested=True):
@@ -30,7 +31,9 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
             'rider_xyz_m':[rx,-4.5,0], 'pedestrian_xyz_m':[px,-5.7,0],
             'rider_bbox_extent_xyz_m':[.45,.3,.5],
             'pedestrian_bbox_extent_xyz_m':[.35,.3,.9],
-            'rider_velocity_xyz_mps':[0 if pause else 1.4,0,0]})
+            'rider_velocity_xyz_mps':[0 if pause else 1.4,0,0],
+            'pedestrian_velocity_xyz_mps':[.3,0,0],
+            'rider_yaw_deg':0.0,'pedestrian_yaw_deg':0.0})
         mapping.append({'video_frame':i,'native_frame':frame,'carla_frame':frame,'time_s':time_s,
             'camera_native_frames':{name:frame for name in NAMES}})
         mic_frames.append({'video_frame':i,'native_frame':frame,
@@ -55,8 +58,29 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
 
 
 class SavedSidewalkSource(unittest.TestCase):
+    def test_original_participant_motion_readback_rejects_nonfinite_rows(self):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:
+            root=Path(temp)
+            write_fixture(root)
+            path=root/'sidewalk-actors.jsonl'
+            original=path.read_text().splitlines()
+            for field,value in (('pedestrian_velocity_xyz_mps',[float('inf'),0,0]),
+                                ('pedestrian_velocity_xyz_mps',None),
+                                ('rider_yaw_deg',float('nan')),
+                                ('pedestrian_yaw_deg',float('inf'))):
+                with self.subTest(field=field,value=value):
+                    rows=list(original)
+                    row=json.loads(rows[311])
+                    row[field]=value
+                    rows[311]=json.dumps(row)
+                    path.write_text('\n'.join(rows)+'\n')
+                    with self.assertRaisesRegex(ValueError,'participant motion readback missing'):
+                        measure(root)
+
     def test_source_join_and_audio_order(self):
-        with tempfile.TemporaryDirectory() as temp:
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:
             write_fixture(temp)
             result=measure(temp)
             self.assertLess(result['first_microphone_pulse_video_frame_approx'],
@@ -68,7 +92,8 @@ class SavedSidewalkSource(unittest.TestCase):
                 measure(temp)
 
     def test_encoded_diagnostic_is_explicitly_not_original(self):
-        with tempfile.TemporaryDirectory() as temp:
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:
             write_fixture(temp)
             root=Path(temp)
             metadata=json.loads((root/'pedestrian-microphone.json').read_text())

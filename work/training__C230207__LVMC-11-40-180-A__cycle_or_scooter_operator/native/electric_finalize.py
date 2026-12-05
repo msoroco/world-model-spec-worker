@@ -147,13 +147,24 @@ def validate_electric_recording(attempt):
                 row.get('rider_actor_id') != bound.get('native_actor_id')):
             raise ValueError('Original electric pose and reviewed asset binding differ')
         if provenance.get('diagnostic_fixture') is False and (
+                row.get('rider_role_name') != 'c230207_reviewed_electric_subject' or
+                'rider_parent_actor_id' not in row or
+                row['rider_parent_actor_id'] is not None):
+            raise ValueError('Original electric device role or attachment source differs')
+        if provenance.get('diagnostic_fixture') is False and (
                 row.get('operator_actor_id') != context['operator_actor_id'] or
                 row.get('operator_blueprint_id') != context['operator_blueprint_id'] or
                 row.get('operator_role_name') != context['operator_role_name'] or
                 not isinstance(row.get('operator_xy_m'), list) or
                 len(row['operator_xy_m']) != 2 or
                 any(not isinstance(x, (int, float)) or isinstance(x, bool) or
-                    not math.isfinite(x) for x in row['operator_xy_m'])):
+                    not math.isfinite(x) for x in row['operator_xy_m']) or
+                type(row.get('operator_z_m')) not in (int, float) or
+                not math.isfinite(row['operator_z_m']) or
+                not isinstance(row.get('operator_velocity_xy_mps'), list) or
+                len(row['operator_velocity_xy_mps']) != 2 or
+                any(type(x) not in (int, float) or not math.isfinite(x)
+                    for x in row['operator_velocity_xy_mps'])):
             raise ValueError('Original electric operator pose and actor join failed')
         if provenance.get('diagnostic_fixture') is False and behavior == 'mounted_sidewalk' and (
                 row.get('operator_actor_id') == row.get('rider_actor_id') or

@@ -37,6 +37,8 @@ def validate_electric_sources(attempt, config):
     if not rows or any(row.get('rider_device_blueprint') != evidence['blueprint_id'] or
                        row.get('rider_id') != evidence.get('actor_id') or
                        row.get('rider_role_name') != 'c230266_rider' or
+                       'rider_parent_actor_id' not in row or
+                       row.get('rider_parent_actor_id') is not None or
                        row.get('pedestrian_id') == row.get('rider_id') or
                        not isinstance(row.get('pedestrian_blueprint_id'), str) or
                        not row['pedestrian_blueprint_id'].startswith('walker.pedestrian.') or

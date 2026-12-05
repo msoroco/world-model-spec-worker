@@ -12,6 +12,7 @@ from electric_runner import (behavior_plan, selected_behavior_plan, selected_cas
                              execute,
                              electric_context, mounted_operator_plan,
                              spawn_mounted_operator, verify_spawned_operator,
+                             verify_spawned_device,
                              verify_capture_start, verify_camera_image,
                              cleanup_native_attempt)
 
@@ -104,6 +105,11 @@ class ElectricRunnerTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'binding changed before capture'):
                 verify_capture_start(*args)
         bicycle.attributes['role_name'] = 'c230207_reviewed_electric_subject'
+        bicycle.parent = Actor(99, 'vehicle.other')
+        with patch('electric_runner.bind_asset', return_value=current):
+            with self.assertRaisesRegex(RuntimeError, 'binding changed before capture'):
+                verify_capture_start(*args)
+        bicycle.parent = None
         operator.attributes['role_name'] = 'wrong'
         with patch('electric_runner.bind_asset', return_value=current):
             with self.assertRaisesRegex(RuntimeError, 'operator type, role or attachment'):
@@ -121,6 +127,22 @@ class ElectricRunnerTests(unittest.TestCase):
                 return_value={'source_path': 'changed.json'}):
             with self.assertRaisesRegex(RuntimeError, 'rider mount changed before capture'):
                 verify_capture_start(*mounted_args)
+
+    def test_spawned_device_type_role_and_attachment_readback(self):
+        device = Actor(17, 'vehicle.reviewed.escooter')
+        device.attributes = {'role_name': 'c230207_reviewed_electric_subject'}
+        device.parent = None
+        self.assertIs(verify_spawned_device(device, device.type_id), device)
+        for type_id, role, parent in (
+                ('vehicle.other', 'c230207_reviewed_electric_subject', None),
+                (device.type_id, 'wrong', None),
+                (device.type_id, 'c230207_reviewed_electric_subject', Actor(99, 'vehicle.other'))):
+            with self.subTest(type_id=type_id, role=role, parent=parent):
+                device.type_id = type_id
+                device.attributes['role_name'] = role
+                device.parent = parent
+                with self.assertRaisesRegex(RuntimeError, 'device type, role or attachment'):
+                    verify_spawned_device(device, 'vehicle.reviewed.escooter')
 
     def test_spawned_operator_type_role_and_attachment_readback(self):
         machine = Actor(17, 'vehicle.reviewed.escooter')

@@ -282,8 +282,9 @@ def pre_spawn_source_bound_blueprint(library, config):
 def post_spawn_source_bound_actor(actor, config):
     """Reject a changed source or actor binding after the Native spawn call."""
     if (actor is None or actor.type_id != config['source_bound_blueprint_id'] or
-            actor.attributes.get('role_name') != 'c230266_rider'):
-        raise RuntimeError('Original electric actor type or role readback differs')
+            actor.attributes.get('role_name') != 'c230266_rider' or
+            getattr(actor, 'parent', None) is not None):
+        raise RuntimeError('Original electric actor type or role readback differs, including attachment')
     check(config)
     capture_review_required(config)
 
@@ -498,8 +499,9 @@ def execute(config, output_dir, host, port):
                     playback_finished_ns=time.monotonic_ns()
                 native_frame=world.tick()
                 if (bicycle.type_id != config['source_bound_blueprint_id'] or
-                        bicycle.attributes.get('role_name') != 'c230266_rider'):
-                    raise RuntimeError('Original electric rider type or role changed during capture')
+                        bicycle.attributes.get('role_name') != 'c230266_rider' or
+                        getattr(bicycle, 'parent', None) is not None):
+                    raise RuntimeError('Original electric rider type, role or attachment changed during capture')
                 post_spawn_pedestrian_actor(pedestrian, pedestrian_bp)
                 snap=world.get_snapshot()
                 if snap.frame!=native_frame:
@@ -536,6 +538,7 @@ def execute(config, output_dir, host, port):
                     'time_s':time_s,'rider_id':bicycle.id,'pedestrian_id':pedestrian.id,
                     'rider_device_blueprint':bicycle.type_id,
                     'rider_role_name':bicycle.attributes.get('role_name'),
+                    'rider_parent_actor_id':getattr(getattr(bicycle,'parent',None),'id',None),
                     'pedestrian_blueprint_id':pedestrian.type_id,
                     'pedestrian_role_name':pedestrian.attributes.get('role_name'),
                     'pedestrian_parent_actor_id':getattr(getattr(pedestrian,'parent',None),'id',None),

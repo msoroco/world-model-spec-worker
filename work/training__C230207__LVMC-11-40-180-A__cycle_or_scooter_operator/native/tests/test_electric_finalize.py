@@ -235,16 +235,35 @@ class ElectricFinalizeTests(unittest.TestCase):
                                controlled_behavior='mounted_sidewalk',
                                electric_asset_binding=bound)
         self.row.update(controlled_behavior='mounted_sidewalk',
+                        rider_role_name='c230207_reviewed_electric_subject',
+                        rider_parent_actor_id=None,
                         operator_actor_id=43,
                         operator_blueprint_id='walker.pedestrian.0001',
                         operator_role_name='c230207_mounted_operator',
                         operator_parent_actor_id=42,
                         operator_attachment_verified=True,
-                        operator_xy_m=[0, 0])
+                        operator_xy_m=[0, 0],
+                        operator_z_m=1.0,
+                        operator_velocity_xy_mps=[0, 0])
         self.write_sources()
         result = validate_electric_recording(self.root)
         self.assertEqual(result['operator_actor_id'], 43)
         self.assertFalse(result['physical_acceptance_claimed'])
+        for changed in ({'rider_role_name': 'wrong'},
+                        {'rider_parent_actor_id': 99},
+                        {'rider_parent_actor_id': 'missing'}):
+            with self.subTest(changed=changed):
+                self.write_sources()
+                poses = self.root / 'bicycle-poses.jsonl'
+                rows = poses.read_text().splitlines()
+                bad = {**self.row, **changed}
+                if changed.get('rider_parent_actor_id') == 'missing':
+                    del bad['rider_parent_actor_id']
+                rows[311] = json.dumps(bad)
+                poses.write_text('\n'.join(rows) + '\n')
+                with self.assertRaisesRegex(ValueError, 'device role or attachment source'):
+                    validate_electric_recording(self.root)
+        self.write_sources()
         self.context['operator_blueprint_id'] = 'vehicle.fake'
         self.row['operator_blueprint_id'] = 'vehicle.fake'
         self.write_sources()
@@ -266,6 +285,16 @@ class ElectricFinalizeTests(unittest.TestCase):
         poses.write_text('\n'.join(rows) + '\n')
         with self.assertRaisesRegex(ValueError, 'operator pose and actor join'):
             validate_electric_recording(self.root)
+        for field, value in (('operator_z_m', float('nan')),
+                             ('operator_velocity_xy_mps', [float('inf'), 0])):
+            with self.subTest(field=field):
+                self.write_sources()
+                poses = self.root / 'bicycle-poses.jsonl'
+                rows = poses.read_text().splitlines()
+                rows[311] = json.dumps({**self.row, field: value})
+                poses.write_text('\n'.join(rows) + '\n')
+                with self.assertRaisesRegex(ValueError, 'operator pose and actor join'):
+                    validate_electric_recording(self.root)
         self.row['operator_actor_id'] = 99
         self.write_sources()
         with self.assertRaisesRegex(ValueError, 'operator pose and actor join'):

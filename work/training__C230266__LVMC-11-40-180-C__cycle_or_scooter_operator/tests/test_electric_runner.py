@@ -206,6 +206,10 @@ class ElectricRunnerChecks(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'electric actor type or role'):
                 pre_capture_source_bound_actors(object(), config, bicycle, pedestrian)
             bicycle.attributes['role_name'] = 'c230266_rider'
+            bicycle.parent = pedestrian
+            with self.assertRaisesRegex(RuntimeError, 'electric actor type or role readback differs'):
+                pre_capture_source_bound_actors(object(), config, bicycle, pedestrian)
+            bicycle.parent = None
             pedestrian.parent = bicycle
             with self.assertRaisesRegex(RuntimeError, 'pedestrian type, role or attachment'):
                 pre_capture_source_bound_actors(object(), config, bicycle, pedestrian)
