@@ -992,3 +992,19 @@ The `--build-queue --assignment training__C104538__LVMC-11-40-080__cycle_or_scoo
 ## 2026-12-05 C230207 ordinary bicycle checkpoint
 
 `training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator` remains partial. Both selected ordinary bicycle cases now bind primary plus fallback1/2/3; four new fallback2/3 constructions passed exact offline and positive/missing-context negative compatibility, with receipts under `work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/fallback-proof/`. The root construction and four-view camera plan are materialized, four root Native tests pass, and exact GPU and original comparison commands are bound. Scoped `--complete` exits 0; scoped strict exits 1 at partial status. Four electric bundles still need distinct original loadable assets and registry bytes and independent class/power/geometry/rider-placement review before source-backed selection. No GPU or physical acceptance is claimed.
+
+## 2026-12-05 fallback saved-processing checkpoint
+
+C230266/LVMC-11-40-180-C: all six new fallback2/fallback3 candidates pass saved-only synthetic processing with source immutability receipts. C230207/LVMC-11-40-180-A: all four new fallback2/fallback3 candidates pass the same saved-only stage. The 10 source-hashed receipts/logs are bound in the owning execution manifests and case plans; each selected case plan now enumerates all three fallback constructions. Both exact scoped `--complete` checks pass, and pinned CPU preflight passes. Both results remain partial pending original distinct electric bicycle/scooter Native assets, registry bytes and independent class/source review, followed by selected source-bound proof chains and exact scoped strict gates. No physical or legal outcome is claimed.
+
+## 2026-12-05 sidewalk fallback1 saved-processing completion
+
+C230207/LVMC-11-40-180-A: the two preexisting fallback1 constructions now also pass saved-only synthetic processing, with source-hashed receipts and exact commands bound in the package. All six selected ordinary bicycle fallbacks have offline, compatibility and saved-only CPU proofs. The package remains partial pending original reviewed electric bicycle/scooter assets and source reviews, then selected proofs and strict gate.
+
+## 2026-12-05 C230207 conditional electric fallback construction
+
+C230207/LVMC-11-40-180-A now has four unselected electric cases with a primary and three distinct source-gated fallbacks each. Its Native runner consumes bounded requested speed and start position; the old hardcoded speed ignored the construction config. All 16 bundles pass offline closure and missing-review rejection, and 52 Native tests pass. Source-hashed proof inventory: `work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/conditional-electric-fallback-proof.json`. The package remains partial pending original electric asset/registry bytes, independent source reviews, selection and positive source-bound proofs; no physical or legal outcome is claimed.
+
+## 2026-12-05 C230266 conditional electric fallback construction
+
+C230266/LVMC-11-40-180-C now has a returned plan for six unselected electric cases, each with one primary and three distinct source-gated fallbacks. The conditional Native runner consumes bounded rider speed, pedestrian pace and rider start. All 24 synthetic bundles pass offline closure and changed-asset-hash rejection; 35 Native tests pass. Proof inventory: `work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/conditional-electric-fallback-proof.json`. The selected bicycle construction was preserved after restoring its pinned embedded test. The package remains partial pending original electric asset/registry bytes, independent class/type/power review and selected source-bound proofs.

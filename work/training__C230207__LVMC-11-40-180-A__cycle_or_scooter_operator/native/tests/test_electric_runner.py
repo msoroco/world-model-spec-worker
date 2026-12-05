@@ -6,7 +6,7 @@ import tempfile
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from electric_runner import (behavior_plan, check, electric_config,
+from electric_runner import (behavior_plan, selected_behavior_plan, check, electric_config,
                              electric_context, mounted_operator_plan,
                              spawn_mounted_operator)
 
@@ -28,6 +28,25 @@ class ElectricRunnerTests(unittest.TestCase):
         self.assertEqual(len(check()['cameras']), 4)
         self.assertEqual(behavior_plan('mounted_sidewalk')['target_speed_mps'],
                          behavior_plan('walk_cycle')['target_speed_mps'])
+        self.assertEqual(behavior_plan('walk_cycle', 1.8)['operator_start_xy_m'],
+                         [-65, -4.2])
+        self.assertEqual(behavior_plan('mounted_sidewalk', 2.7)['target_speed_mps'],
+                         2.7)
+        self.assertEqual(behavior_plan('walk_cycle', 2.3, -58)['cycle_start_xy_m'],
+                         [-58, -5])
+        self.assertEqual(behavior_plan('walk_cycle', 2.3, -58)['operator_start_xy_m'],
+                         [-58, -4.2])
+        for speed, start in ((float('nan'), -65), (4.1, -65), (2.3, float('inf')),
+                             (2.3, -56), (True, -65)):
+            with self.subTest(speed=speed, start=start), self.assertRaises(ValueError):
+                behavior_plan('walk_cycle', speed, start)
+        config = {'controlled_behavior': 'walk_cycle',
+                  'requested_speed_mps': 1.8, 'cycle_start_x_m': -58}
+        self.assertEqual(selected_behavior_plan(config, 'walk_cycle')['target_speed_mps'], 1.8)
+        self.assertEqual(selected_behavior_plan(config, 'walk_cycle')['operator_start_xy_m'],
+                         [-58, -4.2])
+        with self.assertRaisesRegex(ValueError, 'selected construction behavior differs'):
+            selected_behavior_plan(config, 'mounted_sidewalk')
 
     def test_unbound_or_relative_source_rejected(self):
         base = {'machine_class': 'electric_scooter',

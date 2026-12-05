@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import queue
@@ -23,6 +24,14 @@ def check(config):
         raise ValueError('Frozen assignment identity differs')
     if config['duration_s'] != 30 or config['rate_hz'] != 20:
         raise ValueError('30 second 20 Hz capture contract differs')
+    for name, lower, upper in (('rider_target_speed_mps', 0.5, 3.0),
+                                ('pedestrian_target_speed_mps', 0.3, 1.5),
+                                ('rider_start_x_m', -20, -8)):
+        value = config.get(name, {'rider_target_speed_mps': 1.4,
+                                  'pedestrian_target_speed_mps': 0.8,
+                                  'rider_start_x_m': -10}[name])
+        if type(value) not in (int, float) or not math.isfinite(value) or not lower <= value <= upper:
+            raise ValueError('Finite bounded ' + name + ' required')
     if tuple(x['name'] for x in config['cameras']) != CAMERAS:
         raise ValueError('Four original source cameras required')
     if config.get('device_class') not in ('electric_bicycle', 'electric_scooter'):
@@ -105,9 +114,10 @@ class RiderPolicy:
     def __init__(self, config):
         self.signal_frame = config['signal_frame']
         self.pause_window = tuple(config['pause_window_frames'])
+        self.target_speed_mps = config.get('rider_target_speed_mps', 1.4)
 
     def request(self, frame):
-        return {'forward_speed_mps': 0.0 if self.pause_window[0] <= frame < self.pause_window[1] else 1.4,
+        return {'forward_speed_mps': 0.0 if self.pause_window[0] <= frame < self.pause_window[1] else self.target_speed_mps,
                 'audible_signal_request': self.signal_frame is not None and frame == self.signal_frame}
 
 
@@ -173,7 +183,7 @@ def execute(config, output_dir, host, port):
         bicycle_bp = bicycles[0]
         bicycle_bp.set_attribute('role_name','c230266_rider')
         bicycle = world.spawn_actor(bicycle_bp, carla.Transform(
-            carla.Location(x=-10,y=-4.5,z=1.0),carla.Rotation(yaw=0)))
+            carla.Location(x=config.get('rider_start_x_m', -10),y=-4.5,z=1.0),carla.Rotation(yaw=0)))
         owned.append(bicycle)
         if bicycle.type_id != config['source_bound_blueprint_id']:
             raise RuntimeError('Original electric blueprint type readback differs')
@@ -227,7 +237,8 @@ def execute(config, output_dir, host, port):
                 bicycle.set_target_velocity(carla.Vector3D(
                     x=request['forward_speed_mps'],y=0,z=0))
                 pedestrian.apply_control(carla.WalkerControl(
-                    direction=carla.Vector3D(1,0,0),speed=.8))
+                    direction=carla.Vector3D(1,0,0),
+                    speed=config.get('pedestrian_target_speed_mps', 0.8)))
                 if request['audible_signal_request']:
                     # This emits through a live rider-positioned output device.
                     # Independent review must verify placement and actual sound.

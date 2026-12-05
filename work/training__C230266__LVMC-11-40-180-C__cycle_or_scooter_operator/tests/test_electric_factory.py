@@ -55,6 +55,19 @@ class ConditionalFactoryChecks(unittest.TestCase):
                 self.assertIn('electric-alternative-plan.json', files)
                 self.assertIn('runner.py', files)
                 self.assertIn('tests/test_saved.py', files)
+                self.assertEqual([c['id'] for c in row['candidates']],
+                                 ['fallback1', 'fallback2', 'fallback3'])
+                for candidate in row['candidates']:
+                    alternate = json.loads((manifest.parent / candidate['construction']).read_text())
+                    self.assertEqual(hashlib.sha256(
+                        (manifest.parent / candidate['construction']).read_bytes()).hexdigest(),
+                        candidate['construction_sha256'])
+                    config = json.loads(next(item['content'] for item in alternate['files']
+                                             if item['path'] == 'config.json'))
+                    self.assertEqual(config['case_id'], row['case_id'])
+                    self.assertEqual(config['candidate_id'], candidate['id'])
+                    for key, value in candidate['changed_knobs'].items():
+                        self.assertEqual(config[key], value)
             configs = {entry['case_id']: entry['config'] for entry in result['cases']}
             for pair, (first, second, changed) in PAIRS.items():
                 ca = configs[PACKAGE.name + '__' + first]

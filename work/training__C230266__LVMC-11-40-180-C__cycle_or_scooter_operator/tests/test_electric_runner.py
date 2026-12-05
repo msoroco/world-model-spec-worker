@@ -9,7 +9,7 @@ import unittest
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE / 'native'))
-from electric_runner import check
+from electric_runner import RiderPolicy, check
 
 
 class ElectricRunnerChecks(unittest.TestCase):
@@ -41,6 +41,17 @@ class ElectricRunnerChecks(unittest.TestCase):
                               **{prefix + '_sha256': hashlib.sha256(law.read_bytes()).hexdigest()
                                  for prefix in ('legal_class', 'device_type', 'motor_power')}}
                     self.assertEqual(check(config)['frames'], 600)
+                    self.assertEqual(RiderPolicy(config).request(120)['forward_speed_mps'], 1.4)
+                    self.assertEqual(RiderPolicy({**config, 'rider_target_speed_mps': 1.7})
+                                     .request(120)['forward_speed_mps'], 1.7)
+                    self.assertEqual(RiderPolicy(config).request(90)['forward_speed_mps'], 0.0)
+                    for field, invalid in (('rider_target_speed_mps', 3.5),
+                                           ('pedestrian_target_speed_mps', float('nan')),
+                                           ('rider_start_x_m', -7),
+                                           ('rider_start_x_m', True)):
+                        with self.subTest(field=field, invalid=invalid), self.assertRaisesRegex(
+                                ValueError, 'Finite bounded ' + field):
+                            check({**config, field: invalid})
                     with self.assertRaisesRegex(ValueError, 'exact pending plan'):
                         check({**config, 'case_id': 'another_assignment__case'})
                     with self.assertRaisesRegex(ValueError, 'signal/yield request'):

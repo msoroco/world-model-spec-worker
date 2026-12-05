@@ -22,13 +22,28 @@ CAMERAS = (
 )
 
 
-def behavior_plan(behavior):
+def behavior_plan(behavior, target_speed_mps=2.3, cycle_start_x_m=-65):
     if behavior not in {'mounted_sidewalk', 'walk_cycle'}:
         raise ValueError('unknown controlled behavior')
-    return {'behavior': behavior, 'cycle_start_xy_m': [-65, -5],
-            'operator_start_xy_m': [-65, -4.2] if behavior == 'walk_cycle' else None,
-            'target_speed_mps': 2.3, 'operator_cycle_max_separation_m':
+    if (type(target_speed_mps) not in (int, float) or
+            not math.isfinite(target_speed_mps) or
+            not 0.5 <= target_speed_mps <= 4.0):
+        raise ValueError('Finite bounded electric approach speed required')
+    if (type(cycle_start_x_m) not in (int, float) or
+            not math.isfinite(cycle_start_x_m) or
+            not -80 <= cycle_start_x_m <= -57):
+        raise ValueError('Finite bounded electric start position required')
+    return {'behavior': behavior, 'cycle_start_xy_m': [cycle_start_x_m, -5],
+            'operator_start_xy_m': [cycle_start_x_m, -4.2] if behavior == 'walk_cycle' else None,
+            'target_speed_mps': target_speed_mps, 'operator_cycle_max_separation_m':
                 1.5 if behavior == 'walk_cycle' else None}
+
+
+def selected_behavior_plan(config, behavior):
+    if config.get('controlled_behavior') != behavior:
+        raise ValueError('selected construction behavior differs')
+    return behavior_plan(behavior, config.get('requested_speed_mps', 2.3),
+                         config.get('cycle_start_x_m', -65))
 
 
 def check():
@@ -163,13 +178,11 @@ def execute(output_dir, host, port, behavior):
     from worker_exchange.native_output import FrameMap, seal_capture
     from worker_exchange.world_restore import snapshot, restore
     check()
-    plan = behavior_plan(behavior)
     output = Path(output_dir).resolve()
     if not output.is_dir() or (output / 'bicycle-poses.jsonl').exists():
         raise ValueError('new materialized original Native attempt required')
     config = json.loads((output / 'config.json').read_text())
-    if config.get('controlled_behavior') != behavior:
-        raise ValueError('selected construction behavior differs')
+    plan = selected_behavior_plan(config, behavior)
     machine_class, review, source_root = electric_config(config)
     client = carla.Client(host, port)
     client.set_timeout(180)

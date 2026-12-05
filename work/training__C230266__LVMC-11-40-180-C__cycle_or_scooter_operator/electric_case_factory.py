@@ -13,6 +13,14 @@ from device_asset_preflight import audit, validate_supplied_asset
 
 HERE = Path(__file__).resolve().parent
 REQUIRED = ('electric_bicycle', 'electric_scooter')
+FALLBACKS = (
+    ('fallback1', {'rider_target_speed_mps': 1.7},
+     'original rider does not fully pass the pedestrian within 600 frames'),
+    ('fallback2', {'pedestrian_target_speed_mps': 0.65},
+     'original pedestrian exits the planned pass window before full overtaking'),
+    ('fallback3', {'rider_start_x_m': -14},
+     'original rider starts too close for the full approach to remain in view'),
+)
 
 
 def sha(path):
@@ -60,6 +68,10 @@ def build(inventory_path, review_path=None):
                        'motor_power_sha256': asset['motor_power_sha256'],
                        'signal_frame': 80 if item['requested_signal'] else None,
                        'pause_window_frames': [80, 110] if item['requested_yield_pause'] else [0, 0],
+                       'candidate_id': 'primary',
+                       'rider_target_speed_mps': 1.4,
+                       'pedestrian_target_speed_mps': 0.8,
+                       'rider_start_x_m': -10,
                        'target_request': {'pause_requested': item['requested_yield_pause'],
                                           'signal_requested': item['requested_signal']},
                        'rider_speaker_alsa_device_env': 'C230266_SPEAKER_ALSA_DEVICE'})
@@ -107,7 +119,7 @@ def inline_bundle(entry):
         'finalize.py': HERE / 'native/finalize.py',
         'authored-road.xodr': HERE / 'native/authored-road.xodr',
         'electric-alternative-plan.json': HERE / 'electric-alternative-plan.json',
-        'tests/test_offline.py': HERE / 'tests/test_offline.py',
+        'tests/test_offline.py': HERE / 'conditional_electric_test_offline.py',
         'tests/test_saved.py': HERE / 'tests/test_saved.py',
     }
     for target, source in sources.items():
@@ -118,6 +130,7 @@ def inline_bundle(entry):
                    'content': json.dumps(contract, indent=2) + '\n'}))
     return {'case_id': case_id, 'cell_id': 'C230266', 'law_id': 'LVMC-11-40-180-C',
             'actor': 'cycle_or_scooter_operator', 'entrypoint': 'runner.py',
+            'candidate_id': config.get('candidate_id', 'primary'),
             'files': files, 'recording_description': config['recording_description'],
             'measurement_plan': {'method': 'saved_source_join', 'entrypoint': 'finalize.py'},
             'static_checks': ['test_offline', 'test_saved'],
@@ -139,9 +152,25 @@ def write_inline_bundles(result, directory):
         construction = inline_bundle(entry)
         path = directory / (entry['case_id'].rsplit('__', 1)[-1] + '-construction.json')
         path.write_text(json.dumps(construction, indent=2) + '\n')
+        candidates = []
+        for candidate_id, knobs, trigger in FALLBACKS:
+            alternate = copy.deepcopy(entry)
+            alternate['config'].update(knobs, candidate_id=candidate_id)
+            variant = inline_bundle(alternate)
+            variant['fallback_trigger'] = trigger
+            variant['changed_knobs'] = knobs
+            variant_path = directory / (entry['case_id'].rsplit('__', 1)[-1]
+                                        + '-' + candidate_id + '-construction.json')
+            variant_path.write_text(json.dumps(variant, indent=2) + '\n')
+            candidates.append({'id': candidate_id,
+                               'construction': variant_path.name,
+                               'construction_sha256': sha(variant_path),
+                               'trigger': trigger,
+                               'changed_knobs': knobs,
+                               'status': 'conditional_unselected'})
         cases.append({'case_id': entry['case_id'], 'kind': 'conditional_unselected',
                       'construction': path.name, 'construction_sha256': sha(path),
-                      'candidates': []})
+                      'candidates': candidates})
     manifest = directory / 'conditional-manifest.json'
     manifest.write_text(json.dumps({'format': 'worker-conditional-electric-manifest-v1',
         'assignment_id': HERE.name, 'status': 'conditional_unselected',

@@ -15,6 +15,11 @@ TEMPLATE = HERE / 'draft-mounted-sidewalk/walk_cycle/primary/construction.json'
 OUT = HERE / 'conditional-electric-scaffolds'
 CLASSES = ('electric_bicycle', 'electric_scooter')
 BEHAVIORS = ('walk_cycle', 'mounted_sidewalk')
+FALLBACKS = (
+    ('fallback1', 1.8, -65, 'original approach overshoots the sidewalk restriction'),
+    ('fallback2', 2.7, -65, 'original approach does not reach the restriction within 600 frames'),
+    ('fallback3', 2.3, -58, 'original starting position leaves the restriction outside the review window'),
+)
 SOURCES = ('geometry.py', 'electric_asset.py', 'electric_runner.py',
            'electric_source_preflight.py', 'electric_case_plan.py',
            'measure.py', 'finalize.py', 'electric_finalize.py',
@@ -31,7 +36,7 @@ from pathlib import Path
 import unittest
 
 from electric_asset import validate_review_sources
-from runner import check, electric_config
+from runner import check, electric_config, behavior_plan
 
 
 class ConditionalScaffold(unittest.TestCase):
@@ -40,6 +45,10 @@ class ConditionalScaffold(unittest.TestCase):
         self.assertEqual(check()['frames'], 600)
         self.assertEqual(len(check()['cameras']), 4)
         self.assertFalse(config['selected_for_delivery'])
+        plan = behavior_plan(config['controlled_behavior'],
+                             config['requested_speed_mps'], config['cycle_start_x_m'])
+        self.assertEqual(plan['target_speed_mps'], config['requested_speed_mps'])
+        self.assertEqual(plan['cycle_start_xy_m'][0], config['cycle_start_x_m'])
         with self.assertRaisesRegex(ValueError, 'Exact electric asset review required'):
             electric_config(config)
         partial = {'machine_class': config['machine_class'],
@@ -73,6 +82,7 @@ def build():
                           machine_class=kind, rider_class=kind,
                           electric_asset_review=None,
                           electric_asset_source_root=None,
+                          cycle_start_x_m=-65,
                           selected_for_delivery=False,
                           status='conditional_missing_reviewed_electric_asset')
             config.pop('bicycle_blueprint_id', None)
@@ -137,10 +147,39 @@ def build():
             }
             path = folder / 'construction.json'
             path.write_text(json.dumps(proposal, indent=2) + '\n')
+            candidates = []
+            for candidate_id, speed, start_x, trigger in FALLBACKS:
+                fallback_config = dict(config, candidate_id=candidate_id,
+                                       requested_speed_mps=speed,
+                                       cycle_start_x_m=start_x)
+                fallback = dict(proposal, candidate_id=candidate_id,
+                                fallback_trigger=trigger,
+                                changed_knobs={
+                                    'requested_speed_mps': speed,
+                                    'cycle_start_x_m': start_x,
+                                })
+                fallback['files'] = [
+                    {'path': item['path'],
+                     'content': json.dumps(fallback_config, indent=2) + '\n'
+                     if item['path'] == 'config.json' else item['content']}
+                    for item in proposal['files']
+                ]
+                fallback_path = folder / candidate_id / 'construction.json'
+                fallback_path.parent.mkdir(parents=True, exist_ok=True)
+                fallback_path.write_text(json.dumps(fallback, indent=2) + '\n')
+                candidates.append({
+                    'id': candidate_id,
+                    'construction': str(fallback_path.relative_to(OUT)),
+                    'construction_sha256': digest(fallback_path),
+                    'trigger': trigger,
+                    'changed_knobs': fallback['changed_knobs'],
+                    'status': 'conditional_unselected_missing_reviewed_asset',
+                })
             cases.append({'case_id': case_id,
                           'construction': str(path.relative_to(OUT)),
                           'construction_sha256': digest(path),
                           'measurement_contract': str(contract_path.relative_to(OUT)),
+                          'candidates': candidates,
                           'status': 'conditional_unselected_missing_reviewed_asset'})
     manifest = {
         'format': 'worker-conditional-electric-cpu-scaffold-v1',
