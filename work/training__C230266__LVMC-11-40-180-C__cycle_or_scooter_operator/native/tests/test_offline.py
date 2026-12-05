@@ -1,7 +1,7 @@
 import json
 import unittest
 from pathlib import Path
-from runner import RiderPolicy, check
+from runner import RiderPolicy, check, cleanup_native_attempt
 from audio_source import validate_source
 import hashlib
 import tempfile
@@ -10,6 +10,51 @@ HERE = Path(__file__).resolve().parent.parent
 
 
 class SidewalkOffline(unittest.TestCase):
+    def test_cleanup_restores_world_after_microphone_and_capture_errors(self):
+        events = []
+
+        class Microphone:
+            def abort(self):
+                events.append('abort microphone')
+                raise RuntimeError('microphone failed')
+
+        class Capture:
+            def close(self, confirmed):
+                events.append(('close capture', confirmed))
+                raise RuntimeError('capture failed')
+
+        class Encoder:
+            def poll(self):
+                return None
+
+            def kill(self):
+                events.append('kill encoder')
+
+            def wait(self):
+                events.append('wait encoder')
+
+        class Actor:
+            def stop(self):
+                events.append('stop actor')
+
+            def destroy(self):
+                events.append('destroy actor')
+
+        def restore(client, saved):
+            events.append('restore world')
+            return {'restored': True}
+
+        def seal(*args, **kwargs):
+            events.append('seal')
+
+        with self.assertRaisesRegex(RuntimeError, 'attempt cleanup failed'):
+            cleanup_native_attempt(Microphone(), Capture(), {'overview': Encoder()},
+                                   [Actor()], True, object(), {}, {}, Path('/unused'),
+                                   'case', restore, seal, lambda *args: events.append('exit'))
+        self.assertEqual(events, ['abort microphone', ('close capture', False),
+                                  'kill encoder', 'wait encoder', 'stop actor',
+                                  'destroy actor', 'restore world'])
+
     def setUp(self):
         self.config = json.loads((HERE/'config.json').read_text())
 
@@ -41,7 +86,9 @@ class SidewalkOffline(unittest.TestCase):
             check(modified)
 
     def test_original_microphone_integrity_and_frame_join(self):
-        with tempfile.TemporaryDirectory() as temporary:
+        scratch = HERE.parents[1] / '.runtime-work'
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as temporary:
             output = Path(temporary)
             pcm = output/'pedestrian-microphone.s16le'
             pcm.write_bytes(b'\x00\x00\x40\x00')

@@ -49,6 +49,48 @@ class RiderPolicy:
                 'audible_signal_request': self.signal_frame is not None and frame == self.signal_frame}
 
 
+def cleanup_native_attempt(microphone, capture, encoders, owned, changed,
+                           client, saved, encoder_exits, output, case_id,
+                           restore_world, seal_output, record_exit):
+    """Reap every owned resource and restore the world after a failed attempt."""
+    cleanup_error = None
+    for resource, action in ((microphone, 'abort'), (capture, 'close')):
+        if resource is None:
+            continue
+        try:
+            if action == 'abort':
+                resource.abort()
+            else:
+                resource.close(confirmed=False)
+        except Exception as error:
+            if cleanup_error is None:
+                cleanup_error = error
+    for encoder in encoders.values():
+        try:
+            if encoder.poll() is None:
+                encoder.kill()
+                encoder.wait()
+        except Exception as error:
+            if cleanup_error is None:
+                cleanup_error = error
+    for actor in reversed(owned):
+        try:
+            if hasattr(actor, 'stop'):
+                actor.stop()
+            actor.destroy()
+        except Exception:
+            pass
+    if changed:
+        restored = restore_world(client, saved)
+        if (capture is None and microphone is None and cleanup_error is None and
+                len(encoder_exits) == len(CAMERAS)):
+            seal_output(output, frames=600, restoration=restored, errors=[],
+                        encoder_exit_codes=encoder_exits, context={'case_id': case_id})
+            record_exit(output)
+    if cleanup_error is not None:
+        raise RuntimeError('Original bicycle attempt cleanup failed') from cleanup_error
+
+
 def execute(config, output_dir, host, port):
     import carla
     from pipeline_capture import PipelineCapture
@@ -213,24 +255,9 @@ def execute(config, output_dir, host, port):
                 'original_audio_recorded':True,
                 'physical_and_legal_observation':False}
     finally:
-        if microphone is not None and microphone.process is not None:
-            microphone.process.kill();microphone.process.wait()
-        if capture is not None:capture.close(confirmed=False)
-        for encoder in encoders.values():
-            if encoder.poll() is None:encoder.kill();encoder.wait()
-        for actor in reversed(owned):
-            try:
-                if hasattr(actor,'stop'):actor.stop()
-                actor.destroy()
-            except Exception:
-                pass
-        if changed:
-            restored=restore(client,saved)
-            if capture is None and len(encoder_exits)==len(CAMERAS):
-                seal_capture(output,frames=600,restoration=restored,errors=[],
-                             encoder_exit_codes=encoder_exits,
-                             context={'case_id':config['case_id']})
-                record_native_exit(output)
+        cleanup_native_attempt(microphone, capture, encoders, owned, changed,
+                               client, saved, encoder_exits, output, config['case_id'],
+                               restore, seal_capture, record_native_exit)
 
 
 def main():

@@ -14,6 +14,10 @@ from audio_source import LiveMicrophone
 
 HERE = Path(__file__).resolve().parent
 CAMERAS = ('overview', 'approach', 'reference_corner', 'driver_reference')
+CAMERA_SIZES = {'overview': (1920, 1080),
+                'approach': (1280, 720),
+                'reference_corner': (1280, 720),
+                'driver_reference': (1280, 720)}
 CANDIDATE_BEHAVIOR = {
     'primary': (1.4, 0.8, -10),
     'fallback1': (1.7, 0.8, -10),
@@ -22,6 +26,36 @@ CANDIDATE_BEHAVIOR = {
 }
 ROAD = HERE / ('authored-road.xodr' if (HERE / 'authored-road.xodr').is_file()
                else 'road.xodr')
+
+
+def camera_specs(config):
+    specs = config.get('cameras')
+    if (not isinstance(specs, list) or len(specs) != len(CAMERAS) or
+            any(not isinstance(item, dict) for item in specs) or
+            tuple(item.get('name') for item in specs) != CAMERAS or
+            any((type(item.get('width')) is not int or
+                 type(item.get('height')) is not int or
+                 (item['width'], item['height']) != CAMERA_SIZES[item['name']] or
+                 type(item.get('fov_deg')) not in (int, float) or
+                 item['fov_deg'] != 75) for item in specs)):
+        raise ValueError('Four original source camera profiles required')
+    return {item['name']: item for item in specs}
+
+
+def configure_camera_blueprint(blueprint, spec):
+    blueprint.set_attribute('image_size_x', str(spec['width']))
+    blueprint.set_attribute('image_size_y', str(spec['height']))
+    blueprint.set_attribute('fov', str(spec['fov_deg']))
+    blueprint.set_attribute('sensor_tick', str(1 / 20))
+
+
+def verify_camera_image(image, native_frame, spec):
+    if (getattr(image, 'frame', None) != native_frame or
+            getattr(image, 'width', None) != spec['width'] or
+            getattr(image, 'height', None) != spec['height'] or
+            len(getattr(image, 'raw_data', b'')) != spec['width'] * spec['height'] * 4):
+        raise RuntimeError('Original camera frame dimensions or BGRA payload differ')
+    return image.raw_data
 
 
 def check(config):
@@ -46,8 +80,7 @@ def check(config):
     if (not isinstance(candidate, str) or candidate not in CANDIDATE_BEHAVIOR or
             actual != CANDIDATE_BEHAVIOR[candidate]):
         raise ValueError('Electric Native candidate behavior differs from authored fallback')
-    if tuple(x['name'] for x in config['cameras']) != CAMERAS:
-        raise ValueError('Four original source cameras required')
+    camera_specs(config)
     if config.get('pedestrian_blueprint_filter') != 'walker.pedestrian.*':
         raise ValueError('Original pedestrian blueprint filter differs')
     if config.get('device_class') not in ('electric_bicycle', 'electric_scooter'):
@@ -420,13 +453,12 @@ def execute(config, output_dir, host, port):
                          'approach':(-10,-11,15,-25),
                          'reference_corner':(0,-12,12,-30),
                          'driver_reference':(8,-10,13,-25)}
+        configured_cameras = camera_specs(config)
         for name in CAMERAS:
-            spec=next(c for c in config['cameras'] if c['name']==name)
+            spec=configured_cameras[name]
             x,y,z,pitch=camera_mounts[name]
             bp=library.find('sensor.camera.rgb')
-            bp.set_attribute('image_size_x',str(spec['width']))
-            bp.set_attribute('image_size_y',str(spec['height']))
-            bp.set_attribute('sensor_tick',str(1/20))
+            configure_camera_blueprint(bp, spec)
             camera=world.spawn_actor(bp,carla.Transform(carla.Location(x=x,y=y,z=z),
                 carla.Rotation(pitch=pitch)))
             owned.append(camera)
@@ -485,13 +517,12 @@ def execute(config, output_dir, host, port):
                 for name,q in camera_queues.items():
                     image=q.get(timeout=30)
                     while image.frame<native_frame:image=q.get(timeout=30)
-                    if image.frame!=native_frame:
-                        raise RuntimeError('Original source camera/frame mismatch: '+name)
-                    encoders[name].stdin.write(image.raw_data)
+                    pixels=verify_camera_image(image,native_frame,configured_cameras[name])
+                    encoders[name].stdin.write(pixels)
                     image_frames[name]=image.frame
                     camera_rows.write(json.dumps({'video_frame':index,'camera':name,
                         'native_frame':native_frame,
-                        'rgb_sha256':hashlib.sha256(image.raw_data).hexdigest()})+'\n')
+                        'rgb_sha256':hashlib.sha256(pixels).hexdigest()})+'\n')
                 frame_map.append(native_frame,time_s,camera_native_frames=image_frames)
                 microphone.mark_frame(index,native_frame)
                 bt,pt=bicycle.get_transform(),pedestrian.get_transform()

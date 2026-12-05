@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 PACKAGE = Path(__file__).resolve().parents[1]
@@ -15,11 +16,49 @@ from electric_runner import (RiderPolicy, check, execute,
                              source_bound_blueprint, pedestrian_blueprint,
                              post_spawn_pedestrian_actor,
                              pre_capture_source_bound_actors,
+                             camera_specs, configure_camera_blueprint,
+                             verify_camera_image,
                              cleanup_native_attempt)
 from audio_source import LiveMicrophone
 
 
 class ElectricRunnerChecks(unittest.TestCase):
+    def test_original_camera_profile_applied_and_sample_joined(self):
+        config = json.loads((PACKAGE / 'config.json').read_text())
+        specs = camera_specs(config)
+        self.assertEqual(tuple(specs), ('overview', 'approach',
+                                        'reference_corner', 'driver_reference'))
+        for name, spec in specs.items():
+            with self.subTest(camera=name):
+                class Blueprint:
+                    def __init__(self):
+                        self.attributes = {}
+
+                    def set_attribute(self, key, value):
+                        self.attributes[key] = value
+
+                blueprint = Blueprint()
+                configure_camera_blueprint(blueprint, spec)
+                self.assertEqual(blueprint.attributes['fov'], '75')
+                self.assertEqual(blueprint.attributes['image_size_x'], str(spec['width']))
+                self.assertEqual(blueprint.attributes['image_size_y'], str(spec['height']))
+                image = SimpleNamespace(frame=10, width=spec['width'],
+                                        height=spec['height'],
+                                        raw_data=bytes(spec['width'] * spec['height'] * 4))
+                self.assertIs(verify_camera_image(image, 10, spec), image.raw_data)
+                for change in ({'frame': 11}, {'width': spec['width'] - 1},
+                               {'height': spec['height'] - 1},
+                               {'raw_data': bytes(3)}):
+                    with self.assertRaisesRegex(RuntimeError, 'BGRA payload differ'):
+                        verify_camera_image(SimpleNamespace(**{**vars(image), **change}),
+                                            10, spec)
+        for change in ({'width': 640}, {'fov_deg': 90}):
+            bad = dict(config)
+            bad['cameras'] = [dict(item) for item in config['cameras']]
+            bad['cameras'][0].update(change)
+            with self.assertRaisesRegex(ValueError, 'camera profiles required'):
+                camera_specs(bad)
+
     def test_failed_capture_cleanup_restores_world_after_close_error(self):
         events = []
 

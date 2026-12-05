@@ -107,18 +107,40 @@ class LiveMicrophone:
 
         self.thread = threading.Thread(target=copy_pcm, daemon=True)
         self.thread.start()
-        deadline = time.monotonic() + 10
-        while self.first_chunk_ns is None and time.monotonic() < deadline:
-            if self.process.poll() is not None or self.error:
-                raise RuntimeError('Live microphone did not start')
-            time.sleep(.01)
-        if self.first_chunk_ns is None:
-            raise RuntimeError('Live microphone supplied no original samples')
-        return self
+        try:
+            deadline = time.monotonic() + 10
+            while self.first_chunk_ns is None and time.monotonic() < deadline:
+                if self.process.poll() is not None or self.error:
+                    raise RuntimeError('Live microphone did not start')
+                time.sleep(.01)
+            if self.first_chunk_ns is None:
+                raise RuntimeError('Live microphone supplied no original samples')
+            return self
+        except BaseException:
+            self.abort()
+            raise
+
+    def abort(self):
+        """Stop a failed attempt without leaving a PCM writer behind."""
+        if self.process is not None:
+            if self.process.poll() is None:
+                self.process.kill()
+            self.process.wait(timeout=20)
+            self.process = None
+        if self.thread is not None:
+            self.thread.join(timeout=20)
+            if self.thread.is_alive():
+                raise RuntimeError('Original microphone copy did not stop')
 
     def mark_frame(self, video_frame, native_frame):
         if self.process is None or self.process.poll() is not None:
             raise RuntimeError('Original microphone acquisition stopped')
+        if self.error or self.thread is None or not self.thread.is_alive():
+            raise RuntimeError('Original microphone PCM copy stopped')
+        if (type(video_frame) is not int or type(native_frame) is not int or
+                video_frame != len(self.frames) or native_frame <= 0 or
+                (self.frames and native_frame <= self.frames[-1]['native_frame'])):
+            raise ValueError('Original microphone Native frame join differs')
         self.frames.append({'video_frame': video_frame, 'native_frame': native_frame,
                             'monotonic_ns': time.monotonic_ns(),
                             'pedestrian_id': self.participant_id})
