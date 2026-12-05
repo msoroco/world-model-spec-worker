@@ -1,61 +1,134 @@
 {
   "applied_update": 16,
   "assignment_id": "training__C103714__LVMC-11-40-080__cycle_or_scooter_operator",
+  "first_gpu_delivery_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C103714__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\"",
   "input_sha256": "5e595a92d591eee73c526452230d08a74804ea97589752e4d80f060154ccc283",
-  "readiness_kind": "implementation_checkpoint",
-  "reason": "Two selected C103714 right-turn cases have primary and three distinct constructions, and all eight exact current-runtime offline checks pass. Public compatibility, recorded-only processing, delivery and comparison audits, physical preparation and GPU command binding remain CPU work before readiness.",
+  "readiness_kind": "delivery_prepared",
+  "reason": null,
   "remaining_gpu_checks": [
     "Original Native right-turn movement, sign authority, rider/device pixels and camera visibility"
   ],
-  "status": "partial",
+  "status": "ready",
   "tests": [
     {
-      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate primary --output .runtime-work/c103714-offline-work/1-primary",
+      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate primary --output .runtime-work/c103714-offline-final2/1-primary",
       "exit_code": 0,
       "log": "proof/controlled_1/primary/offline.log",
-      "sha256": "287d5c98a9d347ce943c5f7b1efdf325538635bd6e3a45c0d72a21fb1b18bc5b"
+      "sha256": "130560d03cf3ceb98ac2a00c13a14b91240af46f0584d1525a70bff3efffd8e5"
     },
     {
-      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate fallback1 --output .runtime-work/c103714-offline-work/1-fallback1",
+      "command": ".venv-cpu/bin/python runtime.py compatibility --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate primary --output .runtime-work/c103714-compat-final2/1-primary --library runtime/library --validator .runtime-work/c102372-active-decoder/.lake/build/bin/adapterCheck",
+      "exit_code": 0,
+      "log": "proof/controlled_1/primary/analysis.log",
+      "sha256": "6fb22f19176b3a6fe841622d9f053737c27bfd56ebc17a08b2d4b1365a60aab7"
+    },
+    {
+      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate fallback1 --output .runtime-work/c103714-offline-final2/1-fallback1",
       "exit_code": 0,
       "log": "proof/controlled_1/fallback1/offline.log",
-      "sha256": "53d20c8bfc92843e601dcec00622dbb6e90215f555d9dbf56898b86799f43504"
+      "sha256": "fc966cf583b7cab7bb2201d4131af7a18cdc9af0a160d4b00d9aa6ca68621460"
     },
     {
-      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate fallback2 --output .runtime-work/c103714-offline-work/1-fallback2",
+      "command": ".venv-cpu/bin/python runtime.py compatibility --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate fallback1 --output .runtime-work/c103714-compat-final2/1-fallback1 --library runtime/library --validator .runtime-work/c102372-active-decoder/.lake/build/bin/adapterCheck",
+      "exit_code": 0,
+      "log": "proof/controlled_1/fallback1/analysis.log",
+      "sha256": "6fb22f19176b3a6fe841622d9f053737c27bfd56ebc17a08b2d4b1365a60aab7"
+    },
+    {
+      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate fallback2 --output .runtime-work/c103714-offline-final2/1-fallback2",
       "exit_code": 0,
       "log": "proof/controlled_1/fallback2/offline.log",
-      "sha256": "17b7500aa52ce6b20ea2ecd89d69ac70741496fce9619a35c8a080d7854a84fe"
+      "sha256": "a53d549eab0bf6fa8c84edfe320348a868cabe0c4fee10b6763d8031a3396dd0"
     },
     {
-      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate fallback3 --output .runtime-work/c103714-offline-work/1-fallback3",
+      "command": ".venv-cpu/bin/python runtime.py compatibility --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate fallback2 --output .runtime-work/c103714-compat-final2/1-fallback2 --library runtime/library --validator .runtime-work/c102372-active-decoder/.lake/build/bin/adapterCheck",
+      "exit_code": 0,
+      "log": "proof/controlled_1/fallback2/analysis.log",
+      "sha256": "6fb22f19176b3a6fe841622d9f053737c27bfd56ebc17a08b2d4b1365a60aab7"
+    },
+    {
+      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate fallback3 --output .runtime-work/c103714-offline-final2/1-fallback3",
       "exit_code": 0,
       "log": "proof/controlled_1/fallback3/offline.log",
-      "sha256": "6f67e4aa15f89960b400f3e8168d33a7843cb3144f1227c1b92cd54be50ffff5"
+      "sha256": "25c5c3aa584c07cad05cfb0fac3d043fa90e7148273a67da2384ef973d823dc0"
     },
     {
-      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate primary --output .runtime-work/c103714-offline-work/2-primary",
+      "command": ".venv-cpu/bin/python runtime.py compatibility --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate fallback3 --output .runtime-work/c103714-compat-final2/1-fallback3 --library runtime/library --validator .runtime-work/c102372-active-decoder/.lake/build/bin/adapterCheck",
+      "exit_code": 0,
+      "log": "proof/controlled_1/fallback3/analysis.log",
+      "sha256": "6fb22f19176b3a6fe841622d9f053737c27bfd56ebc17a08b2d4b1365a60aab7"
+    },
+    {
+      "command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --attempt $ATTEMPT --output $SAVED_OUTPUT --library runtime/library --validator $DECODER",
+      "exit_code": 0,
+      "log": "saved/controlled_1-processing.log",
+      "sha256": "240e9d3561b518e0650e886f0a144fb73d4c626f929bf1c8f00cea69e3dc5712"
+    },
+    {
+      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate primary --output .runtime-work/c103714-offline-final2/2-primary",
       "exit_code": 0,
       "log": "proof/controlled_2/primary/offline.log",
-      "sha256": "0a764c648b84e527cb06f7360bdea00ecdf0836bbcdfe524aabdacc1f5faaf40"
+      "sha256": "4525b39832289048b464fd4e945d6d46d378601759986a3d8fb283b8a027ee74"
     },
     {
-      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate fallback1 --output .runtime-work/c103714-offline-work/2-fallback1",
+      "command": ".venv-cpu/bin/python runtime.py compatibility --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate primary --output .runtime-work/c103714-compat-final2/2-primary --library runtime/library --validator .runtime-work/c102372-active-decoder/.lake/build/bin/adapterCheck",
+      "exit_code": 0,
+      "log": "proof/controlled_2/primary/analysis.log",
+      "sha256": "4536fb5440493790b322815fc61871ef4ce525a40edcdec66f55ca48d9afc181"
+    },
+    {
+      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate fallback1 --output .runtime-work/c103714-offline-final2/2-fallback1",
       "exit_code": 0,
       "log": "proof/controlled_2/fallback1/offline.log",
-      "sha256": "97839a5cbc7129444b45b98612b40ff7b4acf83105f4342c07ce5dbb78848e67"
+      "sha256": "b077ad5fdc3d77a48edc1a74ea02a271ee07d8bbebac2b05fc88e302fa837c9f"
     },
     {
-      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate fallback2 --output .runtime-work/c103714-offline-work/2-fallback2",
+      "command": ".venv-cpu/bin/python runtime.py compatibility --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate fallback1 --output .runtime-work/c103714-compat-final2/2-fallback1 --library runtime/library --validator .runtime-work/c102372-active-decoder/.lake/build/bin/adapterCheck",
+      "exit_code": 0,
+      "log": "proof/controlled_2/fallback1/analysis.log",
+      "sha256": "4536fb5440493790b322815fc61871ef4ce525a40edcdec66f55ca48d9afc181"
+    },
+    {
+      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate fallback2 --output .runtime-work/c103714-offline-final2/2-fallback2",
       "exit_code": 0,
       "log": "proof/controlled_2/fallback2/offline.log",
-      "sha256": "b7a51822fb0731b24b5e7934c42529dfdadcd51feba04549cb09c5d7dc360ef6"
+      "sha256": "077aa778f7d4090079beea2ef0286c9f880783b97bf908b11c1210127c464e3f"
     },
     {
-      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate fallback3 --output .runtime-work/c103714-offline-work/2-fallback3",
+      "command": ".venv-cpu/bin/python runtime.py compatibility --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate fallback2 --output .runtime-work/c103714-compat-final2/2-fallback2 --library runtime/library --validator .runtime-work/c102372-active-decoder/.lake/build/bin/adapterCheck",
+      "exit_code": 0,
+      "log": "proof/controlled_2/fallback2/analysis.log",
+      "sha256": "4536fb5440493790b322815fc61871ef4ce525a40edcdec66f55ca48d9afc181"
+    },
+    {
+      "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate fallback3 --output .runtime-work/c103714-offline-final2/2-fallback3",
       "exit_code": 0,
       "log": "proof/controlled_2/fallback3/offline.log",
-      "sha256": "368f0125d213a4b4758920d1a35c1d183f93d9238b56893802d3680d5b87afc3"
+      "sha256": "ff32a1dd3bd5572a4995bd43f48673e9d84ba3c595db36290fd984f4393e603f"
+    },
+    {
+      "command": ".venv-cpu/bin/python runtime.py compatibility --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate fallback3 --output .runtime-work/c103714-compat-final2/2-fallback3 --library runtime/library --validator .runtime-work/c102372-active-decoder/.lake/build/bin/adapterCheck",
+      "exit_code": 0,
+      "log": "proof/controlled_2/fallback3/analysis.log",
+      "sha256": "4536fb5440493790b322815fc61871ef4ce525a40edcdec66f55ca48d9afc181"
+    },
+    {
+      "command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C103714__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --attempt $ATTEMPT --output $SAVED_OUTPUT --library runtime/library --validator $DECODER",
+      "exit_code": 0,
+      "log": "saved/controlled_2-processing.log",
+      "sha256": "d38a1c97303819919407033a6e5c35305600e2cb0d32c5801098b92c635b206f"
+    },
+    {
+      "command": ".venv-cpu/bin/python work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/prove-comparison.py",
+      "exit_code": 0,
+      "log": "comparison-cpu-proof.log",
+      "sha256": "1dfb0e48eff676c007fc0f5e3f5a83f2525d223845fd0a7992dba24eb7f59277"
+    },
+    {
+      "command": "PYTHONPATH=work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator .venv-cpu/bin/python work/training__C103714__LVMC-11-40-080__cycle_or_scooter_operator/comparison.py --obey-attempt .runtime-work/c103714-compat-final2/1-primary --turn-attempt .runtime-work/c103714-compat-final2/2-primary",
+      "exit_code": 0,
+      "log": "comparison-full-source.log",
+      "sha256": "50ace508b75e58c75c70ade040cb15f53adb01aa50da7cd0a00199487e73ab61"
     }
   ]
 }
