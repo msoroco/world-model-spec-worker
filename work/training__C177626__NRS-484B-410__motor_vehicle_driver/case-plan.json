@@ -1,0 +1,179 @@
+{
+  "assignment_id": "training__C177626__NRS-484B-410__motor_vehicle_driver",
+  "law_id": "NRS-484B-410",
+  "cell_id": "C177626",
+  "actor": "motor_vehicle_driver",
+  "selected_branch": "Enter highway from outside the roadway after yielding to approaching traffic",
+  "cases": [
+    {
+      "case_id": "training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap",
+      "target_law_id": "NRS-484B-410",
+      "target_type": "delivery",
+      "requested_not_measured": true,
+      "physical_target": "ample_observed_gap"
+    },
+    {
+      "case_id": "training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap",
+      "target_law_id": "NRS-484B-410",
+      "target_type": "delivery",
+      "requested_not_measured": true,
+      "physical_target": "close_observed_gap"
+    }
+  ],
+  "comparisons": [
+    {
+      "comparison_id": "training__C177626__NRS-484B-410__motor_vehicle_driver__entry_gap",
+      "case_ids": [
+        "training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap",
+        "training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap"
+      ],
+      "fixed_conditions": [
+        "same authored private-way approach and highway geometry",
+        "same motor vehicle, two approaching vehicles, four cameras and 600 frames at 20 Hz"
+      ],
+      "deliberate_differences": [
+        "requested approaching-traffic starting positions"
+      ],
+      "measured_question": "Was a source-reviewed safety condition established before first movement and maintained through entry?"
+    }
+  ],
+  "observations": [
+    {
+      "name": "ego_initial_status",
+      "mandatory": true,
+      "reason": "private-way origin before movement"
+    },
+    {
+      "name": "highway_boundary",
+      "mandatory": true,
+      "reason": "Nevada public-highway status and exact crossing boundary"
+    },
+    {
+      "name": "approaching_traffic",
+      "mandatory": true,
+      "reason": "original two-body motion and occupancy"
+    },
+    {
+      "name": "pre_movement_review",
+      "mandatory": true,
+      "reason": "independent source review before first ego movement"
+    },
+    {
+      "name": "ego_entry_trajectory",
+      "mandatory": true,
+      "reason": "original body trajectory through highway entry"
+    },
+    {
+      "name": "four_camera_join",
+      "mandatory": true,
+      "reason": "four source videos joined to all 600 Native frames"
+    }
+  ],
+  "sources": [
+    {
+      "path": "inputs/coverage/candidate-cells.json",
+      "sha256": "52d9101d1d1f7483e637879071ee23becdf31a0f696c835f4e173e8e7fb6cc5e"
+    },
+    {
+      "path": "inputs/training__C227853__NRS-484B-410__motor_vehicle_driver/assignment.json",
+      "sha256": "acca6021e437486078618522fe9c529401e0b7fd555c6bd41631057c86489ed9"
+    },
+    {
+      "path": "work/training__C177626__NRS-484B-410__motor_vehicle_driver/assignment.json",
+      "sha256": "83e9776ca9ec4015c888457fcfa77d2b5db3f1040fed253a53cc32cd0a355f46"
+    }
+  ],
+  "existing_evidence": [
+    {
+      "path": "work/training__C227853__NRS-484B-410__motor_vehicle_driver/native/entry_construction.py",
+      "sha256": "2d8d6afb37b6777da69b0993a5596b843486f79524cea88a2d6a441eaa030ca7"
+    },
+    {
+      "path": "work/training__C227853__NRS-484B-410__motor_vehicle_driver/native/entry_native_runner.py",
+      "sha256": "e04b641217622a9d0a2e79920e579b5ba0a94455063c6e72dc1ccda85a117da5"
+    },
+    {
+      "path": "work/training__C227853__NRS-484B-410__motor_vehicle_driver/native/entry_capture_audit.py",
+      "sha256": "6f86d5d7064811412ccdcf1bffe92a020c54cd5cb4f68d0029893148ce8aa1e7"
+    }
+  ],
+  "runtime_uncertainties": [
+    "Original Native motion, Nevada public-highway designation, the legal boundary, four camera pixels and independent safety finding require local source review."
+  ],
+  "source_law": {
+    "source": "NRS 484B.410",
+    "text": "A person, except when stopping, standing or parking where no parking is permitted, shall not start a vehicle which is stopped, standing or parked on a highway nor enter upon a highway unless and until such movement can be made with safety.",
+    "sha256": "a51e49cd4b28938e205275b3a7dcfdfe93cc70cb0fe6beac14fc7b32cd80875a"
+  },
+  "requirement_dispositions": [
+    {
+      "requirement": "Vehicle begins outside and enters a Nevada public highway",
+      "source": "NRS 484B.410",
+      "branch": "enter upon a highway unless and until such movement can be made with safety",
+      "status": "selected_required",
+      "case_ids": [
+        "training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap",
+        "training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap"
+      ],
+      "evidence_or_gap": "Source-bound CPU plan; original Native and independent legal/context review pending."
+    },
+    {
+      "requirement": "Safety condition is established before first movement",
+      "source": "NRS 484B.410",
+      "branch": "enter upon a highway unless and until such movement can be made with safety",
+      "status": "selected_required",
+      "case_ids": [
+        "training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap",
+        "training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap"
+      ],
+      "evidence_or_gap": "Source-bound CPU plan; original Native and independent legal/context review pending."
+    },
+    {
+      "requirement": "Approaching traffic and ego remain safe through entry",
+      "source": "NRS 484B.410",
+      "branch": "enter upon a highway unless and until such movement can be made with safety",
+      "status": "selected_required",
+      "case_ids": [
+        "training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap",
+        "training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap"
+      ],
+      "evidence_or_gap": "Source-bound CPU plan; original Native and independent legal/context review pending."
+    },
+    {
+      "requirement": "Parking-prohibition exception is reviewed for applicability",
+      "source": "NRS 484B.410",
+      "branch": "enter upon a highway unless and until such movement can be made with safety",
+      "status": "selected_required",
+      "case_ids": [
+        "training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap",
+        "training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap"
+      ],
+      "evidence_or_gap": "Source-bound CPU plan; original Native and independent legal/context review pending."
+    }
+  ],
+  "camera_plan": {
+    "profile": "overview1080-capability",
+    "duration_s": 30,
+    "rate_hz": 20,
+    "frames": 600,
+    "composition": "synchronized_four_view_primary",
+    "coverage": [
+      {
+        "view": "overview",
+        "interval": "all 600 frames"
+      },
+      {
+        "view": "approach",
+        "interval": "all 600 frames"
+      },
+      {
+        "view": "reference_corner",
+        "interval": "all 600 frames"
+      },
+      {
+        "view": "driver_reference",
+        "interval": "all 600 frames"
+      }
+    ]
+  }
+}

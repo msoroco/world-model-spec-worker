@@ -1,0 +1,9 @@
+# C177626 supplemental NRS-484B-410 entry handoff
+
+Status: partial. The new package is a construction draft; it is not registered in `work/_shared/branch-coverage.json` and no strict-ready claim is made.
+
+The current candidate catalog allows C177626 (paved_road, enter_road, other_vehicle) for a motor vehicle driver in training. `assignment.json` preserves the C227853 law and full-train role and records the cell mismatch. `case-plan.json` selects ample and close observed-gap entry cases, each with a primary and three distinct fallback controls. The eight bundles use the source-bound Native geometry, controller, runner and capture auditors already proved under C227853. All eight passed pinned `runtime.py offline` and bundled tests. `entry-construction-proof.json` checks case, cell, 600-frame, four-camera, source-hash, fallback and offline-log bindings.
+
+Public compatibility was attempted and stopped at `KeyError: measurement_contract` because the selected contract and saved finalizer have not yet been authored. The next owner should build those from the source-bound `entry_saved_measure.py` and review protocol, then run eight positive/negative public receipts, selected saved-processing, physical preparation, semantic and independent delivery proofs. Register the reviewed supplemental binding only with the prepared package, then run `.venv-cpu/bin/python worker_check.py --assignment training__C177626__NRS-484B-410__motor_vehicle_driver --complete --require-delivery-ready`. Keep C227853 partial until its entry coverage is actually bound and its own strict gate passes.
+
+No original Native capture, Nevada public-highway status, independent legal safety finding, physical acceptance or legal verdict was observed. Scratch lives under `.runtime-work/c177626-dec04/`; the original C227853 scoped `--complete` check still passes. Do not edit the 246 retained completed packages.

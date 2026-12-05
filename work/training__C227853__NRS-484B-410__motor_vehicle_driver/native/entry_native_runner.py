@@ -252,6 +252,8 @@ def execute(condition: str, candidate: str, output: Path,
                              context={"case_id": config["case_id"],
                                       "candidate_id": candidate,
                                       "legal_boundary_verified": False})
+                from entry_capture_audit import audit
+                _write_new(output / "native-source-audit.json", audit(output))
             except BaseException as exc:
                 error = {"capture_seal_error": str(exc)}
         if error is not None:
