@@ -503,7 +503,17 @@ def check_original_microphone(attempt, result, actors):
     if first_window is None:
         pulse_frame = None
         pulse_time_ns = None
+        tone_ratio = None
     else:
+        piece = samples[first_window * window:(first_window + 1) * window]
+        mean = sum(piece) / window
+        centered = [value - mean for value in piece]
+        energy = sum(value * value for value in centered)
+        real = sum(value * math.cos(2 * math.pi * index / 8)
+                   for index, value in enumerate(centered))
+        imaginary = sum(value * math.sin(2 * math.pi * index / 8)
+                        for index, value in enumerate(centered))
+        tone_ratio = 2 * (real * real + imaginary * imaginary) / (window * energy) if energy else 0.0
         copied_chunk_duration_ns = 8192 * 1_000_000_000 // (RATE * 2)
         pulse_time_ns = (metadata['first_chunk_monotonic_ns'] - copied_chunk_duration_ns +
                          first_window * window * 1_000_000_000 // RATE)
@@ -513,7 +523,8 @@ def check_original_microphone(attempt, result, actors):
         raise ValueError('Saved electric microphone pulse differs from original PCM and clock')
     return {**receipt, 'first_pulse_window': first_window,
             'first_pulse_video_frame_approx': pulse_frame,
-            'first_pulse_monotonic_ns_approx': pulse_time_ns}
+            'first_pulse_monotonic_ns_approx': pulse_time_ns,
+            'first_pulse_1000_hz_energy_ratio': tone_ratio}
 
 
 def validate(attempt, case, review_name):
@@ -547,6 +558,8 @@ def validate(attempt, case, review_name):
             result.get('electric_device_evidence', {}).get('blueprint_id') != evidence['blueprint_id'] or
             result.get('electric_device_evidence', {}).get('source_hashes') != evidence.get('source_hashes')):
         raise ValueError('Saved electric result differs from original actor binding')
+    if type(evidence.get('actor_id')) is not int or evidence['actor_id'] <= 0:
+        raise ValueError('Original electric rider Native actor ID missing')
     pedestrian_id = measured.get('pedestrian_id')
     if type(pedestrian_id) is not int or pedestrian_id <= 0:
         raise ValueError('Saved electric pedestrian actor ID missing')
@@ -619,6 +632,8 @@ def validate(attempt, case, review_name):
                 pulse_ns < playback['playback_started_monotonic_ns'] - chunk_uncertainty_ns or
                 pulse_ns > playback['playback_finished_monotonic_ns'] + chunk_uncertainty_ns):
             raise ValueError('Original electric microphone pulse differs from live rider playback clock')
+        if microphone['first_pulse_1000_hz_energy_ratio'] < 0.3:
+            raise ValueError('Original electric microphone pulse lacks rider 1000 Hz tone')
     for index, row in enumerate(actors):
         speed = row.get('requested_speed_mps')
         pedestrian_speed = row.get('pedestrian_requested_speed_mps')

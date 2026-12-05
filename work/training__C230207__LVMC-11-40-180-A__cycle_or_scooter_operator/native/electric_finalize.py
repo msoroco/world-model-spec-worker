@@ -114,9 +114,14 @@ def validate_electric_recording(attempt):
                 not review.get('device_geometry_evidence')):
             raise ValueError('Original Native electric class review missing')
         source_bound = validate_review_sources(kind, review, root)
-        if (bound.get('loadable_asset_source_ref') !=
+        if (bound.get('live_blueprint_verified') is not True or
+                type(bound.get('native_actor_id')) is not int or
+                bound['native_actor_id'] <= 0 or
+                bound.get('native_blueprint_registration') !=
+                source_bound['native_blueprint_registration'] or
+                bound.get('loadable_asset_source_ref') !=
                 source_bound['loadable_asset_source_ref']):
-            raise ValueError('Original Native loadable asset source binding differs')
+            raise ValueError('Original Native live blueprint or asset source binding differs')
         if behavior == 'mounted_sidewalk':
             mount = mounted_operator_plan(review, bound, root)
             if (context.get('operator_mount_review') != mount or

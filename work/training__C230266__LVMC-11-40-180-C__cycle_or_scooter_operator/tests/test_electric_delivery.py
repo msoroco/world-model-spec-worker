@@ -154,7 +154,9 @@ class ElectricDeliverySourceTest(unittest.TestCase):
     def save(self):
         pcm = bytearray(480000)
         if self.config['target_request']['signal_requested']:
-            pcm[100 * 800:101 * 800] = struct.pack('<h', 10000) * 400
+            tone = (0, 7071, 10000, 7071, 0, -7071, -10000, -7071)
+            pcm[100 * 800:101 * 800] = struct.pack('<' + 'h' * 400,
+                                                   *(tone * 50))
         (self.root / 'pedestrian-microphone.s16le').write_bytes(pcm)
         microphone = json.loads((self.root / 'pedestrian-microphone.json').read_text())
         microphone['pcm_sha256'] = hashlib.sha256(pcm).hexdigest()
@@ -463,6 +465,15 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'motor_power'):
             self.check()
 
+    def test_rejects_non_native_rider_actor_id(self):
+        for actor_id in (True, 0, '71'):
+            with self.subTest(actor_id=actor_id):
+                self.evidence['actor_id'] = actor_id
+                self.result['measured_values']['rider_id'] = actor_id
+                self.save()
+                with self.assertRaisesRegex(ValueError, 'rider Native actor ID missing'):
+                    self.check()
+
     def test_rejects_missing_independent_review(self):
         self.review['electric_motor_power_reviewed'] = False
         self.save()
@@ -656,6 +667,18 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                 write_json(result_path, result)
                 with self.assertRaisesRegex(ValueError, 'pulse differs from live rider playback clock'):
                     self.check()
+
+    def test_rejects_loud_non_tonal_pcm_at_rider_playback(self):
+        pcm_path = self.root / 'pedestrian-microphone.s16le'
+        pcm = bytearray(pcm_path.read_bytes())
+        pcm[100 * 800:101 * 800] = struct.pack('<h', 10000) * 400
+        pcm_path.write_bytes(pcm)
+        metadata_path = self.root / 'pedestrian-microphone.json'
+        metadata = json.loads(metadata_path.read_text())
+        metadata['pcm_sha256'] = hashlib.sha256(pcm).hexdigest()
+        write_json(metadata_path, metadata)
+        with self.assertRaisesRegex(ValueError, 'lacks rider 1000 Hz tone'):
+            self.check()
 
     def test_rejects_rehashed_speaker_device_substitution(self):
         path = self.root / 'rider-signal-playback.jsonl'

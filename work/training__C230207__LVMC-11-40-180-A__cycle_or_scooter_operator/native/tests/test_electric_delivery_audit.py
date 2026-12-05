@@ -270,12 +270,19 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
         observed = {'operator_cycle_separation_max_m': 1.2,
                     'operator_cycle_association_source_complete': True,
                     'operator_cycle_association_within_plan': True}
-        self.assertIsNone(check_operator_association(observed, {}, 'walk_cycle'))
+        context = {'dismounted_association_max_separation_m': 1.5}
+        self.assertIsNone(check_operator_association(observed, context, 'walk_cycle'))
         for changed in ({'operator_cycle_association_source_complete': False},
                         {'operator_cycle_association_within_plan': False},
-                        {'operator_cycle_separation_max_m': float('nan')}):
+                        {'operator_cycle_separation_max_m': float('nan')},
+                        {'operator_cycle_separation_max_m': 2.0}):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
-                check_operator_association({**observed, **changed}, {}, 'walk_cycle')
+                check_operator_association({**observed, **changed}, context, 'walk_cycle')
+        for limit in (100.0, 0.0, True, None):
+            with self.subTest(limit=limit), self.assertRaisesRegex(
+                    ValueError, 'left planned device association'):
+                check_operator_association(observed, {
+                    'dismounted_association_max_separation_m': limit}, 'walk_cycle')
 
     def test_mounted_operator_must_stay_near_reviewed_mount(self):
         context = {'operator_mount_review': {'offset_xyz_m': [0.5, 0.1, 1.0]}}

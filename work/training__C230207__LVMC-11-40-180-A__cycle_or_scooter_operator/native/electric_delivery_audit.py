@@ -223,8 +223,11 @@ def check_operator_association(observed, context, behavior):
     require(type(separation) in (int, float) and math.isfinite(separation),
             'Original electric operator separation source missing')
     if behavior == 'walk_cycle':
-        require(observed.get('operator_cycle_association_source_complete') is True and
-                observed.get('operator_cycle_association_within_plan') is True,
+        limit = context.get('dismounted_association_max_separation_m')
+        require(type(limit) in (int, float) and limit == 1.5 and
+                observed.get('operator_cycle_association_source_complete') is True and
+                observed.get('operator_cycle_association_within_plan') is True and
+                0 <= separation <= limit,
                 'Original walking electric operator left planned device association')
     else:
         mount = context.get('operator_mount_review')

@@ -230,7 +230,9 @@ class ElectricFinalizeTests(unittest.TestCase):
                      review_source_sha256={source.name: source_digest,
                                            asset.name: asset_ref['sha256'],
                                            registration.name: registration_ref['sha256']},
-                     loadable_asset_source_ref=asset_ref)
+                     loadable_asset_source_ref=asset_ref,
+                     native_blueprint_registration=registration_ref,
+                     live_blueprint_verified=True)
         self.provenance.update(diagnostic_fixture=False, provenance_kind='native',
                                controlled_behavior='mounted_sidewalk',
                                electric_asset_binding=bound)
@@ -257,6 +259,17 @@ class ElectricFinalizeTests(unittest.TestCase):
         result = validate_electric_recording(self.root)
         self.assertEqual(result['operator_actor_id'], 43)
         self.assertFalse(result['physical_acceptance_claimed'])
+        for field, value in (('live_blueprint_verified', False),
+                             ('native_actor_id', True),
+                             ('native_blueprint_registration',
+                              {'path': registration.name, 'sha256': '0' * 64})):
+            with self.subTest(field=field):
+                original = bound[field]
+                bound[field] = value
+                self.write_sources()
+                with self.assertRaisesRegex(ValueError, 'live blueprint or asset source binding'):
+                    validate_electric_recording(self.root)
+                bound[field] = original
         for changed in ({'rider_role_name': 'wrong'},
                         {'rider_parent_actor_id': 99},
                         {'rider_parent_actor_id': 'missing'}):
