@@ -5,14 +5,46 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE / 'native'))
-from electric_runner import RiderPolicy, check
+from electric_runner import (RiderPolicy, check, execute,
+                             source_bound_blueprint)
 
 
 class ElectricRunnerChecks(unittest.TestCase):
+    def test_original_capture_requires_review_receipts_before_carla(self):
+        config = {'electric_source_inventory_path': '/review/inventory.json',
+                  'electric_source_inventory_sha256': 'a' * 64,
+                  'electric_source_review_path': '/review/review.json',
+                  'electric_source_review_sha256': 'b' * 64}
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            for field in config:
+                with self.subTest(field=field):
+                    changed = {**config, field: None}
+                    with patch('electric_runner.check'), self.assertRaisesRegex(
+                            ValueError, 'inventory and review required'):
+                        execute(changed, folder, 'localhost', 2000)
+
+    def test_live_electric_blueprint_requires_one_exact_match(self):
+        class Library:
+            def __init__(self, ids):
+                self.ids = ids
+
+            def filter(self, query):
+                return [type('Blueprint', (), {'id': value})() for value in self.ids]
+
+        config = {'device_blueprint_filter': 'vehicle.custom.ebike',
+                  'source_bound_blueprint_id': 'vehicle.custom.ebike'}
+        self.assertEqual(source_bound_blueprint(
+            Library(['vehicle.custom.ebike']), config).id, config['source_bound_blueprint_id'])
+        for ids in ([], ['vehicle.other'], ['vehicle.custom.ebike'] * 2):
+            with self.subTest(ids=ids), self.assertRaisesRegex(
+                    RuntimeError, 'Source-bound electric blueprint unavailable'):
+                source_bound_blueprint(Library(ids), config)
+
     def test_exact_source_bound_classes_and_rejections(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
             source = Path(folder) / 'device.uasset'

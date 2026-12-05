@@ -76,6 +76,7 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             self.assertTrue(check()['source_review_passed'])
             bundled = build(inventory, review_path)
             from electric_runner import check as check_electric_runner
+            from electric_runner import capture_review_required
             self.assertTrue(bundled['source_review_passed'])
             self.assertEqual(len(bundled['cases']), 6)
             self.assertTrue(all(case['config']['electric_source_review_sha256'] ==
@@ -86,6 +87,40 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             self.assertEqual(reviewed_config['electric_source_inventory_path'],
                              str(inventory.resolve()))
             check_electric_runner(reviewed_config)
+            capture_review_required(reviewed_config)
+            original_review = review_path.read_bytes()
+            original_inventory = inventory.read_bytes()
+            review_path.write_text(json.dumps({**review, 'method': 'changed after config check'}))
+            with self.assertRaisesRegex(ValueError, 'source inventory/review changed'):
+                capture_review_required(reviewed_config)
+            review_path.write_bytes(original_review)
+            inventory.write_bytes(original_inventory + b' ')
+            with self.assertRaisesRegex(ValueError, 'source inventory/review changed'):
+                capture_review_required(reviewed_config)
+            inventory.write_bytes(original_inventory)
+            review_path.write_text(json.dumps({**review, 'inventory_sha256': '0' * 64}))
+            with self.assertRaisesRegex(ValueError, 'review/inventory binding differs'):
+                capture_review_required({**reviewed_config,
+                                         'electric_source_review_sha256': sha(review_path)})
+            review_path.write_bytes(original_review)
+            for changed, expected in (
+                    ({**review, 'reviewer': review['asset_author']}, 'Independent two-class'),
+                    ({**review, 'classes': [rows[0],
+                                            {**rows[1], 'synthetic_or_placeholder': True}]},
+                     'class, type and power review incomplete')):
+                with self.subTest(expected=expected):
+                    review_path.write_text(json.dumps(changed))
+                    with self.assertRaisesRegex(ValueError, expected):
+                        capture_review_required({**reviewed_config,
+                                                 'electric_source_review_sha256': sha(review_path)})
+            review_path.write_bytes(original_review)
+            other_source = Path(assets[1]['motor_power_source'])
+            original_other_source = other_source.read_bytes()
+            other_source.write_text('Changed second class source after review.\n')
+            with self.assertRaisesRegex(ValueError, 'review source changed: motor_power'):
+                capture_review_required(reviewed_config)
+            other_source.write_bytes(original_other_source)
+            capture_review_required(reviewed_config)
             alternate_asset = folder / 'same-bytes-different-path.uasset'
             alternate_asset.write_bytes(Path(reviewed_config['native_asset_source']).read_bytes())
             with self.assertRaisesRegex(ValueError, 'Reviewed electric case source differs: native_asset'):
