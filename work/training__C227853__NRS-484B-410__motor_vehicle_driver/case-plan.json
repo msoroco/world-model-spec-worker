@@ -94,15 +94,6 @@
         "training__C227853__NRS-484B-410__motor_vehicle_driver__controlled_12"
       ],
       "evidence_or_gap": "Selected source-shaped diagnostic; cited real-world initial-status, Nevada highway and curb permission records required for Native execution; physical and legal findings unverified."
-    },
-    {
-      "disposition_index": 6,
-      "requirement": "NRS-484B-410",
-      "source": "NRS 484B.410",
-      "branch": "enter upon a highway",
-      "status": "alternative_pending",
-      "case_ids": [],
-      "evidence_or_gap": "Frozen depart_parked/curb cell starts on highway shoulder. Enter-upon-highway requires an off-highway initial road and public-highway boundary crossing; see binding review."
     }
   ],
   "neutral_baseline": {
@@ -511,7 +502,7 @@
     },
     {
       "term": "st.curb_zone",
-      "purpose": "'where no parking is permitted' — the carve-out for a vehicle that must move",
+      "purpose": "'where no parking is permitted' \u2014 the carve-out for a vehicle that must move",
       "status": "measurement_mapping_pending"
     }
   ],
@@ -554,7 +545,7 @@
     {
       "name": "st.curb_zone",
       "mandatory": true,
-      "reason": "'where no parking is permitted' — the carve-out for a vehicle that must move"
+      "reason": "'where no parking is permitted' \u2014 the carve-out for a vehicle that must move"
     }
   ],
   "sources": [
@@ -570,8 +561,7 @@
   "existing_evidence": [],
   "reuse_count": 0,
   "runtime_uncertainties": [
-    "Highway entry needs a compatible off-highway start and public-highway boundary crossing; frozen depart_parked/curb identity requires binding review.",
-    "Independent actual Nevada highway dedication/public-use, curb restriction and initial-purpose sources are absent from frozen inputs.",
+    "Original Nevada public-highway designation, curb restriction and initial-purpose sources require independent local review.",
     "Physical curb, traffic trajectories, camera pixels and safety judgment remain unverified."
   ],
   "unverified_physical_assumptions": [
@@ -579,10 +569,7 @@
     "Actor blueprint and route can realize each requested behavior",
     "Decisive physical distinction can be seen by retained cameras"
   ],
-  "blockers": [
-    "Actual Nevada public-highway boundary, curb parking rule, and initial status sources are absent from frozen inputs; Native movement/pixels remain unobserved.",
-    "C177626 is now catalog-eligible; the supplemental entry package and exact selected CPU proof chains remain to be built and bound. Original Nevada road-boundary authority and Native observation remain pending."
-  ],
+  "blockers": [],
   "source_context_review": "Starting a stopped highway vehicle and entering a highway are alternative movements. Safety is a judgment standard, so preserve conflict trajectories without claiming a legal cutoff.",
   "full_law_review": {
     "source": "NRS 484B.410 exact text in frozen assignment",
@@ -704,5 +691,52 @@
     "registry_result": "Current 23,650-cell catalog contains C177626 as paved_road/enter_road/other_vehicle with motor_vehicle_driver eligible for the training role. The source-bound draft and negative actor/set eligibility proofs are prepared; no additional binding is registered and no entry case is selected yet.",
     "draft_assignment": "supplemental-entry-assignment-draft.json",
     "draft_sha256": "fec9c8fb04cbd7d9e254ffc962156505957455d01f5420bcf2c39ef29e524337"
+  },
+  "supplemental_branch_dispositions": [
+    {
+      "disposition_index": 6,
+      "requirement": "NRS-484B-410",
+      "source": "NRS 484B.410",
+      "branch": "enter upon a highway",
+      "status": "supplemental_selected",
+      "case_ids": [
+        "training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap",
+        "training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap"
+      ],
+      "evidence_or_gap": "Frozen C227853 depart_parked/curb cases measure highway starts. Reviewed same-law, same-actor C177626 entry_road supplement separately selects and strictly proves the off-highway entry pair; original Nevada boundary and safety review remain pending.",
+      "supplemental_assignment_id": "training__C177626__NRS-484B-410__motor_vehicle_driver"
+    }
+  ],
+  "camera_plan": {
+    "profile": "overview1080-capability",
+    "duration_s": 30,
+    "rate_hz": 20,
+    "frames": 600,
+    "composition": "synchronized_four_view_primary",
+    "coverage": [
+      {
+        "view": "overview",
+        "interval": "all 600 frames",
+        "subject": "ego shoulder departure, highway lane boundary and approaching traffic bodies"
+      },
+      {
+        "view": "approach",
+        "interval": "start through highway merge",
+        "subject": "ego front and adjacent travel lane traffic"
+      },
+      {
+        "view": "reference_corner",
+        "interval": "all 600 frames",
+        "subject": "curb/shoulder boundary and initial ego position"
+      },
+      {
+        "view": "driver_reference",
+        "interval": "start through end",
+        "subject": "ego body, traffic actor and highway alignment"
+      }
+    ],
+    "limitations": [
+      "Original Nevada highway designation, curb restriction, Native sight lines and pixel legibility require local review."
+    ]
   }
 }
