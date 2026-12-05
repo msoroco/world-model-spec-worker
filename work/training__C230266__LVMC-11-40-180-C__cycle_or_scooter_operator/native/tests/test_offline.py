@@ -1,15 +1,99 @@
 import json
 import unittest
 from pathlib import Path
-from runner import RiderPolicy, check, cleanup_native_attempt
+from runner import (RiderPolicy, camera_bytes, check, cleanup_native_attempt,
+                    select_blueprint, spawn_mounted_operator, verify_spawned_actor)
 from audio_source import validate_source
 import hashlib
+import importlib.util
 import tempfile
 
 HERE = Path(__file__).resolve().parent.parent
+SELECTED_MEASURE_SPEC = importlib.util.spec_from_file_location(
+    'selected_measure_sidewalk', HERE / 'measure_sidewalk.py')
+SELECTED_MEASURE = importlib.util.module_from_spec(SELECTED_MEASURE_SPEC)
+SELECTED_MEASURE_SPEC.loader.exec_module(SELECTED_MEASURE)
+verify_mounted_operator_source = SELECTED_MEASURE.verify_mounted_operator_source
 
 
 class SidewalkOffline(unittest.TestCase):
+    def test_mounted_source_requires_distinct_actor_and_parent_per_frame(self):
+        rows = [{'rider_id': 17, 'pedestrian_id': 19,
+                 'mounted_operator_id': 23,
+                 'mounted_operator_blueprint': 'walker.pedestrian.0001',
+                 'mounted_operator_parent_actor_id': 17,
+                 'mounted_operator_attachment_verified': True,
+                 'mounted_operator_xyz_m': [0, -5, 1.8]} for _ in range(3)]
+        self.assertEqual(verify_mounted_operator_source(rows), 23)
+        rows[1]['mounted_operator_parent_actor_id'] = 19
+        with self.assertRaisesRegex(ValueError, 'attachment source missing'):
+            verify_mounted_operator_source(rows)
+        rows[1]['mounted_operator_parent_actor_id'] = 17
+        rows[2]['mounted_operator_attachment_verified'] = False
+        with self.assertRaisesRegex(ValueError, 'attachment source missing'):
+            verify_mounted_operator_source(rows)
+        rows[2]['mounted_operator_attachment_verified'] = True
+        rows[0]['mounted_operator_id'] = 19
+        with self.assertRaisesRegex(ValueError, 'identity source missing'):
+            verify_mounted_operator_source(rows)
+
+    def test_mounted_operator_attachment_and_readback(self):
+        bicycle = type('Bicycle', (), {'id': 17})()
+        blueprint = type('Blueprint', (), {'id': 'walker.pedestrian.0001'})()
+        operator = type('Operator', (), {'id': 19, 'type_id': blueprint.id,
+            'parent': bicycle, 'attributes': {'role_name': 'c230266_mounted_operator'}})()
+        class Carla:
+            class AttachmentType:
+                Rigid = 'rigid'
+            class Location:
+                def __init__(self, x, y, z):
+                    self.x, self.y, self.z = x, y, z
+            class Rotation:
+                def __init__(self, yaw):
+                    self.yaw = yaw
+            class Transform:
+                def __init__(self, location, rotation):
+                    self.location, self.rotation = location, rotation
+        class World:
+            def spawn_actor(self, bp, transform, **kwargs):
+                self.call = bp, transform, kwargs
+                return operator
+        world = World()
+        self.assertIs(spawn_mounted_operator(world, Carla, blueprint, bicycle), operator)
+        self.assertEqual(world.call[1].location.z, 0.8)
+        self.assertIs(world.call[2]['attach_to'], bicycle)
+        self.assertEqual(world.call[2]['attachment_type'], Carla.AttachmentType.Rigid)
+        verify_spawned_actor(operator, blueprint, 'mounted operator',
+                             'c230266_mounted_operator', expected_parent=bicycle)
+        operator.parent = type('Wrong', (), {'id': 20})()
+        with self.assertRaisesRegex(RuntimeError, 'identity readback failed'):
+            verify_spawned_actor(operator, blueprint, 'mounted operator',
+                                 'c230266_mounted_operator', expected_parent=bicycle)
+
+    def test_original_actor_identity_readback(self):
+        blueprints = [type('Blueprint', (), {'id': name})() for name in
+                      ('walker.pedestrian.0040', 'walker.pedestrian.0002')]
+        chosen = select_blueprint(blueprints, 'Pedestrian')
+        self.assertEqual(chosen.id, 'walker.pedestrian.0002')
+        with self.assertRaisesRegex(RuntimeError, 'unavailable'):
+            select_blueprint([], 'Pedestrian')
+        with self.assertRaisesRegex(RuntimeError, 'ambiguous'):
+            select_blueprint([chosen, chosen], 'Pedestrian')
+        actor = type('Actor', (), {'type_id': chosen.id, 'parent': None,
+                                   'attributes': {'role_name': 'c230266_rider'}})()
+        verify_spawned_actor(actor, chosen, 'bicycle', 'c230266_rider')
+        actor.type_id = 'vehicle.other'
+        with self.assertRaisesRegex(RuntimeError, 'identity readback failed'):
+            verify_spawned_actor(actor, chosen, 'bicycle')
+        actor.type_id = chosen.id
+        actor.parent = object()
+        with self.assertRaisesRegex(RuntimeError, 'identity readback failed'):
+            verify_spawned_actor(actor, chosen, 'bicycle')
+        actor.parent = None
+        actor.attributes['role_name'] = 'other'
+        with self.assertRaisesRegex(RuntimeError, 'role readback failed'):
+            verify_spawned_actor(actor, chosen, 'bicycle', 'c230266_rider')
+
     def test_cleanup_restores_world_after_microphone_and_capture_errors(self):
         events = []
 
@@ -56,7 +140,13 @@ class SidewalkOffline(unittest.TestCase):
                                   'destroy actor', 'restore world'])
 
     def setUp(self):
-        self.config = json.loads((HERE/'config.json').read_text())
+        config_path = HERE / 'config.json'
+        if config_path.is_file():
+            self.config = json.loads(config_path.read_text())
+        else:
+            construction = json.loads((HERE.parent / 'construction.json').read_text())
+            self.config = json.loads(next(item['content'] for item in construction['files']
+                                          if item['path'] == 'config.json'))
 
     def test_full_duration_and_sidewalk(self):
         summary = check(self.config)
@@ -82,8 +172,27 @@ class SidewalkOffline(unittest.TestCase):
     def test_wrong_camera_rejected(self):
         modified = dict(self.config)
         modified['cameras'] = self.config['cameras'][:3]
-        with self.assertRaisesRegex(ValueError, 'Four original'):
+        with self.assertRaisesRegex(ValueError, 'Four authored original'):
             check(modified)
+
+    def test_original_camera_profile_and_payload(self):
+        for field, value in [('width', 64), ('height', 64), ('fov_deg', 85)]:
+            modified = json.loads(json.dumps(self.config))
+            modified['cameras'][0][field] = value
+            with self.assertRaisesRegex(ValueError, 'authored original camera profiles'):
+                check(modified)
+        image = type('Image', (), {'frame': 21, 'width': 2, 'height': 3,
+                                   'raw_data': bytes(24)})()
+        self.assertEqual(camera_bytes(image, 'overview', 21, 2, 3), bytes(24))
+        for field, value in [('frame', 22), ('width', 3), ('height', 4)]:
+            setattr(image, field, value)
+            with self.assertRaisesRegex(RuntimeError, 'frame or dimensions'):
+                camera_bytes(image, 'overview', 21, 2, 3)
+            setattr(image, field, {'frame': 21, 'width': 2, 'height': 3}[field])
+        for length in (23, 25):
+            image.raw_data = bytes(length)
+            with self.assertRaisesRegex(RuntimeError, 'BGRA payload'):
+                camera_bytes(image, 'overview', 21, 2, 3)
 
     def test_original_microphone_integrity_and_frame_join(self):
         scratch = HERE.parents[1] / '.runtime-work'
@@ -103,6 +212,24 @@ class SidewalkOffline(unittest.TestCase):
                 json.dumps({'video_frame':0,'native_frame':100,'monotonic_ns':3})+'\n'+
                 json.dumps({'video_frame':1,'native_frame':101,'monotonic_ns':4})+'\n')
             self.assertEqual(validate_source(output,expected_frames=2)['frames'],2)
+            frame_path = output/'pedestrian-microphone-frames.jsonl'
+            original_rows = [json.loads(line) for line in frame_path.read_text().splitlines()]
+            for key, value in (('video_frame', True),
+                               ('native_frame', 101.0),
+                               ('monotonic_ns', float('nan'))):
+                with self.subTest(key=key):
+                    changed = [dict(row) for row in original_rows]
+                    changed[1][key] = value
+                    frame_path.write_text(''.join(json.dumps(row)+'\n' for row in changed))
+                    with self.assertRaisesRegex(ValueError,'integer clock/frame source missing'):
+                        validate_source(output,expected_frames=2)
+            frame_path.write_text(''.join(json.dumps(row)+'\n' for row in original_rows))
+            metadata['first_chunk_monotonic_ns'] = 2.0
+            (output/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
+            with self.assertRaisesRegex(ValueError,'integer clock/frame source missing'):
+                validate_source(output,expected_frames=2)
+            metadata['first_chunk_monotonic_ns'] = 2
+            (output/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
             pcm.write_bytes(b'\x00\x00\x41\x00')
             with self.assertRaisesRegex(ValueError,'bytes changed'):
                 validate_source(output,expected_frames=2)

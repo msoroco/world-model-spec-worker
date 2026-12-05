@@ -21,10 +21,17 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
         frame=10000+i
         actors.append({'video_frame':i,'native_frame':frame,'time_s':time_s,
             'rider_id':17,'pedestrian_id':19,
+            'mounted_operator_id':23,
+            'mounted_operator_blueprint':'walker.pedestrian.0001',
+            'mounted_operator_parent_actor_id':17,
+            'mounted_operator_attachment_verified':True,
+            'mounted_operator_xyz_m':[rx,-4.5,0.8],
             'rider_xyz_m':[rx,-4.5,0], 'pedestrian_xyz_m':[px,-5.7,0],
             'rider_bbox_extent_xyz_m':[.45,.3,.5],
             'pedestrian_bbox_extent_xyz_m':[.35,.3,.9],
-            'rider_velocity_xyz_mps':[0 if pause else 1.4,0,0]})
+            'rider_velocity_xyz_mps':[0 if pause else 1.4,0,0],
+            'pedestrian_velocity_xyz_mps':[.3,0,0],
+            'rider_yaw_deg':0,'pedestrian_yaw_deg':0})
         mapping.append({'video_frame':i,'native_frame':frame,'carla_frame':frame,'time_s':time_s,
             'camera_native_frames':{name:frame for name in NAMES}})
         mic_frames.append({'video_frame':i,'native_frame':frame,
@@ -41,6 +48,7 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
             struct.pack_into('<h',raw,sample*2,12000)
     pcm=root/'pedestrian-microphone.s16le';pcm.write_bytes(raw)
     metadata={'source_kind':'live_external_microphone','pcm_path':pcm.name,
+              'pedestrian_id':19,
               'sample_rate_hz':8000,'channels':1,'pcm_sha256':hashlib.sha256(raw).hexdigest(),
               'pcm_bytes':len(raw),'start_monotonic_ns':1_000_000_000,
               'first_chunk_monotonic_ns':1_600_000_000,
