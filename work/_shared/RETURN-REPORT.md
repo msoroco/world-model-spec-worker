@@ -1,6 +1,14 @@
 # Full-train delivery return
 
-Current checkpoint: 2026-12-01. Earlier detailed progress is preserved in [the dated archive](RETURN-REPORT-archive-2026-11-27-1052.md), SHA-256 `bd1dd58fa04057ec71a3a9db827e55e44394edd373cc3944f0d6b496f1c36f86`. Dated sections below retain prior evidence; this section is authoritative for current counts.
+Current checkpoint: 2026-12-04. Earlier detailed progress is preserved in [the dated archive](RETURN-REPORT-archive-2026-11-27-1052.md), SHA-256 `bd1dd58fa04057ec71a3a9db827e55e44394edd373cc3944f0d6b496f1c36f86`. Dated sections below retain prior evidence; this section is authoritative for current counts.
+
+## 2026-12-04 supplemental exit preparation
+
+The supplemental `training__C62507__NRS-484B-587-1__motor_vehicle_driver` uses the now eligible, unallocated exit-road catalog cell and reviewed additional binding. Two exact indicated/outside highway-exit cases each have a primary construction and three distinct tested fallbacks. All eight 600-frame, four-camera CPU offline and public compatibility chains passed, including missing-authority negatives. Source-bound saved pair, delivery and comparison audits passed positive and damaged-evidence negatives. Physical CPU triads, eight canonical semantic stages and 24 package tests passed. The exact scoped command `.venv-cpu/bin/python -B worker_check.py --assignment training__C62507__NRS-484B-587-1__motor_vehicle_driver --complete --require-delivery-ready` passed twice after final package bytes; the second strict log is `.runtime-work/c62507-dec04/exact-strict-final.log`. Its result is `ready` for CPU delivery preparation; no original Native recording, GPU result or legal acceptance is claimed. The queue build is running separately and its outcome is recorded in the next checkpoint.
+
+`training__C228131__NRS-484B-587-1__motor_vehicle_driver` remains `partial`: its frozen entry-road cell cannot represent either exit-road case. Its result reason, case plan and handoff now correctly cite C62507 as an eligible supplemental exit cell. Scoped `worker_check.py --complete` passed after those corrections. A virtual ready rehearsal rejected unassigned branch requirements, so no exit evidence was attributed to C228131's entry cases.
+
+The pinned CPU preflight passed with Python requirements and Lean 4.28.0. Checked new and changed returned files for size, UTF-8, trailing whitespace, blank ending lines and conflict markers; the largest C62507 text fixture is 2,025,858 bytes. No Git command was run.
 
 ## 2026-12-01 selected-source replay continuation
 

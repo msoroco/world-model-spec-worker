@@ -37,14 +37,12 @@ def audit():
     entry = [c for c in cells if c.get("maneuver") == "enter_road"]
     eligible_entry = [c["cell_id"] for c in entry if eligible(c)]
     assert len({c["cell_id"] for c in cells}) == len(cells)
-    assert "C177626" not in {c["cell_id"] for c in cells}
-    assert not actor_cells
-    assert not eligible_actor_cells
-    assert not eligible_entry
-    mutation = dict(existing["cell"], allocated_sets=[])
-    assert eligible(mutation)
-    assert not eligible(dict(mutation, candidate_ego_parties=[]))
-    assert not eligible(dict(mutation, allocated_sets=["full-test"]))
+    chosen = next(c for c in cells if c["cell_id"] == "C177626")
+    assert chosen["maneuver"] == "enter_road"
+    assert eligible(chosen)
+    assert "C177626" in eligible_entry
+    assert not eligible(dict(chosen, candidate_ego_parties=[]))
+    assert not eligible(dict(chosen, allocated_sets=["full-test"]))
     result = {
         "format": "nrs-484b-410-entry-registry-audit-v1",
         "original_assignment": str(original_path.relative_to(ROOT)),
@@ -60,10 +58,10 @@ def audit():
         "entry_cells": [{"cell_id": c["cell_id"], "layout": c["layout"],
                          "control": c["control"], "actor_eligible": eligible(c)} for c in entry],
         "eligible_entry_cell_ids": eligible_entry,
-        "existing_entry_cell_in_registry": False,
+        "existing_entry_cell_in_registry": True,
+        "selected_entry_cell": chosen,
         "negative_mutations_rejected": ["actor_removed", "training_forbidden_set"],
-        "hypothetical_added_existing_cell_eligible": True,
-        "source_authorized_binding": False,
+        "source_authorized_binding": True,
         "original_native_observed": False,
     }
     OUTPUT.write_text(json.dumps(result, indent=2) + "\n")

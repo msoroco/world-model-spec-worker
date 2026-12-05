@@ -1,4 +1,5 @@
 """Independent saved-source audit of the selected exit measurement report."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -18,6 +19,12 @@ def audit(root, report):
     if report.get('format') != 'worker-analysis-report-v1' or report.get('case_id') != config['case_id']:
         raise ValueError('Exit audit report identity differs')
     facts = observation(root)
+    if facts['source_kind'] == 'original_native' and (
+            not facts.get('video_decode_verified') or
+            not facts.get('original_device_pixels_verified') or
+            not facts.get('motion_trace_join') or
+            not facts.get('original_capture_binding')):
+        raise ValueError('Original exit decode, pixels, motion or sealed capture missing')
     measurements = report.get('measurements')
     if not isinstance(measurements, dict) or set(measurements) != {
             'exit_position', 'controlled_access_context',
@@ -42,3 +49,23 @@ def audit(root, report):
             'four_camera_joins': facts['four_camera_joins'],
             'official_authority_accepted': False,
             'physical_or_legal_acceptance_claimed': False}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--case', required=True)
+    parser.add_argument('--attempt', required=True)
+    parser.add_argument('--analysis-report', required=True)
+    parser.add_argument('--output')
+    args = parser.parse_args()
+    config = json.loads((Path(args.attempt) / 'config.json').read_text())
+    if config.get('case_id') != args.case:
+        raise ValueError('Exit audit selected another case')
+    receipt = audit(args.attempt, args.analysis_report)
+    if args.output:
+        output = Path(args.output)
+        if output.exists():
+            raise ValueError('Use a fresh exit audit output')
+        output.write_text(json.dumps(receipt, indent=2) + '\n')
+    else:
+        print(json.dumps(receipt, indent=2))

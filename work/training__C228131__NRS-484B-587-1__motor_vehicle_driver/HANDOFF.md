@@ -480,3 +480,7 @@ Scoped `worker_check.py --assignment training__C228131__NRS-484B-587-1__motor_ve
 ## 2026-12-04 current catalog correction
 
 The current frozen `inputs/coverage/candidate-cells.json` does authorize `motor_vehicle_driver` for grounded, unallocated C62507 `exit_road` under NRS-484B-587-1. This supersedes the November empty-actor catalog diagnosis above. Lead reviewed `work/_shared/branch-coverage.json` `additional_bindings` now binds the same-law, same-actor, same-set supplemental assignment `training__C62507__NRS-484B-587-1__motor_vehicle_driver` to this original C228131 entry assignment. Its two exit cases are in partial CPU construction. This entry package remains partial until full-branch delivery is actually complete and its own strict gate passes.
+
+## 2026-12-04 selected supplemental exit strict pass
+
+`training__C62507__NRS-484B-587-1__motor_vehicle_driver` is now a separate CPU `ready` supplement with two selected exit cases, three tested fallbacks per case and exact scoped strict gate exit 0. The frozen C228131 `enter_road` package still truthfully remains `partial`; its from-highway requirement remains `alternative_pending` rather than falsely assigning exit observations to an entry-only case. The next original-package task is assignment-level full-branch reconciliation under the existing contract and a fresh exact scoped strict gate, while preserving the selected entry proofs. No original physical or official-device acceptance is claimed.

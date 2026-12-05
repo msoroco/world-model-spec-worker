@@ -1,0 +1,626 @@
+{
+  "format": "worker-execution-manifest",
+  "assignment_id": "training__C62507__NRS-484B-587-1__motor_vehicle_driver",
+  "runtime_manifest_sha256": "c29d825006b7fc21c92013810d0089bf2866084eb953cecbe3bc62443830b5fc",
+  "status": "selected_cpu_preparation_pending_delivery_audit",
+  "cases": [
+    {
+      "case_id": "training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit",
+      "kind": "delivery",
+      "candidate_risk": {
+        "status": "physical",
+        "reason": "Native lane connection, controller tracking and sign/exit pixels require local original survey."
+      },
+      "candidates": [
+        {
+          "id": "fallback1",
+          "construction": "draft-exact/indicated_exit/fallback1/construction.json",
+          "construction_sha256": "984e967f39a9ab643597d9354086df0c606d6f7092320cd6beb69744e56b940a",
+          "trigger": {
+            "source": "original trace.jsonl, actor-poses.jsonl and four source videos",
+            "metric": "lateral tracking error and path oscillation",
+            "failure_condition": "sustained source-measured overshoot or oscillation"
+          },
+          "changed_knobs": [
+            "lower steering gain from 0.10 to 0.07"
+          ],
+          "offline": {
+            "exit_code": 0,
+            "construction_sha256": "984e967f39a9ab643597d9354086df0c606d6f7092320cd6beb69744e56b940a",
+            "command": "runtime.py offline --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit --candidate fallback1",
+            "log": "proofs/indicated_exit/fallback1-offline.log",
+            "log_sha256": "3f391e0adf241aca63aa27630769941bf819775440736c32619b3fcc3c433d2f"
+          },
+          "compatibility": {
+            "receipt": "proofs/indicated_exit/fallback1-compatibility.json",
+            "sha256": "a27340aa440753d376d4bfb7fc08183b0066188ac236f28ffdf123dc6be2ec17",
+            "log": "proofs/indicated_exit/fallback1-compatibility-analysis.log",
+            "negative_log": "proofs/indicated_exit/fallback1-negative-analysis.log"
+          }
+        },
+        {
+          "id": "fallback2",
+          "construction": "draft-exact/indicated_exit/fallback2/construction.json",
+          "construction_sha256": "c500f1c7ff984184b2435e8b6f6854db1320605883c4149413555d750b0547fb",
+          "trigger": {
+            "source": "original trace.jsonl, actor-poses.jsonl and four source videos",
+            "metric": "source trace speed and target acquisition",
+            "failure_condition": "missed exit target or unstable source-measured approach speed"
+          },
+          "changed_knobs": [
+            "reduce controller speed request to 85 percent"
+          ],
+          "offline": {
+            "exit_code": 0,
+            "construction_sha256": "c500f1c7ff984184b2435e8b6f6854db1320605883c4149413555d750b0547fb",
+            "command": "runtime.py offline --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit --candidate fallback2",
+            "log": "proofs/indicated_exit/fallback2-offline.log",
+            "log_sha256": "3f391e0adf241aca63aa27630769941bf819775440736c32619b3fcc3c433d2f"
+          },
+          "compatibility": {
+            "receipt": "proofs/indicated_exit/fallback2-compatibility.json",
+            "sha256": "54b1c264ba8327137381c5a93139a8b79763d5b5063299ee6914da563d0e4662",
+            "log": "proofs/indicated_exit/fallback2-compatibility-analysis.log",
+            "negative_log": "proofs/indicated_exit/fallback2-negative-analysis.log"
+          }
+        },
+        {
+          "id": "fallback3",
+          "construction": "draft-exact/indicated_exit/fallback3/construction.json",
+          "construction_sha256": "6dd65044e427560926f7f4e02a264170756781703f7ecdb3ec3a84f0700bb2bf",
+          "trigger": {
+            "source": "original trace.jsonl, actor-poses.jsonl and four source videos",
+            "metric": "original sign/extent pixel crop",
+            "failure_condition": "source camera review crops sign or exit extent"
+          },
+          "changed_knobs": [
+            "move two static survey cameras 2 m forward"
+          ],
+          "offline": {
+            "exit_code": 0,
+            "construction_sha256": "6dd65044e427560926f7f4e02a264170756781703f7ecdb3ec3a84f0700bb2bf",
+            "command": "runtime.py offline --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit --candidate fallback3",
+            "log": "proofs/indicated_exit/fallback3-offline.log",
+            "log_sha256": "3f391e0adf241aca63aa27630769941bf819775440736c32619b3fcc3c433d2f"
+          },
+          "compatibility": {
+            "receipt": "proofs/indicated_exit/fallback3-compatibility.json",
+            "sha256": "0f396c3dc1cf6085df5926826c53bb6367235a05e855508b198a3fdf6430251e",
+            "log": "proofs/indicated_exit/fallback3-compatibility-analysis.log",
+            "negative_log": "proofs/indicated_exit/fallback3-negative-analysis.log"
+          }
+        }
+      ],
+      "construction": "draft-exact/indicated_exit/primary/construction.json",
+      "construction_sha256": "a57cb674460115df4e4a807575cc8df2697a8f4de96c4de82bb1abafb1da2383",
+      "offline": {
+        "exit_code": 0,
+        "construction_sha256": "a57cb674460115df4e4a807575cc8df2697a8f4de96c4de82bb1abafb1da2383",
+        "command": "runtime.py offline --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit --candidate primary",
+        "log": "proofs/indicated_exit/primary-offline.log",
+        "log_sha256": "3f391e0adf241aca63aa27630769941bf819775440736c32619b3fcc3c433d2f"
+      },
+      "measurement_contract": "draft-exact/indicated_exit/measurement-contract.json",
+      "measurement_procedure": {
+        "entrypoint": "finalize.py"
+      },
+      "fixture_recipe": "work/training__C62507__NRS-484B-587-1__motor_vehicle_driver/diagnostic-indicated_exit-recipe.json",
+      "native_handoff": {
+        "python_env_var": "CARLA_PYTHON",
+        "host_env_var": "CARLA_HOST",
+        "port_env_var": "CARLA_PORT"
+      },
+      "compatibility": {
+        "receipt": "proofs/indicated_exit/primary-compatibility.json",
+        "sha256": "1c94a91f312cf1fb1a9feb9ba79e99674ce403255f7856efa7bc72740bd1caa1",
+        "log": "proofs/indicated_exit/primary-compatibility-analysis.log",
+        "negative_log": "proofs/indicated_exit/primary-negative-analysis.log"
+      },
+      "negative": {
+        "log": "proofs/indicated_exit/primary-negative-analysis.log",
+        "log_sha256": "cbc3f6bffba1ce63370ed58ae59f44a64fa36ace673888389eac0b298b2cdc11"
+      },
+      "physical_preparation": {
+        "receipt": "proofs/indicated_exit/physical-preparation.json",
+        "sha256": "d50f88bef738b7c16b5a798569855dc225afa063d104a4d92d1d0e8d78cd66d8"
+      },
+      "acquisition": {
+        "st.controlled_access": {
+          "entrypoint": "finalize.py",
+          "method": "Original Native motor-vehicle footprint, road, frame-map, four pixel source and separate access/device review join",
+          "evidence": [
+            "road.xodr",
+            "access-inventory.json",
+            "access-review.json",
+            "device-review.json",
+            "actor-poses.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv",
+            "access-authority.txt",
+            "device-authority.txt",
+            "device-content.txt",
+            "device-erection.txt",
+            "exit-extent.txt"
+          ]
+        },
+        "dev.regulatory_sign": {
+          "entrypoint": "finalize.py",
+          "method": "Original Native motor-vehicle footprint, road, frame-map, four pixel source and separate access/device review join",
+          "evidence": [
+            "road.xodr",
+            "access-inventory.json",
+            "access-review.json",
+            "device-review.json",
+            "actor-poses.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv",
+            "access-authority.txt",
+            "device-authority.txt",
+            "device-content.txt",
+            "device-erection.txt",
+            "exit-extent.txt"
+          ]
+        },
+        "dev.governs": {
+          "entrypoint": "finalize.py",
+          "method": "Original Native motor-vehicle footprint, road, frame-map, four pixel source and separate access/device review join",
+          "evidence": [
+            "road.xodr",
+            "access-inventory.json",
+            "access-review.json",
+            "device-review.json",
+            "actor-poses.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv",
+            "access-authority.txt",
+            "device-authority.txt",
+            "device-content.txt",
+            "device-erection.txt",
+            "exit-extent.txt"
+          ]
+        },
+        "rel.occupies": {
+          "entrypoint": "finalize.py",
+          "method": "Original Native motor-vehicle footprint, road, frame-map, four pixel source and separate access/device review join",
+          "evidence": [
+            "road.xodr",
+            "access-inventory.json",
+            "access-review.json",
+            "device-review.json",
+            "actor-poses.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv",
+            "access-authority.txt",
+            "device-authority.txt",
+            "device-content.txt",
+            "device-erection.txt",
+            "exit-extent.txt"
+          ]
+        },
+        "kin.path_length": {
+          "entrypoint": "finalize.py",
+          "method": "Original Native motor-vehicle footprint, road, frame-map, four pixel source and separate access/device review join",
+          "evidence": [
+            "road.xodr",
+            "access-inventory.json",
+            "access-review.json",
+            "device-review.json",
+            "actor-poses.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv",
+            "access-authority.txt",
+            "device-authority.txt",
+            "device-content.txt",
+            "device-erection.txt",
+            "exit-extent.txt"
+          ]
+        },
+        "st.lane_connectivity": {
+          "entrypoint": "finalize.py",
+          "method": "Original Native motor-vehicle footprint, road, frame-map, four pixel source and separate access/device review join",
+          "evidence": [
+            "road.xodr",
+            "access-inventory.json",
+            "access-review.json",
+            "device-review.json",
+            "actor-poses.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv",
+            "access-authority.txt",
+            "device-authority.txt",
+            "device-content.txt",
+            "device-erection.txt",
+            "exit-extent.txt"
+          ]
+        },
+        "kin.position": {
+          "entrypoint": "finalize.py",
+          "method": "Original Native motor-vehicle footprint, road, frame-map, four pixel source and separate access/device review join",
+          "evidence": [
+            "road.xodr",
+            "access-inventory.json",
+            "access-review.json",
+            "device-review.json",
+            "actor-poses.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv",
+            "access-authority.txt",
+            "device-authority.txt",
+            "device-content.txt",
+            "device-erection.txt",
+            "exit-extent.txt"
+          ]
+        }
+      },
+      "delivery_acceptance": {
+        "case_id": "training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit",
+        "sets": [
+          "full-train"
+        ],
+        "checks": [
+          "native_source",
+          "all_participants",
+          "time_join",
+          "full_video_decode",
+          "actual_pixels",
+          "physical_completion"
+        ],
+        "script": "native/delivery_audit.py",
+        "script_sha256": "7031462b6fad35016841cc63e5a5b352730d3da1ef09afc57c95c0b04a760f07",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C62507__NRS-484B-587-1__motor_vehicle_driver/native/delivery_audit.py --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c62507-dec04/fixture-indicated --analysis-report /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c62507-dec04/delivery-report-indicated_exit.json",
+        "test_exit_code": 0,
+        "test_log": "proofs/indicated_exit/delivery-positive.log",
+        "test_log_sha256": "8932c9a8ec486162ce1b5a0d3f6db69b5b6d7d08099bc1d801a4e212429a0754",
+        "negative_command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C62507__NRS-484B-587-1__motor_vehicle_driver/native/delivery_audit.py --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c62507-dec04/fixture-indicated --analysis-report /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c62507-dec04/delivery-altered-indicated_exit.json",
+        "negative_exit_code": 1,
+        "negative_expected_error": "Exit audit measured event differs",
+        "negative_log": "proofs/indicated_exit/delivery-negative.log",
+        "negative_log_sha256": "fcb397b95cbad94d6a00c3fbed8200d7d7786127777e759f7a8bed1169b106e1"
+      },
+      "gpu_commands": {
+        "prepare_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C62507__NRS-484B-587-1__motor_vehicle_driver --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit",
+        "execute_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --run \"$RUN\" --assignment training__C62507__NRS-484B-587-1__motor_vehicle_driver --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\"",
+        "accept_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange accept-delivery --repo . --batch full-train-delivery --db \"$DB\" --run \"$RUN\" --assignment training__C62507__NRS-484B-587-1__motor_vehicle_driver --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit --job \"$JOB_ID\" --attempt \"$ATTEMPT_ID\" --audit \"$DELIVERY_AUDIT\" --review-archive \"$REVIEW_ARCHIVE\"",
+        "capture_command": ".venv-cpu/bin/python runtime.py capture --manifest work/training__C62507__NRS-484B-587-1__motor_vehicle_driver/execution-manifest.json --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit --output \"$ATTEMPT_DIR\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\" --python \"$CARLA_PYTHON\"",
+        "postprocessing_command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C62507__NRS-484B-587-1__motor_vehicle_driver/execution-manifest.json --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit --attempt \"$ATTEMPT_DIR\" --output \"$PROCESSED_DIR\" --library runtime/library --validator \"$LEAN_VALIDATOR\" --owner-release-receipt \"$OWNER_RELEASE_RECEIPT\"",
+        "owner_release_command": "CASE_ID=training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit .venv-cpu/bin/python runtime.py owner-released --attempt \"$ATTEMPT_DIR\" --receipt \"$OWNER_RELEASE_RECEIPT\" --acknowledge-owner-released",
+        "additional_source_audit_command": ".venv-cpu/bin/python work/training__C62507__NRS-484B-587-1__motor_vehicle_driver/native/delivery_audit.py --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit --attempt \"$ANALYSIS_DIR\" --analysis-report \"$ANALYSIS_REPORT\" --output \"$DELIVERY_AUDIT\"",
+        "candidate_commands": {
+          "fallback1": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C62507__NRS-484B-587-1__motor_vehicle_driver --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit --candidate fallback1",
+          "fallback2": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C62507__NRS-484B-587-1__motor_vehicle_driver --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit --candidate fallback2",
+          "fallback3": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C62507__NRS-484B-587-1__motor_vehicle_driver --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit --candidate fallback3"
+        }
+      }
+    },
+    {
+      "case_id": "training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit",
+      "kind": "delivery",
+      "candidate_risk": {
+        "status": "physical",
+        "reason": "Native lane connection, controller tracking and sign/exit pixels require local original survey."
+      },
+      "candidates": [
+        {
+          "id": "fallback1",
+          "construction": "draft-exact/outside_exit/fallback1/construction.json",
+          "construction_sha256": "57afd7fdcbf9ff819bb4d02c9be85727f3f9a495e6ad87c4c5b0f795831d8b43",
+          "trigger": {
+            "source": "original trace.jsonl, actor-poses.jsonl and four source videos",
+            "metric": "lateral tracking error and path oscillation",
+            "failure_condition": "sustained source-measured overshoot or oscillation"
+          },
+          "changed_knobs": [
+            "lower steering gain from 0.10 to 0.07"
+          ],
+          "offline": {
+            "exit_code": 0,
+            "construction_sha256": "57afd7fdcbf9ff819bb4d02c9be85727f3f9a495e6ad87c4c5b0f795831d8b43",
+            "command": "runtime.py offline --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit --candidate fallback1",
+            "log": "proofs/outside_exit/fallback1-offline.log",
+            "log_sha256": "3f391e0adf241aca63aa27630769941bf819775440736c32619b3fcc3c433d2f"
+          },
+          "compatibility": {
+            "receipt": "proofs/outside_exit/fallback1-compatibility.json",
+            "sha256": "b168edc083782b59f0f38fffc2d1ad44dc7caab1b66c45ab1d644f046ab2374d",
+            "log": "proofs/outside_exit/fallback1-compatibility-analysis.log",
+            "negative_log": "proofs/outside_exit/fallback1-negative-analysis.log"
+          }
+        },
+        {
+          "id": "fallback2",
+          "construction": "draft-exact/outside_exit/fallback2/construction.json",
+          "construction_sha256": "27db89901d2a759bf083e49e3edeeae0fa95c36e2b606907b4ea587af80d132d",
+          "trigger": {
+            "source": "original trace.jsonl, actor-poses.jsonl and four source videos",
+            "metric": "source trace speed and target acquisition",
+            "failure_condition": "missed exit target or unstable source-measured approach speed"
+          },
+          "changed_knobs": [
+            "reduce controller speed request to 85 percent"
+          ],
+          "offline": {
+            "exit_code": 0,
+            "construction_sha256": "27db89901d2a759bf083e49e3edeeae0fa95c36e2b606907b4ea587af80d132d",
+            "command": "runtime.py offline --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit --candidate fallback2",
+            "log": "proofs/outside_exit/fallback2-offline.log",
+            "log_sha256": "3f391e0adf241aca63aa27630769941bf819775440736c32619b3fcc3c433d2f"
+          },
+          "compatibility": {
+            "receipt": "proofs/outside_exit/fallback2-compatibility.json",
+            "sha256": "2bcbe5d22cb1a91a1f84b11f3a8972d497f75560a91d20620dbf122aefd142e7",
+            "log": "proofs/outside_exit/fallback2-compatibility-analysis.log",
+            "negative_log": "proofs/outside_exit/fallback2-negative-analysis.log"
+          }
+        },
+        {
+          "id": "fallback3",
+          "construction": "draft-exact/outside_exit/fallback3/construction.json",
+          "construction_sha256": "f3aa1cdafa3909f70c3c3afc89e76bdb0761ff6ba3ac7c05bfa0f85a74e8b430",
+          "trigger": {
+            "source": "original trace.jsonl, actor-poses.jsonl and four source videos",
+            "metric": "original sign/extent pixel crop",
+            "failure_condition": "source camera review crops sign or exit extent"
+          },
+          "changed_knobs": [
+            "move two static survey cameras 2 m forward"
+          ],
+          "offline": {
+            "exit_code": 0,
+            "construction_sha256": "f3aa1cdafa3909f70c3c3afc89e76bdb0761ff6ba3ac7c05bfa0f85a74e8b430",
+            "command": "runtime.py offline --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit --candidate fallback3",
+            "log": "proofs/outside_exit/fallback3-offline.log",
+            "log_sha256": "3f391e0adf241aca63aa27630769941bf819775440736c32619b3fcc3c433d2f"
+          },
+          "compatibility": {
+            "receipt": "proofs/outside_exit/fallback3-compatibility.json",
+            "sha256": "3b56f0317ad0a71a3e843241707a9c2d50839f49f1462f28ddab8480fe86f1c9",
+            "log": "proofs/outside_exit/fallback3-compatibility-analysis.log",
+            "negative_log": "proofs/outside_exit/fallback3-negative-analysis.log"
+          }
+        }
+      ],
+      "construction": "draft-exact/outside_exit/primary/construction.json",
+      "construction_sha256": "41f9f1b923cc5544a59f3619a0de7d5734b8583f73589a597330ef1165d873c6",
+      "offline": {
+        "exit_code": 0,
+        "construction_sha256": "41f9f1b923cc5544a59f3619a0de7d5734b8583f73589a597330ef1165d873c6",
+        "command": "runtime.py offline --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit --candidate primary",
+        "log": "proofs/outside_exit/primary-offline.log",
+        "log_sha256": "3f391e0adf241aca63aa27630769941bf819775440736c32619b3fcc3c433d2f"
+      },
+      "measurement_contract": "draft-exact/outside_exit/measurement-contract.json",
+      "measurement_procedure": {
+        "entrypoint": "finalize.py"
+      },
+      "fixture_recipe": "work/training__C62507__NRS-484B-587-1__motor_vehicle_driver/diagnostic-outside_exit-recipe.json",
+      "native_handoff": {
+        "python_env_var": "CARLA_PYTHON",
+        "host_env_var": "CARLA_HOST",
+        "port_env_var": "CARLA_PORT"
+      },
+      "compatibility": {
+        "receipt": "proofs/outside_exit/primary-compatibility.json",
+        "sha256": "cd0e4c7a9f210665a4a29e9e7bb7328e12436b90ab6bb50b63f7e2c23faa6d2a",
+        "log": "proofs/outside_exit/primary-compatibility-analysis.log",
+        "negative_log": "proofs/outside_exit/primary-negative-analysis.log"
+      },
+      "negative": {
+        "log": "proofs/outside_exit/primary-negative-analysis.log",
+        "log_sha256": "b703ab49aeb9fdd695ae3f5c1b69f7f28d051841ba12b7b690b554d650576ed4"
+      },
+      "physical_preparation": {
+        "receipt": "proofs/outside_exit/physical-preparation.json",
+        "sha256": "9c5f067717c5944f007ba9eaddcacbd139edd783c11ecbee586a7ff6456652c7"
+      },
+      "acquisition": {
+        "st.controlled_access": {
+          "entrypoint": "finalize.py",
+          "method": "Original Native motor-vehicle footprint, road, frame-map, four pixel source and separate access/device review join",
+          "evidence": [
+            "road.xodr",
+            "access-inventory.json",
+            "access-review.json",
+            "device-review.json",
+            "actor-poses.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv",
+            "access-authority.txt",
+            "device-authority.txt",
+            "device-content.txt",
+            "device-erection.txt",
+            "exit-extent.txt"
+          ]
+        },
+        "dev.regulatory_sign": {
+          "entrypoint": "finalize.py",
+          "method": "Original Native motor-vehicle footprint, road, frame-map, four pixel source and separate access/device review join",
+          "evidence": [
+            "road.xodr",
+            "access-inventory.json",
+            "access-review.json",
+            "device-review.json",
+            "actor-poses.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv",
+            "access-authority.txt",
+            "device-authority.txt",
+            "device-content.txt",
+            "device-erection.txt",
+            "exit-extent.txt"
+          ]
+        },
+        "dev.governs": {
+          "entrypoint": "finalize.py",
+          "method": "Original Native motor-vehicle footprint, road, frame-map, four pixel source and separate access/device review join",
+          "evidence": [
+            "road.xodr",
+            "access-inventory.json",
+            "access-review.json",
+            "device-review.json",
+            "actor-poses.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv",
+            "access-authority.txt",
+            "device-authority.txt",
+            "device-content.txt",
+            "device-erection.txt",
+            "exit-extent.txt"
+          ]
+        },
+        "rel.occupies": {
+          "entrypoint": "finalize.py",
+          "method": "Original Native motor-vehicle footprint, road, frame-map, four pixel source and separate access/device review join",
+          "evidence": [
+            "road.xodr",
+            "access-inventory.json",
+            "access-review.json",
+            "device-review.json",
+            "actor-poses.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv",
+            "access-authority.txt",
+            "device-authority.txt",
+            "device-content.txt",
+            "device-erection.txt",
+            "exit-extent.txt"
+          ]
+        },
+        "kin.path_length": {
+          "entrypoint": "finalize.py",
+          "method": "Original Native motor-vehicle footprint, road, frame-map, four pixel source and separate access/device review join",
+          "evidence": [
+            "road.xodr",
+            "access-inventory.json",
+            "access-review.json",
+            "device-review.json",
+            "actor-poses.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv",
+            "access-authority.txt",
+            "device-authority.txt",
+            "device-content.txt",
+            "device-erection.txt",
+            "exit-extent.txt"
+          ]
+        },
+        "st.lane_connectivity": {
+          "entrypoint": "finalize.py",
+          "method": "Original Native motor-vehicle footprint, road, frame-map, four pixel source and separate access/device review join",
+          "evidence": [
+            "road.xodr",
+            "access-inventory.json",
+            "access-review.json",
+            "device-review.json",
+            "actor-poses.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv",
+            "access-authority.txt",
+            "device-authority.txt",
+            "device-content.txt",
+            "device-erection.txt",
+            "exit-extent.txt"
+          ]
+        },
+        "kin.position": {
+          "entrypoint": "finalize.py",
+          "method": "Original Native motor-vehicle footprint, road, frame-map, four pixel source and separate access/device review join",
+          "evidence": [
+            "road.xodr",
+            "access-inventory.json",
+            "access-review.json",
+            "device-review.json",
+            "actor-poses.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv",
+            "access-authority.txt",
+            "device-authority.txt",
+            "device-content.txt",
+            "device-erection.txt",
+            "exit-extent.txt"
+          ]
+        }
+      },
+      "delivery_acceptance": {
+        "case_id": "training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit",
+        "sets": [
+          "full-train"
+        ],
+        "checks": [
+          "native_source",
+          "all_participants",
+          "time_join",
+          "full_video_decode",
+          "actual_pixels",
+          "physical_completion"
+        ],
+        "script": "native/delivery_audit.py",
+        "script_sha256": "7031462b6fad35016841cc63e5a5b352730d3da1ef09afc57c95c0b04a760f07",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C62507__NRS-484B-587-1__motor_vehicle_driver/native/delivery_audit.py --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c62507-dec04/fixture-outside_exit --analysis-report /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c62507-dec04/delivery-report-outside_exit.json",
+        "test_exit_code": 0,
+        "test_log": "proofs/outside_exit/delivery-positive.log",
+        "test_log_sha256": "ca32a980a7c47eab1d85c1b1b1966ab1fbf4de7777fe31c16633025bcac59452",
+        "negative_command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C62507__NRS-484B-587-1__motor_vehicle_driver/native/delivery_audit.py --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c62507-dec04/fixture-outside_exit --analysis-report /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c62507-dec04/delivery-altered-outside_exit.json",
+        "negative_exit_code": 1,
+        "negative_expected_error": "Exit audit measured event differs",
+        "negative_log": "proofs/outside_exit/delivery-negative.log",
+        "negative_log_sha256": "fcb397b95cbad94d6a00c3fbed8200d7d7786127777e759f7a8bed1169b106e1"
+      },
+      "gpu_commands": {
+        "prepare_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C62507__NRS-484B-587-1__motor_vehicle_driver --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit",
+        "execute_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --run \"$RUN\" --assignment training__C62507__NRS-484B-587-1__motor_vehicle_driver --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\"",
+        "accept_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange accept-delivery --repo . --batch full-train-delivery --db \"$DB\" --run \"$RUN\" --assignment training__C62507__NRS-484B-587-1__motor_vehicle_driver --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit --job \"$JOB_ID\" --attempt \"$ATTEMPT_ID\" --audit \"$DELIVERY_AUDIT\" --review-archive \"$REVIEW_ARCHIVE\"",
+        "capture_command": ".venv-cpu/bin/python runtime.py capture --manifest work/training__C62507__NRS-484B-587-1__motor_vehicle_driver/execution-manifest.json --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit --output \"$ATTEMPT_DIR\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\" --python \"$CARLA_PYTHON\"",
+        "postprocessing_command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C62507__NRS-484B-587-1__motor_vehicle_driver/execution-manifest.json --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit --attempt \"$ATTEMPT_DIR\" --output \"$PROCESSED_DIR\" --library runtime/library --validator \"$LEAN_VALIDATOR\" --owner-release-receipt \"$OWNER_RELEASE_RECEIPT\"",
+        "owner_release_command": "CASE_ID=training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit .venv-cpu/bin/python runtime.py owner-released --attempt \"$ATTEMPT_DIR\" --receipt \"$OWNER_RELEASE_RECEIPT\" --acknowledge-owner-released",
+        "additional_source_audit_command": ".venv-cpu/bin/python work/training__C62507__NRS-484B-587-1__motor_vehicle_driver/native/delivery_audit.py --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit --attempt \"$ANALYSIS_DIR\" --analysis-report \"$ANALYSIS_REPORT\" --output \"$DELIVERY_AUDIT\"",
+        "candidate_commands": {
+          "fallback1": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C62507__NRS-484B-587-1__motor_vehicle_driver --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit --candidate fallback1",
+          "fallback2": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C62507__NRS-484B-587-1__motor_vehicle_driver --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit --candidate fallback2",
+          "fallback3": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C62507__NRS-484B-587-1__motor_vehicle_driver --case training__C62507__NRS-484B-587-1__motor_vehicle_driver__outside_exit --candidate fallback3"
+        }
+      }
+    }
+  ]
+}

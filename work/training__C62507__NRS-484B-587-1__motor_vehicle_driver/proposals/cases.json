@@ -1,10 +1,137 @@
 {
   "cell_id": "C62507",
   "actor": "motor_vehicle_driver",
-  "status": "cpu_preparation_partial",
-  "sweep_specs": [],
+  "status": "draft",
+  "sweep_specs": [
+    {
+      "sweep_id": "exit-authority-review",
+      "target_law_id": "NRS-484B-587-1",
+      "judgment_refs": [
+        {
+          "phrase": "controlled-access highway",
+          "note": "Original public-authority access determination and highway boundary require independent sources."
+        },
+        {
+          "phrase": "official traffic-control devices are erected giving notice",
+          "note": "Original official device authority, content, erection and indicated exit extent require separate review."
+        },
+        {
+          "phrase": "onto or from",
+          "note": "This supplement measures the from-highway exit; original C228131 retains the onto-highway entry comparison."
+        }
+      ],
+      "status": "incomplete",
+      "rationale": "Source-shaped exit diagnostics preserve the exit point while original highway and device authority remain for review.",
+      "missing_inputs": [
+        "Original controlled-access designation, authority and installed official-device sources."
+      ]
+    }
+  ],
   "sweeps_expanded": true,
   "cases": [
+    {
+      "case_id": "training__C62507__NRS-484B-587-1__motor_vehicle_driver__baseline",
+      "target_law_id": null,
+      "target_type": "baseline",
+      "rationale": "Observe the authored controlled-access road and exit device without a selected exit target.",
+      "variable_assignments": {
+        "measured_exit_point": {
+          "kind": "subject_behavior",
+          "value": null
+        },
+        "requested_crossing_x_m": {
+          "kind": "controller",
+          "value": null
+        },
+        "controlled_access_and_device_context": {
+          "kind": "world_setup",
+          "value": "review_pending"
+        }
+      },
+      "unresolved_judgment_calls": [
+        "controlled-access highway",
+        "official traffic-control devices are erected giving notice",
+        "onto or from"
+      ],
+      "recording_description": {
+        "channels": [
+          {
+            "name": "st.controlled_access",
+            "unit": "structured",
+            "sampling_rate_hz": 20,
+            "method": "Original Native highway-to-ramp footprint, device and four-camera source join",
+            "time_window": "600 original frames",
+            "reference_frame": "authored highway edge and independently reviewed indicated exit extent",
+            "uncertainty": "50 ms sampling; local Native connectivity and authority review pending",
+            "source": "channels/st.controlled_access.jsonl"
+          },
+          {
+            "name": "dev.regulatory_sign",
+            "unit": "structured",
+            "sampling_rate_hz": 20,
+            "method": "Original Native highway-to-ramp footprint, device and four-camera source join",
+            "time_window": "600 original frames",
+            "reference_frame": "authored highway edge and independently reviewed indicated exit extent",
+            "uncertainty": "50 ms sampling; local Native connectivity and authority review pending",
+            "source": "channels/dev.regulatory_sign.jsonl"
+          },
+          {
+            "name": "dev.governs",
+            "unit": "structured",
+            "sampling_rate_hz": 20,
+            "method": "Original Native highway-to-ramp footprint, device and four-camera source join",
+            "time_window": "600 original frames",
+            "reference_frame": "authored highway edge and independently reviewed indicated exit extent",
+            "uncertainty": "50 ms sampling; local Native connectivity and authority review pending",
+            "source": "channels/dev.governs.jsonl"
+          },
+          {
+            "name": "rel.occupies",
+            "unit": "structured",
+            "sampling_rate_hz": 20,
+            "method": "Original Native highway-to-ramp footprint, device and four-camera source join",
+            "time_window": "600 original frames",
+            "reference_frame": "authored highway edge and independently reviewed indicated exit extent",
+            "uncertainty": "50 ms sampling; local Native connectivity and authority review pending",
+            "source": "channels/rel.occupies.jsonl"
+          },
+          {
+            "name": "kin.path_length",
+            "unit": "structured",
+            "sampling_rate_hz": 20,
+            "method": "Original Native highway-to-ramp footprint, device and four-camera source join",
+            "time_window": "600 original frames",
+            "reference_frame": "authored highway edge and independently reviewed indicated exit extent",
+            "uncertainty": "50 ms sampling; local Native connectivity and authority review pending",
+            "source": "channels/kin.path_length.jsonl"
+          },
+          {
+            "name": "st.lane_connectivity",
+            "unit": "structured",
+            "sampling_rate_hz": 20,
+            "method": "Original Native highway-to-ramp footprint, device and four-camera source join",
+            "time_window": "600 original frames",
+            "reference_frame": "authored highway edge and independently reviewed indicated exit extent",
+            "uncertainty": "50 ms sampling; local Native connectivity and authority review pending",
+            "source": "channels/st.lane_connectivity.jsonl"
+          },
+          {
+            "name": "kin.position",
+            "unit": "structured",
+            "sampling_rate_hz": 20,
+            "method": "Original Native highway-to-ramp footprint, device and four-camera source join",
+            "time_window": "600 original frames",
+            "reference_frame": "authored highway edge and independently reviewed indicated exit extent",
+            "uncertainty": "50 ms sampling; local Native connectivity and authority review pending",
+            "source": "channels/kin.position.jsonl"
+          }
+        ],
+        "context_inputs": [],
+        "limitations": [
+          "Synthetic source context does not establish official authority, Native exit motion, physical acceptance or legal outcome."
+        ]
+      }
+    },
     {
       "case_id": "training__C62507__NRS-484B-587-1__motor_vehicle_driver__indicated_exit",
       "target_law_id": "NRS-484B-587-1",
@@ -106,6 +233,15 @@
         "limitations": [
           "Synthetic source context does not establish official authority, Native exit motion, physical acceptance or legal outcome."
         ]
+      },
+      "paired_probe_id": "controlled_exit_pair",
+      "deliberate_differences": [
+        "requested_crossing_x_m"
+      ],
+      "probe": {
+        "primary_variable": "measured_exit_point",
+        "comparison_or_standard": "original source-reviewed indicated exit extent",
+        "target_value_or_branch": "indicated_exit"
       }
     },
     {
@@ -209,6 +345,15 @@
         "limitations": [
           "Synthetic source context does not establish official authority, Native exit motion, physical acceptance or legal outcome."
         ]
+      },
+      "paired_probe_id": "controlled_exit_pair",
+      "deliberate_differences": [
+        "requested_crossing_x_m"
+      ],
+      "probe": {
+        "primary_variable": "measured_exit_point",
+        "comparison_or_standard": "original source-reviewed indicated exit extent",
+        "target_value_or_branch": "outside_exit"
       }
     }
   ]

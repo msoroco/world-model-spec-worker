@@ -87,7 +87,26 @@ def main():
              'used_by_laws': [LAW]}]}
     refs['bindings'] = write('bindings.json', binding)
     cases = json.loads((HERE / 'proposals/cases.json').read_text())
+    cases['status'] = 'draft'
+    cases['sweep_specs'] = [{'sweep_id': 'exit-authority-review',
+        'target_law_id': LAW, 'judgment_refs': judgments, 'status': 'incomplete',
+        'rationale': 'Source-shaped exit diagnostics preserve the exit point while original highway and device authority remain for review.',
+        'missing_inputs': ['Original controlled-access designation, authority and installed official-device sources.']}]
+    baseline = {'case_id': AID + '__baseline', 'target_law_id': None,
+        'target_type': 'baseline',
+        'rationale': 'Observe the authored controlled-access road and exit device without a selected exit target.',
+        'variable_assignments': {
+            'measured_exit_point': {'kind': 'subject_behavior', 'value': None},
+            'requested_crossing_x_m': {'kind': 'controller', 'value': None},
+            'controlled_access_and_device_context': {'kind': 'world_setup',
+                                                       'value': 'review_pending'}},
+        'unresolved_judgment_calls': [item['phrase'] for item in judgments],
+        'recording_description': cases['cases'][0]['recording_description']}
+    cases['cases'] = [baseline] + [case for case in cases['cases']
+                                   if case['target_type'] != 'baseline']
     for case in cases['cases']:
+        if case['target_type'] == 'baseline':
+            continue
         mode = case['case_id'].rsplit('__', 1)[-1]
         case['paired_probe_id'] = 'controlled_exit_pair'
         case['deliberate_differences'] = ['requested_crossing_x_m']

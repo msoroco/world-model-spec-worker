@@ -32,25 +32,45 @@
       ],
       "deliberate_differences": [
         "requested exit point inside versus outside source-indicated extent"
-      ]
+      ],
+      "gpu_audit_command": ".venv-cpu/bin/python work/training__C62507__NRS-484B-587-1__motor_vehicle_driver/native/comparison_audit.py --comparison training__C62507__NRS-484B-587-1__motor_vehicle_driver__exit_designation --indicated-attempt \"$INDICATED_ANALYSIS_DIR\" --outside-attempt \"$OUTSIDE_ANALYSIS_DIR\" --output \"$COMPARISON_AUDIT\""
     }
   ],
   "observations": [
     {
-      "name": "ego_pose",
-      "mandatory": true
+      "name": "st.controlled_access",
+      "mandatory": true,
+      "reason": "the controlled-access highway and its designated entrances and exits"
     },
     {
-      "name": "four_source_views",
-      "mandatory": true
+      "name": "dev.regulatory_sign",
+      "mandatory": true,
+      "reason": "codes entrance, exit \u2014 the devices giving notice"
     },
     {
-      "name": "device_review",
-      "mandatory": true
+      "name": "dev.governs",
+      "mandatory": true,
+      "reason": "the point each device marks"
     },
     {
-      "name": "exit_extent",
-      "mandatory": true
+      "name": "rel.occupies",
+      "mandatory": true,
+      "reason": "where the subject leaves the highway"
+    },
+    {
+      "name": "kin.path_length",
+      "mandatory": true,
+      "reason": "the path off the highway"
+    },
+    {
+      "name": "st.lane_connectivity",
+      "mandatory": true,
+      "reason": "whether the path used is a designated entrance or exit"
+    },
+    {
+      "name": "kin.position",
+      "mandatory": true,
+      "reason": "the point of exit"
     }
   ],
   "sources": [
@@ -123,40 +143,177 @@
     }
   ],
   "camera_plan": {
-    "rate_hz": 20,
+    "profile": "overview1080-capability",
     "duration_s": 30,
-    "frame_count": 600,
-    "cameras": [
+    "rate_hz": 20,
+    "frames": 600,
+    "composition": "synchronized_four_view_primary",
+    "coverage": [
       {
-        "name": "overview",
-        "width": 1920,
-        "height": 1080,
-        "fov_deg": 90,
-        "pose_strategy": "static survey of controlled-access highway, source-indicated exit extent and outbound ramp"
+        "view": "overview",
+        "subject": "motor-vehicle body, controlled highway edge and installed candidate exit device",
+        "interval": "all 600 frames"
       },
       {
-        "name": "approach",
-        "width": 1280,
-        "height": 720,
-        "fov_deg": 90,
-        "pose_strategy": "static survey of controlled-access highway, source-indicated exit extent and outbound ramp"
+        "view": "approach",
+        "subject": "from-highway vehicle approach toward the outbound ramp",
+        "interval": "approach through exit"
       },
       {
-        "name": "reference_corner",
-        "width": 1280,
-        "height": 720,
-        "fov_deg": 90,
-        "pose_strategy": "static survey of controlled-access highway, source-indicated exit extent and outbound ramp"
+        "view": "reference_corner",
+        "subject": "source-indicated exit extent and candidate sign region",
+        "interval": "approach through exit"
       },
       {
-        "name": "driver_reference",
-        "width": 1280,
-        "height": 720,
-        "fov_deg": 90,
-        "pose_strategy": "static survey of controlled-access highway, source-indicated exit extent and outbound ramp"
+        "view": "driver_reference",
+        "subject": "highway-side body departure and frontage road",
+        "interval": "exit through end"
       }
     ],
-    "composed_primary": "raw.mkv",
-    "status": "requested_capture_not_physical_acceptance"
+    "limitations": [
+      "Original pixel visibility, Native lane connectivity, controlled-access status and official device authority require local review."
+    ]
+  },
+  "source_observation_mapping": {
+    "st.controlled_access": {
+      "method": "native/finalize.py source-bound from-highway observation and separate authority reviews",
+      "evidence": [
+        "road.xodr",
+        "access-inventory.json",
+        "access-review.json",
+        "device-review.json",
+        "actor-poses.jsonl",
+        "video_frames.jsonl",
+        "overview.mkv",
+        "exit-extent.txt"
+      ],
+      "channels": [
+        "st.controlled_access"
+      ],
+      "source_refs": [
+        "NRS 484B.587(1)",
+        "witness required_context"
+      ]
+    },
+    "dev.regulatory_sign": {
+      "method": "native/finalize.py source-bound from-highway observation and separate authority reviews",
+      "evidence": [
+        "road.xodr",
+        "access-inventory.json",
+        "access-review.json",
+        "device-review.json",
+        "actor-poses.jsonl",
+        "video_frames.jsonl",
+        "overview.mkv",
+        "exit-extent.txt"
+      ],
+      "channels": [
+        "dev.regulatory_sign"
+      ],
+      "source_refs": [
+        "NRS 484B.587(1)",
+        "witness required_context"
+      ]
+    },
+    "dev.governs": {
+      "method": "native/finalize.py source-bound from-highway observation and separate authority reviews",
+      "evidence": [
+        "road.xodr",
+        "access-inventory.json",
+        "access-review.json",
+        "device-review.json",
+        "actor-poses.jsonl",
+        "video_frames.jsonl",
+        "overview.mkv",
+        "exit-extent.txt"
+      ],
+      "channels": [
+        "dev.governs"
+      ],
+      "source_refs": [
+        "NRS 484B.587(1)",
+        "witness required_context"
+      ]
+    },
+    "rel.occupies": {
+      "method": "native/finalize.py source-bound from-highway observation and separate authority reviews",
+      "evidence": [
+        "road.xodr",
+        "access-inventory.json",
+        "access-review.json",
+        "device-review.json",
+        "actor-poses.jsonl",
+        "video_frames.jsonl",
+        "overview.mkv",
+        "exit-extent.txt"
+      ],
+      "channels": [
+        "rel.occupies"
+      ],
+      "source_refs": [
+        "NRS 484B.587(1)",
+        "witness required_context"
+      ]
+    },
+    "kin.path_length": {
+      "method": "native/finalize.py source-bound from-highway observation and separate authority reviews",
+      "evidence": [
+        "road.xodr",
+        "access-inventory.json",
+        "access-review.json",
+        "device-review.json",
+        "actor-poses.jsonl",
+        "video_frames.jsonl",
+        "overview.mkv",
+        "exit-extent.txt"
+      ],
+      "channels": [
+        "kin.path_length"
+      ],
+      "source_refs": [
+        "NRS 484B.587(1)",
+        "witness required_context"
+      ]
+    },
+    "st.lane_connectivity": {
+      "method": "native/finalize.py source-bound from-highway observation and separate authority reviews",
+      "evidence": [
+        "road.xodr",
+        "access-inventory.json",
+        "access-review.json",
+        "device-review.json",
+        "actor-poses.jsonl",
+        "video_frames.jsonl",
+        "overview.mkv",
+        "exit-extent.txt"
+      ],
+      "channels": [
+        "st.lane_connectivity"
+      ],
+      "source_refs": [
+        "NRS 484B.587(1)",
+        "witness required_context"
+      ]
+    },
+    "kin.position": {
+      "method": "native/finalize.py source-bound from-highway observation and separate authority reviews",
+      "evidence": [
+        "road.xodr",
+        "access-inventory.json",
+        "access-review.json",
+        "device-review.json",
+        "actor-poses.jsonl",
+        "video_frames.jsonl",
+        "overview.mkv",
+        "exit-extent.txt"
+      ],
+      "channels": [
+        "kin.position"
+      ],
+      "source_refs": [
+        "NRS 484B.587(1)",
+        "witness required_context"
+      ]
+    }
   }
 }
