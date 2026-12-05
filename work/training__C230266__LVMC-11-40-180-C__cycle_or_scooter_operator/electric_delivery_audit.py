@@ -70,6 +70,8 @@ def check_original_motion(rows):
         frame, time_s = row.get('native_frame'), row.get('time_s')
         if type(frame) is not int or type(time_s) not in (int, float) or not math.isfinite(time_s):
             raise ValueError('Original electric Native frame/time source missing')
+        if index and abs(time_s - rows[0]['time_s'] - index / 20) > 0.001:
+            raise ValueError('Original electric Native frame/time discontinuity at ' + str(index))
         vectors = {}
         for actor in ('rider', 'pedestrian'):
             for suffix in ('xyz_m', 'velocity_xyz_mps'):
@@ -82,7 +84,7 @@ def check_original_motion(rows):
         if previous is not None:
             prior_row, prior_vectors = previous
             elapsed = time_s - prior_row['time_s']
-            if frame != prior_row['native_frame'] + 1 or not 0.045 <= elapsed <= 0.055:
+            if frame != prior_row['native_frame'] + 1 or not 0.049 <= elapsed <= 0.051:
                 raise ValueError('Original electric Native frame/time discontinuity at ' + str(index))
             for actor in ('rider', 'pedestrian'):
                 key = actor + '_xyz_m'

@@ -6,7 +6,8 @@ from geometry import SIGN_NAME, check as geometry_check, open_drive
 from measure import measure
 from runner import (behavior_plan, bicycle_blueprint, camera_bytes,
                     check as runner_check, cleanup_native_attempt, survey,
-                    spawn_mounted_operator, validate_camera_plan, verify_spawned_actor)
+                    spawn_mounted_operator, validate_camera_plan, verify_spawned_actor,
+                    operator_posture_readback, verify_native_clock)
 
 
 class FakeCarla:
@@ -57,6 +58,35 @@ class FakeWorld:
 
 
 class NativeDraft(unittest.TestCase):
+    def test_original_native_clock_rejects_skips_and_drift(self):
+        first_frame, first_elapsed, relative = verify_native_clock(100, 10.0, 0, None, None)
+        self.assertEqual((first_frame, first_elapsed, relative), (100, 10.0, 0.0))
+        self.assertAlmostEqual(verify_native_clock(101, 10.05, 1,
+                                                   first_frame, first_elapsed)[2], 0.05)
+        for frame, elapsed, index, error in (
+                (102, 10.05, 1, 'discontinuity'),
+                (101, 10.08, 1, 'discontinuity'),
+                (True, 10.0, 0, 'invalid'),
+                (100, float('nan'), 0, 'invalid'),
+                (100, -1.0, 0, 'invalid')):
+            with self.subTest(frame=frame, elapsed=elapsed, index=index):
+                with self.assertRaisesRegex(RuntimeError, error):
+                    verify_native_clock(frame, elapsed, index, first_frame, first_elapsed)
+
+    def test_original_operator_posture_uses_native_parent(self):
+        bicycle = type('Bicycle', (), {'id': 17})()
+        operator = type('Operator', (), {'parent': bicycle})()
+        self.assertEqual(operator_posture_readback(operator, bicycle, 'mounted_sidewalk'),
+                         ('mounted', 17, True))
+        operator.parent = None
+        self.assertEqual(operator_posture_readback(operator, bicycle, 'walk_cycle'),
+                         ('dismounted', None, False))
+        with self.assertRaisesRegex(RuntimeError, 'posture differs'):
+            operator_posture_readback(operator, bicycle, 'mounted_sidewalk')
+        operator.parent = type('Other', (), {'id': 18})()
+        with self.assertRaisesRegex(RuntimeError, 'posture differs'):
+            operator_posture_readback(operator, bicycle, 'walk_cycle')
+
     def test_mounted_source_requires_actor_and_parent_on_every_frame(self):
         scratch = Path(__file__).resolve().parents[3] / '.runtime-work'
         scratch.mkdir(parents=True, exist_ok=True)

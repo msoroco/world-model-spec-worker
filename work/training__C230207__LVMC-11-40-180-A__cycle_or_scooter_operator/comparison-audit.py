@@ -34,6 +34,13 @@ def audit(walk_sources, ride_sources):
         raise ValueError('comparison capture duration differs')
     if not walk['operator_cycle_association_source_complete']:
         raise ValueError('comparison walking operator association missing')
+    if (walk['moving_sidewalk_frames'] <= 0 or
+            ride['moving_sidewalk_frames'] <= 0 or
+            walk['dismounted_moving_sidewalk_frames'] != walk['moving_sidewalk_frames'] or
+            walk['mounted_moving_sidewalk_frames'] != 0 or
+            ride['mounted_moving_sidewalk_frames'] != ride['moving_sidewalk_frames'] or
+            ride['dismounted_moving_sidewalk_frames'] != 0):
+        raise ValueError('comparison observed posture contrast differs')
     return {'format': 'worker-comparison-source-preaudit', 'passed': True,
             'physical_acceptance_claimed': False,
             'fixed_conditions': list(FIXED) + ['600 frames', '20 Hz', 'four synchronized cameras'],

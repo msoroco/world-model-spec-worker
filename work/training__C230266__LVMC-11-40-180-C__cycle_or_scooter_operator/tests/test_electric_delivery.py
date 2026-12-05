@@ -811,6 +811,8 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         for frame, replacement, error in (
                 (225, {'native_frame': 999}, 'frame/time discontinuity'),
                 (225, {'time_s': 900.0}, 'frame/time discontinuity'),
+                (225, {'time_s': original[225]['time_s'] + 0.004},
+                 'frame/time discontinuity'),
                 (225, {'rider_xyz_m': [999, -4.5, 1.0]}, 'displacement inconsistent'),
                 (225, {'pedestrian_xyz_m': [999, -5.7, 1.0]}, 'displacement inconsistent'),
                 (225, {'rider_velocity_xyz_mps': [float('nan'), 0, 0]}, 'motion source missing')):

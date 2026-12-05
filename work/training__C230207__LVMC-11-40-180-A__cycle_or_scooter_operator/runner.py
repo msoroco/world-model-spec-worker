@@ -1,6 +1,7 @@
 """Survey-gated original Native bicycle capture for Fremont sidewalk restriction."""
 import argparse
 import json
+import math
 from pathlib import Path
 import queue
 import subprocess
@@ -45,6 +46,34 @@ def verify_spawned_actor(actor, blueprint, label, role_name, expected_parent=Non
         raise RuntimeError('Original Native ' + label + ' identity readback failed')
     if actor.attributes.get('role_name') != role_name:
         raise RuntimeError('Original Native ' + label + ' role readback failed')
+
+
+def operator_posture_readback(operator, bicycle, behavior):
+    """Record structural attachment from Native, with visual review separate."""
+    if operator is None or type(getattr(bicycle, 'id', None)) is not int or bicycle.id <= 0:
+        raise RuntimeError('Original bicycle operator attachment readback missing')
+    parent = getattr(operator, 'parent', None)
+    parent_id = getattr(parent, 'id', None) if parent is not None else None
+    if behavior == 'mounted_sidewalk' and type(parent_id) is int and parent_id == bicycle.id:
+        return 'mounted', parent_id, True
+    if behavior == 'walk_cycle' and parent is None:
+        return 'dismounted', None, False
+    raise RuntimeError('Original bicycle operator posture differs from selected behavior')
+
+
+def verify_native_clock(native_frame, elapsed_seconds, index, first_frame, first_elapsed):
+    """Reject skipped or drifting frames before writing original pose evidence."""
+    if (type(native_frame) is not int or native_frame <= 0 or
+            type(elapsed_seconds) not in (int, float) or
+            not math.isfinite(elapsed_seconds) or elapsed_seconds < 0):
+        raise RuntimeError('Original bicycle Native clock source invalid')
+    if index == 0:
+        return native_frame, elapsed_seconds, 0.0
+    if (first_frame is None or first_elapsed is None or
+            native_frame != first_frame + index or
+            abs(elapsed_seconds - first_elapsed - index / RATE) > 0.001):
+        raise RuntimeError('Original bicycle Native frame/time discontinuity')
+    return first_frame, first_elapsed, elapsed_seconds - first_elapsed
 
 
 def spawn_mounted_operator(world, carla, blueprint, bicycle, mount_xyz_m):
@@ -247,6 +276,7 @@ def execute(output_dir, host, port, behavior):
         with FrameMap(output / 'video_frames.jsonl') as frame_map, \
                 (output / 'bicycle-poses.jsonl').open('x') as poses:
             first_elapsed = None
+            first_frame = None
             for index in range(FRAMES):
                 bicycle.set_target_velocity(carla.Vector3D(x=plan['target_speed_mps'], y=0, z=0))
                 if behavior == 'walk_cycle':
@@ -257,13 +287,14 @@ def execute(output_dir, host, port, behavior):
                     'c230207_dismounted_operator' if behavior == 'walk_cycle' else
                     'c230207_mounted_operator',
                     expected_parent=bicycle if behavior == 'mounted_sidewalk' else None)
+                posture, operator_parent_id, attached = operator_posture_readback(
+                    operator, bicycle, behavior)
                 native_snapshot = world.get_snapshot()
                 if native_snapshot.frame != native_frame:
                     raise RuntimeError('Native frame/snapshot identity differs')
                 absolute_time = native_snapshot.timestamp.elapsed_seconds
-                if first_elapsed is None:
-                    first_elapsed = absolute_time
-                relative_time = absolute_time - first_elapsed
+                first_frame, first_elapsed, relative_time = verify_native_clock(
+                    native_frame, absolute_time, index, first_frame, first_elapsed)
                 transform = bicycle.get_transform()
                 velocity = bicycle.get_velocity()
                 operator_transform = operator.get_transform() if operator is not None else None
@@ -284,12 +315,12 @@ def execute(output_dir, host, port, behavior):
                     'rider_z_m': transform.location.z,
                     'velocity_xy_mps': [velocity.x, velocity.y],
                     'rider_actor_id': bicycle.id, 'rider_blueprint_id': bicycle.type_id,
-                    'mounted_posture': 'unverified', 'machine_class': 'human_propelled_bicycle',
+                    'mounted_posture': posture, 'machine_class': 'human_propelled_bicycle',
                     'controlled_behavior': behavior,
                     'operator_actor_id': operator.id if operator is not None else None,
                     'operator_blueprint_id': operator.type_id if operator is not None else None,
-                    'operator_parent_actor_id': bicycle.id if behavior == 'mounted_sidewalk' else None,
-                    'operator_attachment_verified': behavior == 'mounted_sidewalk',
+                    'operator_parent_actor_id': operator_parent_id,
+                    'operator_attachment_verified': attached,
                     'operator_xy_m': [operator_transform.location.x, operator_transform.location.y]
                     if operator_transform is not None else None,
                     'operator_velocity_xy_mps': [operator_velocity.x, operator_velocity.y]

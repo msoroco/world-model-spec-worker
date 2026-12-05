@@ -27,8 +27,8 @@ def main():
     source = load('source_fixtures', 'prove-measure.py')
     module = load('comparison_audit', 'comparison-audit.py')
     audit = module.audit
-    walk = source.fixture('comparison_walk', 'unverified', behavior='walk_cycle')
-    ride = source.fixture('comparison_ride', 'unverified', behavior='mounted_sidewalk')
+    walk = source.fixture('comparison_walk', 'dismounted', behavior='walk_cycle')
+    ride = source.fixture('comparison_ride', 'mounted', behavior='mounted_sidewalk')
     for paths, stem in ((walk, 'walk_cycle'), (ride, 'mounted_sidewalk')):
         construction = json.loads((HERE / 'draft-mounted-sidewalk' / stem /
                                    'primary/construction.json').read_text())
@@ -40,6 +40,14 @@ def main():
         paths[1].write_text(json.dumps(context) + '\n')
     passed = audit(walk, ride)
     assert passed['passed'] and not passed['physical_acceptance_claimed']
+    ride_rows = ride[0].read_text().splitlines()
+    altered = json.loads(ride_rows[100])
+    altered['mounted_posture'] = 'unverified'
+    ride_rows[100] = json.dumps(altered)
+    uncertain_pose = ride[0].parent / 'unverified-posture.jsonl'
+    uncertain_pose.write_text('\n'.join(ride_rows) + '\n')
+    unverified_posture = reject(audit, walk, (uncertain_pose, ride[1], ride[2]),
+                               'comparison observed posture contrast differs')
     policy = module.audit_pair_policy(walk[0].parent, ride[0].parent)
     assert policy['fixed_capture_policy_checked'] and not policy['physical_acceptance_claimed']
     ride_config_path = ride[0].parent / 'config.json'
@@ -77,9 +85,10 @@ def main():
     bad_pose = walk[0].parent / 'missing-operator-pose.jsonl'
     bad_pose.write_text('\n'.join(rows) + '\n')
     missing_operator = reject(audit, (bad_pose, walk[1], walk[2]), ride,
-                              'original dismounted operator pose source missing')
+                              'dismounted operator pose source missing')
     return {'passed': True, 'fixture_kind': 'synthetic_native_sample',
             'source_pre_audit': passed, 'negative_wrong_sign': wrong_sign,
+            'negative_unverified_posture': unverified_posture,
             'negative_wrong_behavior': wrong_behavior,
             'negative_missing_operator': missing_operator,
             'pair_policy': policy,
