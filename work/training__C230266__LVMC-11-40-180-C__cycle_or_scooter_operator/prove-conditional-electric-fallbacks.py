@@ -9,11 +9,10 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import shutil
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-MANIFEST = ROOT / '.runtime-work/c230266-electric-fallback-bundles-v2/conditional-manifest.json'
-OUTPUT = ROOT / '.runtime-work/c230266-electric-fallback-cpu-v2'
 
 
 def digest(path):
@@ -21,14 +20,38 @@ def digest(path):
 
 
 def main():
-    manifest = json.loads(MANIFEST.read_text())
+    scratch = ROOT / '.runtime-work/c230266-electric-proof-current'
+    if scratch.exists():
+        shutil.rmtree(scratch)
+    scratch.mkdir(parents=True)
+    assets = []
+    for device_class in ('electric_bicycle', 'electric_scooter'):
+        source = scratch / (device_class + '.uasset')
+        law = scratch / (device_class + '.txt')
+        source.write_text('synthetic CPU asset receipt')
+        law.write_text('synthetic CPU class receipt')
+        assets.append({'device_class': device_class,
+                       'blueprint_id': 'vehicle.custom.' + device_class,
+                       'native_asset_source': str(source),
+                       'native_asset_sha256': digest(source),
+                       'legal_class_source': str(law),
+                       'legal_class_sha256': digest(law),
+                       **{prefix + '_source': str(law) for prefix in
+                          ('device_type', 'motor_power')},
+                       **{prefix + '_sha256': digest(law) for prefix in
+                          ('device_type', 'motor_power')},
+                       'original_class_review_required': True})
+    inventory = scratch / 'inventory.json'
+    inventory.write_text(json.dumps({'assets': assets}, indent=2) + '\n')
+    from electric_case_factory import build, write_inline_bundles
+    manifest_path = write_inline_bundles(build(inventory), scratch / 'inline-bundles')
+    manifest = json.loads(manifest_path.read_text())
     if manifest.get('delivery_ready') is not False or len(manifest['cases']) != 6:
         raise ValueError('Six unselected conditional electric cases required')
-    if OUTPUT.exists():
-        raise ValueError('Fresh proof output under .runtime-work required')
-    OUTPUT.mkdir(parents=True)
+    output = scratch / 'attempts'
+    output.mkdir()
     env = dict(os.environ)
-    env['SCENARIO_PIPELINE_OUTPUT_ROOT'] = str(OUTPUT)
+    env['SCENARIO_PIPELINE_OUTPUT_ROOT'] = str(output)
     env['TMPDIR'] = str(ROOT / '.runtime-work/tmp')
     env['MPLCONFIGDIR'] = str(ROOT / '.runtime-work/matplotlib')
     env['PYTHONDONTWRITEBYTECODE'] = '1'
@@ -40,9 +63,9 @@ def main():
         if [name for name, _ in candidates] != ['primary', 'fallback1', 'fallback2', 'fallback3']:
             raise ValueError('Three exact electric fallbacks required')
         for candidate_id, row in candidates:
-            destination = OUTPUT / case_id.rsplit('__', 1)[-1] / candidate_id
+            destination = output / case_id.rsplit('__', 1)[-1] / candidate_id
             command = [sys.executable, '-B', str(ROOT / 'runtime.py'), 'offline',
-                       '--manifest', str(MANIFEST), '--case', case_id,
+                       '--manifest', str(manifest_path), '--case', case_id,
                        '--output', str(destination)]
             if candidate_id != 'primary':
                 command.extend(('--candidate', candidate_id))
@@ -67,7 +90,7 @@ def main():
             if (negative.returncode == 0 or
                     'Electric native_asset source/hash unavailable' not in negative.stderr):
                 raise ValueError('Missing-source negative failed: ' + case_id + '/' + candidate_id)
-            construction = MANIFEST.parent / row['construction']
+            construction = manifest_path.parent / row['construction']
             if digest(construction) != row['construction_sha256']:
                 raise ValueError('Conditional construction hash changed')
             proof = {'case_id': case_id, 'candidate_id': candidate_id,
@@ -82,8 +105,9 @@ def main():
     log = HERE / 'conditional-electric-fallback-offline.log'
     log.write_text('\n'.join(lines) + '\n')
     receipt = {'format': 'c230266-conditional-electric-fallback-cpu-v1',
-               'manifest_sha256': digest(MANIFEST), 'case_count': 6,
+               'manifest_sha256': digest(manifest_path), 'case_count': 6,
                'candidate_count': len(proofs), 'log_sha256': digest(log),
+               'fixture_kind': 'synthetic_cpu_diagnostic',
                'selected_for_delivery': False, 'physical_acceptance_claimed': False,
                'proofs': proofs}
     (HERE / 'conditional-electric-fallback-proof.json').write_text(
