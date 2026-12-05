@@ -115,11 +115,20 @@ class LiveMicrophone:
                 raise RuntimeError('Live microphone supplied no original samples')
             return self
         except BaseException:
+            self.abort()
+            raise
+
+    def abort(self):
+        """Stop a failed attempt without leaving a PCM writer behind."""
+        if self.process is not None:
             if self.process.poll() is None:
                 self.process.kill()
             self.process.wait(timeout=20)
+            self.process = None
+        if self.thread is not None:
             self.thread.join(timeout=20)
-            raise
+            if self.thread.is_alive():
+                raise RuntimeError('Original microphone copy did not stop')
 
     def mark_frame(self, video_frame, native_frame):
         if self.process is None or self.process.poll() is not None:

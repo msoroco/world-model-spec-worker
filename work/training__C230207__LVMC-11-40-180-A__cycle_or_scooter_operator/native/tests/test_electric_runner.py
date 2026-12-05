@@ -11,7 +11,8 @@ from electric_runner import (behavior_plan, selected_behavior_plan, selected_cas
                              check, electric_config,
                              execute,
                              electric_context, mounted_operator_plan,
-                             spawn_mounted_operator, verify_spawned_operator)
+                             spawn_mounted_operator, verify_spawned_operator,
+                             verify_capture_start, cleanup_native_attempt)
 
 
 class Actor:
@@ -21,6 +22,95 @@ class Actor:
 
 
 class ElectricRunnerTests(unittest.TestCase):
+    def test_cleanup_restores_world_after_capture_close_failure(self):
+        events = []
+
+        class FailedCapture:
+            def close(self, confirmed):
+                events.append(('close', confirmed))
+                raise RuntimeError('capture close failed')
+
+        class Encoder:
+            def poll(self):
+                return None
+
+            def kill(self):
+                events.append('kill encoder')
+
+            def wait(self):
+                events.append('wait encoder')
+
+        class Camera:
+            def stop(self):
+                events.append('stop camera')
+
+            def destroy(self):
+                events.append('destroy camera')
+
+        def restore(client, saved):
+            events.append('restore world')
+            return {'restored': True}
+
+        def seal(*args, **kwargs):
+            events.append('seal')
+
+        with self.assertRaisesRegex(RuntimeError, 'attempt cleanup failed'):
+            cleanup_native_attempt(FailedCapture(), {'overview': Encoder()},
+                                   [Camera()], True, object(), {}, False, {},
+                                   Path('/unused'), 'case', 'walk_cycle', restore, seal)
+        self.assertEqual(events, [('close', False), 'kill encoder', 'wait encoder',
+                                  'stop camera', 'destroy camera', 'restore world'])
+        events.clear()
+        cleanup_native_attempt(None, {}, [], True, object(), {}, True,
+                               {name: 0 for name in ('overview', 'approach',
+                                                      'reference_corner', 'driver_reference')},
+                               Path('/unused'), 'case', 'walk_cycle', restore, seal)
+        self.assertEqual(events, ['restore world', 'seal'])
+
+    def test_capture_start_rechecks_source_binding_and_actor_readbacks(self):
+        bicycle = Actor(17, 'vehicle.reviewed.escooter')
+        bicycle.attributes = {'role_name': 'c230207_reviewed_electric_subject'}
+        operator = Actor(18, 'walker.pedestrian.0001')
+        operator.attributes = {'role_name': 'c230207_dismounted_operator'}
+        operator.parent = None
+        current = {'machine_class': 'electric_scooter',
+                   'blueprint_id': bicycle.type_id,
+                   'review_source_sha256': {'asset.py': 'a' * 64},
+                   'review_sha256': 'b' * 64,
+                   'live_blueprint_verified': True}
+        spawned = {**current, 'native_actor_id': bicycle.id}
+        args = (object(), 'electric_scooter', {}, Path('/unused'), spawned,
+                bicycle, operator, 'c230207_dismounted_operator', 'walk_cycle', {})
+        with patch('electric_runner.bind_asset', return_value=current) as bind:
+            self.assertEqual(verify_capture_start(*args), current)
+            bind.assert_called_once()
+        with patch('electric_runner.bind_asset', return_value={
+                **current, 'review_source_sha256': {'asset.py': 'c' * 64}}):
+            with self.assertRaisesRegex(RuntimeError, 'binding changed before capture'):
+                verify_capture_start(*args)
+        bicycle.attributes['role_name'] = 'wrong'
+        with patch('electric_runner.bind_asset', return_value=current):
+            with self.assertRaisesRegex(RuntimeError, 'binding changed before capture'):
+                verify_capture_start(*args)
+        bicycle.attributes['role_name'] = 'c230207_reviewed_electric_subject'
+        operator.attributes['role_name'] = 'wrong'
+        with patch('electric_runner.bind_asset', return_value=current):
+            with self.assertRaisesRegex(RuntimeError, 'operator type, role or attachment'):
+                verify_capture_start(*args)
+        operator.attributes['role_name'] = 'c230207_mounted_operator'
+        operator.parent = bicycle
+        mounted_args = (*args[:7], 'c230207_mounted_operator', 'mounted_sidewalk',
+                        {'operator_mount_review': {'source_path': 'mount.json'}})
+        with patch('electric_runner.bind_asset', return_value=current), patch(
+                'electric_runner.mounted_operator_plan',
+                return_value={'source_path': 'mount.json'}):
+            self.assertEqual(verify_capture_start(*mounted_args), current)
+        with patch('electric_runner.bind_asset', return_value=current), patch(
+                'electric_runner.mounted_operator_plan',
+                return_value={'source_path': 'changed.json'}):
+            with self.assertRaisesRegex(RuntimeError, 'rider mount changed before capture'):
+                verify_capture_start(*mounted_args)
+
     def test_spawned_operator_type_role_and_attachment_readback(self):
         machine = Actor(17, 'vehicle.reviewed.escooter')
         for behavior, role, parent in (

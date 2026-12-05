@@ -13,11 +13,85 @@ ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE / 'native'))
 from electric_runner import (RiderPolicy, check, execute,
                              source_bound_blueprint, pedestrian_blueprint,
-                             post_spawn_pedestrian_actor)
+                             post_spawn_pedestrian_actor,
+                             pre_capture_source_bound_actors)
 from audio_source import LiveMicrophone
 
 
 class ElectricRunnerChecks(unittest.TestCase):
+    def test_failed_capture_aborts_live_microphone_and_copy_thread(self):
+        class RunningProcess:
+            def __init__(self):
+                self.killed = False
+                self.waited = False
+
+            def poll(self):
+                return -9 if self.killed else None
+
+            def kill(self):
+                self.killed = True
+
+            def wait(self, timeout=None):
+                self.waited = True
+                return -9
+
+        class CopyThread:
+            def __init__(self):
+                self.joined = False
+
+            def join(self, timeout=None):
+                self.joined = True
+
+            def is_alive(self):
+                return not self.joined
+
+        microphone = LiveMicrophone(ROOT / '.runtime-work', 'live-device', 72)
+        process, thread = RunningProcess(), CopyThread()
+        microphone.process, microphone.thread = process, thread
+        microphone.abort()
+        self.assertTrue(process.killed)
+        self.assertTrue(process.waited)
+        self.assertTrue(thread.joined)
+        self.assertIsNone(microphone.process)
+        microphone.abort()
+
+    def test_capture_start_rechecks_review_and_both_live_actors(self):
+        blueprint = type('Blueprint', (), {'id': 'walker.pedestrian.0001'})()
+        config = {'source_bound_blueprint_id': 'vehicle.custom.ebike',
+                  'pedestrian_blueprint_filter': 'walker.pedestrian.*'}
+        bicycle = type('Actor', (), {
+            'type_id': 'vehicle.custom.ebike',
+            'attributes': {'role_name': 'c230266_rider'}})()
+        pedestrian = type('Actor', (), {
+            'type_id': blueprint.id,
+            'attributes': {'role_name': 'c230266_pedestrian_reference'},
+            'parent': None})()
+        with patch('electric_runner.check') as checked, patch(
+                'electric_runner.capture_review_required') as reviewed, patch(
+                'electric_runner.source_bound_blueprint') as device_bp, patch(
+                'electric_runner.pedestrian_blueprint', return_value=blueprint):
+            self.assertEqual(pre_capture_source_bound_actors(
+                object(), config, bicycle, pedestrian), (bicycle, pedestrian))
+            self.assertGreaterEqual(checked.call_count, 1)
+            self.assertGreaterEqual(reviewed.call_count, 1)
+            device_bp.assert_called_once()
+        with patch('electric_runner.check'), patch(
+                'electric_runner.capture_review_required',
+                side_effect=ValueError('Original electric source changed during capture preflight')):
+            with self.assertRaisesRegex(ValueError, 'source changed'):
+                pre_capture_source_bound_actors(object(), config, bicycle, pedestrian)
+        with patch('electric_runner.check'), patch(
+                'electric_runner.capture_review_required'), patch(
+                'electric_runner.source_bound_blueprint'), patch(
+                'electric_runner.pedestrian_blueprint', return_value=blueprint):
+            bicycle.attributes['role_name'] = 'wrong'
+            with self.assertRaisesRegex(RuntimeError, 'electric actor type or role'):
+                pre_capture_source_bound_actors(object(), config, bicycle, pedestrian)
+            bicycle.attributes['role_name'] = 'c230266_rider'
+            pedestrian.parent = bicycle
+            with self.assertRaisesRegex(RuntimeError, 'pedestrian type, role or attachment'):
+                pre_capture_source_bound_actors(object(), config, bicycle, pedestrian)
+
     def test_failed_live_microphone_start_reaps_process_and_copy_thread(self):
         class ExitedProcess:
             def __init__(self):

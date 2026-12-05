@@ -273,6 +273,17 @@ def post_spawn_pedestrian_actor(actor, blueprint):
     return actor
 
 
+def pre_capture_source_bound_actors(library, config, bicycle, pedestrian):
+    """Recheck reviewed bytes and both live actors after recorder startup."""
+    check(config)
+    capture_review_required(config)
+    source_bound_blueprint(library, config)
+    post_spawn_source_bound_actor(bicycle, config)
+    pedestrian_bp = pedestrian_blueprint(library, config['pedestrian_blueprint_filter'])
+    post_spawn_pedestrian_actor(pedestrian, pedestrian_bp)
+    return bicycle, pedestrian
+
+
 class RiderPolicy:
     def __init__(self, config):
         self.signal_frame = config['signal_frame']
@@ -385,6 +396,7 @@ def execute(config, output_dir, host, port):
                 str(output/(name+'.mkv'))],stdin=subprocess.PIPE,
                 stderr=subprocess.PIPE)
         microphone=LiveMicrophone(output,microphone_device,pedestrian.id).start()
+        pre_capture_source_bound_actors(library, config, bicycle, pedestrian)
         policy=RiderPolicy(config)
         capture=PipelineCapture(client,bicycle,output,config['case_id'],
                                 required_observations=[])
@@ -474,8 +486,12 @@ def execute(config, output_dir, host, port):
                 'original_audio_recorded':True,
                 'physical_and_legal_observation':False}
     finally:
-        if microphone is not None and microphone.process is not None:
-            microphone.process.kill();microphone.process.wait()
+        microphone_cleanup_error = None
+        if microphone is not None:
+            try:
+                microphone.abort()
+            except Exception as error:
+                microphone_cleanup_error = error
         if capture is not None:capture.close(confirmed=False)
         for encoder in encoders.values():
             if encoder.poll() is None:encoder.kill();encoder.wait()
@@ -492,6 +508,8 @@ def execute(config, output_dir, host, port):
                              encoder_exit_codes=encoder_exits,
                              context={'case_id':config['case_id']})
                 record_native_exit(output)
+        if microphone_cleanup_error is not None:
+            raise microphone_cleanup_error
 
 
 def main():
