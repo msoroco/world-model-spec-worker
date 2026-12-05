@@ -492,6 +492,13 @@ def check_original_microphone(attempt, result, actors):
         raise ValueError('Original electric microphone frame participant or Native clock differs')
     raw = load_pcm(attempt, metadata)
     samples = struct.unpack('<' + 'h' * (len(raw) // 2), raw)
+    # The first chunk timestamp is recorded when its 8192-byte read completes.
+    # Allow one chunk of clock uncertainty when joining the final Native frame.
+    chunk_ns = 8192 * 1_000_000_000 // (RATE * 2)
+    last_sample_ns = (metadata['first_chunk_monotonic_ns'] - chunk_ns +
+                      len(samples) * 1_000_000_000 // RATE)
+    if frames[-1]['monotonic_ns'] > last_sample_ns + chunk_ns:
+        raise ValueError('Original electric microphone samples do not cover final Native frame')
     window = RATE // 20
     first_window = None
     for offset in range(0, len(samples) - window + 1, window):

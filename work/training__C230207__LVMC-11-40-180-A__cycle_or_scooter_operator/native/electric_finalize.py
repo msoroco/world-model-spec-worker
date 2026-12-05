@@ -200,11 +200,13 @@ def validate_electric_recording(attempt):
         if provenance.get('diagnostic_fixture') is False and behavior == 'mounted_sidewalk' and (
                 row.get('operator_actor_id') == row.get('rider_actor_id') or
                 row.get('operator_parent_actor_id') != row.get('rider_actor_id') or
+                row.get('mounted_posture') != 'mounted' or
                 row.get('operator_attachment_verified') is not True):
             raise ValueError('Original electric mounted operator attachment source differs')
         if provenance.get('diagnostic_fixture') is False and behavior == 'walk_cycle' and (
                 row.get('operator_actor_id') == row.get('rider_actor_id') or
                 row.get('operator_parent_actor_id') is not None or
+                row.get('mounted_posture') != 'dismounted' or
                 row.get('operator_attachment_verified') is not False):
             raise ValueError('Original electric walking operator attachment source differs')
         count += 1

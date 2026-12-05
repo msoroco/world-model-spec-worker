@@ -17,6 +17,7 @@ from electric_runner import (CAMERAS, behavior_plan, selected_behavior_plan, sel
                              verify_capture_start, verify_capture_end,
                              verify_camera_image, verify_native_tick,
                              verify_encoded_camera,
+                             operator_posture_from_readback,
                              cleanup_native_attempt)
 from electric_runner import (actor_extent_readback, device_bbox_center_readback,
                              operator_extent_readback)
@@ -29,6 +30,21 @@ class Actor:
 
 
 class ElectricRunnerTests(unittest.TestCase):
+    def test_original_posture_uses_native_parent_readback(self):
+        bicycle = Actor(17, 'vehicle.bicycle')
+        operator = Actor(18, 'walker.pedestrian.0001')
+        operator.parent = bicycle
+        self.assertEqual(operator_posture_from_readback(operator, bicycle),
+                         ('mounted', 17))
+        operator.parent = None
+        self.assertEqual(operator_posture_from_readback(operator, bicycle),
+                         ('dismounted', None))
+        operator.parent = Actor(19, 'vehicle.other')
+        with self.assertRaisesRegex(RuntimeError, 'attachment readback differs'):
+            operator_posture_from_readback(operator, bicycle)
+        with self.assertRaisesRegex(RuntimeError, 'attachment readback missing'):
+            operator_posture_from_readback(None, bicycle)
+
     def test_original_native_clock_requires_contiguous_20hz_frames(self):
         first_frame, first_elapsed, relative = verify_native_tick(
             100, 85.0, 0, None, None)

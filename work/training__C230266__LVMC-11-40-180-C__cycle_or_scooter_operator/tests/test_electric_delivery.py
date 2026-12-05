@@ -152,7 +152,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         self.save()
 
     def save(self):
-        pcm = bytearray(480000)
+        pcm = bytearray(512000)
         if self.config['target_request']['signal_requested']:
             tone = (0, 7071, 10000, 7071, 0, -7071, -10000, -7071)
             pcm[100 * 800:101 * 800] = struct.pack('<' + 'h' * 400,
@@ -569,7 +569,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
             self.check()
 
     def test_rejects_rehashed_silent_pcm_with_saved_signal(self):
-        pcm = bytes(480000)
+        pcm = bytes(512000)
         (self.root / 'pedestrian-microphone.s16le').write_bytes(pcm)
         path = self.root / 'pedestrian-microphone.json'
         metadata = json.loads(path.read_text())
@@ -651,7 +651,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                       (self.root / 'pedestrian-microphone-frames.jsonl').read_text().splitlines()]
         for window in (40, 130):
             with self.subTest(window=window):
-                pcm = bytearray(480000)
+                pcm = bytearray(512000)
                 pcm[window * 800:(window + 1) * 800] = struct.pack('<h', 10000) * 400
                 pcm_path.write_bytes(pcm)
                 metadata = json.loads(metadata_path.read_text())
@@ -766,6 +766,18 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         metadata['pcm_sha256'] = hashlib.sha256(pcm).hexdigest()
         write_json(path, metadata)
         with self.assertRaisesRegex(ValueError, 'shorter than 600 frames'):
+            self.check()
+
+    def test_rejects_pcm_ending_before_final_native_frame(self):
+        pcm_path = self.root / 'pedestrian-microphone.s16le'
+        pcm = pcm_path.read_bytes()[:480000]
+        pcm_path.write_bytes(pcm)
+        metadata_path = self.root / 'pedestrian-microphone.json'
+        metadata = json.loads(metadata_path.read_text())
+        metadata['pcm_bytes'] = len(pcm)
+        metadata['pcm_sha256'] = hashlib.sha256(pcm).hexdigest()
+        write_json(metadata_path, metadata)
+        with self.assertRaisesRegex(ValueError, 'do not cover final Native frame'):
             self.check()
 
     def test_rejects_requested_pause_without_native_stop(self):

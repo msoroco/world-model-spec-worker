@@ -242,6 +242,25 @@ def check_operator_association(observed, context, behavior):
                 'Original mounted electric operator detached from device')
 
 
+def check_observed_behavior(observed, behavior):
+    """Bind the planned riding or walking branch to saved moving sidewalk poses."""
+    total = observed.get('moving_sidewalk_frames')
+    mounted = observed.get('mounted_moving_sidewalk_frames')
+    walking = observed.get('dismounted_moving_sidewalk_frames')
+    require(all(type(value) is int and 0 <= value <= 600
+                for value in (total, mounted, walking)) and total > 0 and
+            mounted + walking == total,
+            'Original electric moving sidewalk posture source incomplete')
+    if behavior == 'mounted_sidewalk':
+        require(mounted == total and walking == 0,
+                'Original electric mounted behavior not observed')
+    elif behavior == 'walk_cycle':
+        require(walking == total and mounted == 0,
+                'Original electric walking behavior not observed')
+    else:
+        raise ValueError('Original electric controlled behavior differs')
+
+
 def check_mounted_pose_geometry(poses, context):
     """Join every saved operator position to the reviewed rigid mount offset."""
     mount = context.get('operator_mount_review', {})
@@ -396,6 +415,7 @@ def audit(attempt, case):
                        paths['video_frames.jsonl'])
     require(observed['sidewalk_occupied_frames'] > 0,
             'Original electric sidewalk occupancy source absent')
+    check_observed_behavior(observed, behavior)
     check_operator_association(observed, context, behavior)
     trace = [json.loads(line) for line in paths['trace.jsonl'].read_text().splitlines()]
     poses = [json.loads(line) for line in paths['bicycle-poses.jsonl'].read_text().splitlines()]

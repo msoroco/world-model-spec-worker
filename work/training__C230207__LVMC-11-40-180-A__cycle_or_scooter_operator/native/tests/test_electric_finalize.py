@@ -243,6 +243,7 @@ class ElectricFinalizeTests(unittest.TestCase):
                         operator_blueprint_id='walker.pedestrian.0001',
                         operator_role_name='c230207_mounted_operator',
                         operator_parent_actor_id=42,
+                        mounted_posture='mounted',
                         operator_attachment_verified=True,
                         operator_xy_m=[0, 0],
                         operator_z_m=1.0,
@@ -344,6 +345,7 @@ class ElectricFinalizeTests(unittest.TestCase):
             validate_electric_recording(self.root)
         self.row['operator_actor_id'] = 43
         for field, value in (('operator_parent_actor_id', 99),
+                             ('mounted_posture', 'unverified'),
                              ('operator_attachment_verified', False)):
             with self.subTest(field=field):
                 self.write_sources()
@@ -367,6 +369,7 @@ class ElectricFinalizeTests(unittest.TestCase):
         self.row.update(controlled_behavior='walk_cycle',
                         operator_role_name='c230207_dismounted_operator',
                         operator_parent_actor_id=None,
+                        mounted_posture='dismounted',
                         operator_attachment_verified=False)
         self.write_sources()
         self.assertEqual(validate_electric_recording(self.root)['operator_actor_id'], 43)
@@ -379,6 +382,12 @@ class ElectricFinalizeTests(unittest.TestCase):
         poses = self.root / 'bicycle-poses.jsonl'
         rows = poses.read_text().splitlines()
         rows[311] = json.dumps({**self.row, 'operator_parent_actor_id': 42})
+        poses.write_text('\n'.join(rows) + '\n')
+        with self.assertRaisesRegex(ValueError, 'walking operator attachment source'):
+            validate_electric_recording(self.root)
+        self.write_sources()
+        rows = poses.read_text().splitlines()
+        rows[311] = json.dumps({**self.row, 'mounted_posture': 'unverified'})
         poses.write_text('\n'.join(rows) + '\n')
         with self.assertRaisesRegex(ValueError, 'walking operator attachment source'):
             validate_electric_recording(self.root)

@@ -184,6 +184,19 @@ def verify_spawned_operator(actor, role_name, behavior, bicycle):
     return actor
 
 
+def operator_posture_from_readback(actor, bicycle):
+    """Record structural attachment from Native, leaving visual review separate."""
+    if actor is None or type(getattr(bicycle, 'id', None)) is not int or bicycle.id <= 0:
+        raise RuntimeError('Original electric operator attachment readback missing')
+    parent = getattr(actor, 'parent', None)
+    if parent is None:
+        return 'dismounted', None
+    parent_id = getattr(parent, 'id', None)
+    if type(parent_id) is int and parent_id == bicycle.id:
+        return 'mounted', parent_id
+    raise RuntimeError('Original electric operator attachment readback differs')
+
+
 def verify_spawned_device(actor, blueprint_id):
     """Require the reviewed electric device to remain the same unattached actor."""
     if (actor is None or actor.type_id != blueprint_id or
@@ -482,6 +495,7 @@ def execute(output_dir, host, port, behavior):
                 native_frame = world.tick()
                 verify_spawned_device(bicycle, spawned_bound['blueprint_id'])
                 verify_spawned_operator(operator, role_name, behavior, bicycle)
+                posture, operator_parent_id = operator_posture_from_readback(operator, bicycle)
                 native_snapshot = world.get_snapshot()
                 if native_snapshot.frame != native_frame:
                     raise RuntimeError('Native frame/snapshot identity differs')
@@ -520,14 +534,14 @@ def execute(output_dir, host, port, behavior):
                     'rider_actor_id': bicycle.id, 'rider_blueprint_id': bicycle.type_id,
                     'rider_role_name': getattr(bicycle, 'attributes', {}).get('role_name'),
                     'rider_parent_actor_id': getattr(getattr(bicycle, 'parent', None), 'id', None),
-                    'mounted_posture': 'unverified', 'machine_class': machine_class,
+                    'mounted_posture': posture, 'machine_class': machine_class,
                     'electric_asset_blueprint_id': spawned_bound['blueprint_id'],
                     'controlled_behavior': behavior,
                     'operator_actor_id': operator.id if operator is not None else None,
                     'operator_blueprint_id': operator.type_id if operator is not None else None,
                     'operator_role_name': getattr(operator, 'attributes', {}).get('role_name'),
-                    'operator_parent_actor_id': getattr(getattr(operator, 'parent', None), 'id', None),
-                    'operator_attachment_verified': behavior == 'mounted_sidewalk',
+                    'operator_parent_actor_id': operator_parent_id,
+                    'operator_attachment_verified': posture == 'mounted',
                     'operator_xy_m': [operator_transform.location.x, operator_transform.location.y]
                     if operator_transform is not None else None,
                     'operator_z_m': operator_transform.location.z

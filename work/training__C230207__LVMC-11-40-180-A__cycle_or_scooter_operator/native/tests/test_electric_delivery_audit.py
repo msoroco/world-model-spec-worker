@@ -5,6 +5,7 @@ import xml.etree.ElementTree as ET
 from electric_delivery_audit import (ASSIGNMENT, case_identity,
                                      check_candidate_source,
                                      check_mounted_pose_geometry,
+                                     check_observed_behavior,
                                      check_original_device_footprint,
                                      check_original_operator_footprint,
                                      check_original_sidewalk_source,
@@ -283,6 +284,27 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
                     ValueError, 'left planned device association'):
                 check_operator_association(observed, {
                     'dismounted_association_max_separation_m': limit}, 'walk_cycle')
+
+    def test_moving_sidewalk_posture_matches_planned_behavior(self):
+        mounted = {'moving_sidewalk_frames': 120,
+                   'mounted_moving_sidewalk_frames': 120,
+                   'dismounted_moving_sidewalk_frames': 0}
+        walking = {'moving_sidewalk_frames': 120,
+                   'mounted_moving_sidewalk_frames': 0,
+                   'dismounted_moving_sidewalk_frames': 120}
+        self.assertIsNone(check_observed_behavior(mounted, 'mounted_sidewalk'))
+        self.assertIsNone(check_observed_behavior(walking, 'walk_cycle'))
+        with self.assertRaisesRegex(ValueError, 'mounted behavior not observed'):
+            check_observed_behavior(walking, 'mounted_sidewalk')
+        with self.assertRaisesRegex(ValueError, 'walking behavior not observed'):
+            check_observed_behavior(mounted, 'walk_cycle')
+        for changed in ({'moving_sidewalk_frames': 0},
+                        {'mounted_moving_sidewalk_frames': 119},
+                        {'dismounted_moving_sidewalk_frames': True},
+                        {'dismounted_moving_sidewalk_frames': None}):
+            with self.subTest(changed=changed), self.assertRaisesRegex(
+                    ValueError, 'posture source incomplete'):
+                check_observed_behavior({**mounted, **changed}, 'mounted_sidewalk')
 
     def test_mounted_operator_must_stay_near_reviewed_mount(self):
         context = {'operator_mount_review': {'offset_xyz_m': [0.5, 0.1, 1.0]}}
