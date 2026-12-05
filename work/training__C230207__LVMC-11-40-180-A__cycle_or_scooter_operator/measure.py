@@ -18,25 +18,45 @@ def inside(point, polygon):
     return found
 
 
+def valid_polygon(polygon):
+    if not isinstance(polygon, list) or len(polygon) < 3:
+        return False
+    if not all(isinstance(point, (list, tuple)) and len(point) == 2 and
+               all(type(value) in (int, float) and math.isfinite(value)
+                   for value in point) for point in polygon):
+        return False
+    twice_area = sum(polygon[i][0] * polygon[i - 1][1] -
+                     polygon[i - 1][0] * polygon[i][1]
+                     for i in range(len(polygon)))
+    return math.isfinite(twice_area) and abs(twice_area) > 1e-6
+
+
 def measure(poses_path, context_path, frame_map_path):
     rows = [json.loads(line) for line in Path(poses_path).read_text().splitlines()]
     mapping = [json.loads(line) for line in Path(frame_map_path).read_text().splitlines()]
     context = json.loads(Path(context_path).read_text())
     if len(rows) != 600 or len(mapping) != 600 or [r['video_frame'] for r in rows] != list(range(600)):
         raise ValueError('missing original 600-frame source')
-    if not all(rows[i]['native_frame'] < rows[i + 1]['native_frame'] for i in range(599)):
-        raise ValueError('nonmonotonic Native frame identity')
-    if not all(abs(r['time_s'] - i / 20) < .005 for i, r in enumerate(rows)):
+    if (any(type(row.get('native_frame')) is not int for row in rows) or
+            not all(rows[i + 1]['native_frame'] == rows[i]['native_frame'] + 1
+                    for i in range(599))):
+        raise ValueError('nonconsecutive Native frame identity')
+    if not all(type(r.get('time_s')) in (int, float) and
+               math.isfinite(r['time_s']) and
+               abs(r['time_s'] - i / 20) < .005 for i, r in enumerate(rows)):
         raise ValueError('missing original 20 Hz timing')
     for row, frame in zip(rows, mapping):
-        if row['native_frame'] != frame.get('native_frame') or abs(row['time_s'] - frame.get('time_s', -999)) > .005:
+        if (row['native_frame'] != frame.get('native_frame') or
+                type(frame.get('time_s')) not in (int, float) or
+                not math.isfinite(frame['time_s']) or
+                abs(row['time_s'] - frame['time_s']) > .005):
             raise ValueError('pose/frame map source join failed')
         cameras = frame.get('camera_native_frames', {})
         if set(cameras) != {'overview', 'approach', 'reference_corner', 'driver_reference'} or any(v != row['native_frame'] for v in cameras.values()):
             raise ValueError('four source camera frame join failed')
     if context.get('street_name') != 'Fremont Street' or context.get('west_boundary') != 'Main Street' or context.get('east_boundary') != 'Seventh Street':
         raise ValueError('named segment source missing')
-    if not context.get('native_sidewalk_survey') or not context.get('sidewalk_xy_m'):
+    if not context.get('native_sidewalk_survey') or not valid_polygon(context.get('sidewalk_xy_m')):
         raise ValueError('Native sidewalk geometry source missing')
     if context.get('sign_text') != SIGN or context.get('sign_id') != '100' or not context.get('native_sign_survey'):
         raise ValueError('posted three-class sign source missing')

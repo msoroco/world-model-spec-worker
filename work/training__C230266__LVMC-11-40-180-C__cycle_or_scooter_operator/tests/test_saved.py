@@ -59,6 +59,43 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
 
 
 class SavedSidewalkSource(unittest.TestCase):
+    def test_original_frame_continuity_and_extent(self):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:
+            root=Path(temp)
+            write_fixture(root)
+            actors_path=root/'sidewalk-actors.jsonl'
+            original=actors_path.read_text().splitlines()
+            changed=list(original)
+            row=json.loads(changed[311])
+            row['rider_bbox_extent_xyz_m'][0]=-0.1
+            changed[311]=json.dumps(row)
+            actors_path.write_text('\n'.join(changed)+'\n')
+            with self.assertRaisesRegex(ValueError,'participant extent invalid'):
+                measure(root)
+            actors_path.write_text('\n'.join(original)+'\n')
+            paths=[root/name for name in ('sidewalk-actors.jsonl','video_frames.jsonl',
+                                          'pedestrian-microphone-frames.jsonl')]
+            for path in paths:
+                rows=path.read_text().splitlines()
+                for index in range(311,len(rows)):
+                    row=json.loads(rows[index])
+                    row['native_frame']+=1
+                    if 'camera_native_frames' in row:
+                        row['camera_native_frames']={name:row['native_frame']
+                                                     for name in NAMES}
+                    rows[index]=json.dumps(row)
+                path.write_text('\n'.join(rows)+'\n')
+            path=root/'camera-frames.jsonl'
+            images=path.read_text().splitlines()
+            for index in range(311*4,len(images)):
+                row=json.loads(images[index])
+                row['native_frame']+=1
+                images[index]=json.dumps(row)
+            path.write_text('\n'.join(images)+'\n')
+            with self.assertRaisesRegex(ValueError,'frame/time/camera continuity differs'):
+                measure(root)
+
     def test_original_microphone_participant_binding(self):
         SCRATCH.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:

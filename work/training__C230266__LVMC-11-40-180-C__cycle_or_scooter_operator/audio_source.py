@@ -47,6 +47,11 @@ def validate_source(output, expected_frames=600):
     if len(pcm) != metadata.get('pcm_bytes') or len(pcm) % BYTES_PER_SAMPLE:
         raise ValueError('Original microphone sample count differs')
     rows = [json.loads(line) for line in (output / 'pedestrian-microphone-frames.jsonl').read_text().splitlines()]
+    if (type(metadata.get('start_monotonic_ns')) is not int or
+            type(metadata.get('first_chunk_monotonic_ns')) is not int or
+            any(type(r.get(key)) is not int for r in rows
+                for key in ('video_frame', 'native_frame', 'monotonic_ns'))):
+        raise ValueError('Original microphone integer clock/frame source missing')
     if len(rows) != expected_frames or [r['video_frame'] for r in rows] != list(range(expected_frames)):
         raise ValueError('Original microphone frame map incomplete')
     if any(r['monotonic_ns'] <= 0 or r['native_frame'] <= 0 for r in rows):

@@ -58,7 +58,9 @@ class FakeWorld:
 
 class NativeDraft(unittest.TestCase):
     def test_mounted_source_requires_actor_and_parent_on_every_frame(self):
-        with tempfile.TemporaryDirectory() as directory:
+        scratch = Path(__file__).resolve().parents[3] / '.runtime-work'
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as directory:
             base = Path(directory)
             poses, context, frames = (base / name for name in
                 ('poses.jsonl', 'context.json', 'frames.jsonl'))
@@ -100,6 +102,42 @@ class NativeDraft(unittest.TestCase):
             save()
             self.assertTrue(measure(poses, context, frames)[
                 'mounted_operator_attachment_source_complete'])
+            rows[311]['native_frame'] += 1
+            maps[311]['native_frame'] += 1
+            maps[311]['camera_native_frames'] = {
+                name: maps[311]['native_frame'] for name in maps[311]['camera_native_frames']}
+            save()
+            with self.assertRaisesRegex(ValueError, 'nonconsecutive Native frame'):
+                measure(poses, context, frames)
+            rows[311]['native_frame'] -= 1
+            maps[311]['native_frame'] -= 1
+            maps[311]['camera_native_frames'] = {
+                name: maps[311]['native_frame'] for name in maps[311]['camera_native_frames']}
+            for bad_time in (float('nan'), True):
+                with self.subTest(time_s=bad_time):
+                    rows[311]['time_s'] = bad_time
+                    save()
+                    with self.assertRaisesRegex(ValueError, '20 Hz timing'):
+                        measure(poses, context, frames)
+            rows[311]['time_s'] = 311 / 20
+            maps[311]['time_s'] = float('inf')
+            save()
+            with self.assertRaisesRegex(ValueError, 'pose/frame map source join'):
+                measure(poses, context, frames)
+            maps[311]['time_s'] = 311 / 20
+            save()
+            original_polygon = source['sidewalk_xy_m']
+            for polygon in (None, [[0, 0], [1, 1]],
+                            [[0, 0], [1, 1], [2, 2]],
+                            [[0, 0], [1, float('nan')], [1, 0]],
+                            [[0, 0], [True, 1], [1, 0]]):
+                with self.subTest(polygon=polygon):
+                    source['sidewalk_xy_m'] = polygon
+                    context.write_text(json.dumps(source) + '\n')
+                    with self.assertRaisesRegex(ValueError,
+                                                'Native sidewalk geometry source missing'):
+                        measure(poses, context, frames)
+            source['sidewalk_xy_m'] = original_polygon
             source.pop('mounted_operator_attachment_verified')
             context.write_text(json.dumps(source) + '\n')
             with self.assertRaisesRegex(ValueError, 'mounted operator attachment source missing'):

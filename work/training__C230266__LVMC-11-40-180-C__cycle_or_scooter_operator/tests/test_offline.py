@@ -206,6 +206,24 @@ class SidewalkOffline(unittest.TestCase):
                 json.dumps({'video_frame':0,'native_frame':100,'monotonic_ns':3})+'\n'+
                 json.dumps({'video_frame':1,'native_frame':101,'monotonic_ns':4})+'\n')
             self.assertEqual(validate_source(output,expected_frames=2)['frames'],2)
+            frame_path = output/'pedestrian-microphone-frames.jsonl'
+            original_rows = [json.loads(line) for line in frame_path.read_text().splitlines()]
+            for key, value in (('video_frame', True),
+                               ('native_frame', 101.0),
+                               ('monotonic_ns', float('nan'))):
+                with self.subTest(key=key):
+                    changed = [dict(row) for row in original_rows]
+                    changed[1][key] = value
+                    frame_path.write_text(''.join(json.dumps(row)+'\n' for row in changed))
+                    with self.assertRaisesRegex(ValueError,'integer clock/frame source missing'):
+                        validate_source(output,expected_frames=2)
+            frame_path.write_text(''.join(json.dumps(row)+'\n' for row in original_rows))
+            metadata['first_chunk_monotonic_ns'] = 2.0
+            (output/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
+            with self.assertRaisesRegex(ValueError,'integer clock/frame source missing'):
+                validate_source(output,expected_frames=2)
+            metadata['first_chunk_monotonic_ns'] = 2
+            (output/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
             pcm.write_bytes(b'\x00\x00\x41\x00')
             with self.assertRaisesRegex(ValueError,'bytes changed'):
                 validate_source(output,expected_frames=2)
