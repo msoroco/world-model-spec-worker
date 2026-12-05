@@ -1,0 +1,106 @@
+"""Build four conditional short-capture drafts for tour_bus_below.
+
+Outputs are diagnostic scratch under .runtime-work. The selected manifest is
+untouched until the public and saved-delivery chains can be proved.
+"""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+
+WORK = Path(__file__).resolve().parent
+CASE = WORK.name + '__tour_bus_below'
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def replace_once(value, old, new):
+    if value.count(old) != 1:
+        raise ValueError('Expected one source expression: ' + old)
+    return value.replace(old, new)
+
+
+def build(output):
+    output = Path(output).resolve()
+    if '.runtime-work' not in output.parts:
+        raise ValueError('Draft destination must be under .runtime-work')
+    output.mkdir(parents=True, exist_ok=True)
+    proposal = json.loads((WORK / 'short-parking-history-proposal.json').read_text())
+    source_manifest = json.loads((WORK / 'execution-manifest.json').read_text())
+    source_case = next(c for c in source_manifest['cases'] if c['case_id'] == CASE)
+    rows = [r for r in proposal['rows'] if r['case_id'] == CASE]
+    if len(rows) != 4:
+        raise ValueError('Expected four exact tour-bus candidates')
+    entry = dict(source_case)
+    candidates = []
+    for row in rows:
+        source = WORK / row['source_construction']
+        if sha(source) != row['source_construction_sha256']:
+            raise ValueError('Source construction changed')
+        construction = json.loads(source.read_text())
+        for item in construction['files']:
+            name = item['path']
+            if name == 'config.json':
+                item['content'] = json.dumps(row['proposed_config'], indent=2) + '\n'
+            elif name == 'exception_duration.py':
+                content = item['content']
+                content = replace_once(content,
+                    '    intervals = duration * RATE_HZ\n',
+                    "    assumption = case.get('parking_history_assumption')\n"
+                    "    if not isinstance(assumption, dict) or not assumption.get('statement') or not assumption.get('conditions'):\n"
+                    "        raise ValueError('Missing conditional prior parking history')\n"
+                    "    prior = Decimal(str(assumption['prior_elapsed_s']))\n"
+                    "    recorded = Decimal(str(case['recorded_stationary_duration_s']))\n"
+                    "    if not prior.is_finite() or prior < 0 or not recorded.is_finite() or recorded <= 0 or prior + recorded != duration:\n"
+                    "        raise ValueError('Assumed and recorded parking time differ from target')\n"
+                    '    intervals = recorded * RATE_HZ\n')
+                item['content'] = content
+            elif name in ('runner.py', 'finalize_selected.py'):
+                content = item['content']
+                if name == 'runner.py':
+                    content = replace_once(content,
+                        "        'requested_stationary_duration_s': cfg['requested_stationary_duration_s']},",
+                        "        'requested_stationary_duration_s': cfg['requested_stationary_duration_s'],\n"
+                        "        'recorded_stationary_duration_s': cfg['recorded_stationary_duration_s'],\n"
+                        "        'parking_history_assumption': cfg['parking_history_assumption']},")
+                else:
+                    content = replace_once(content,
+                        "        'requested_stationary_duration_s':config.get('requested_stationary_duration_s')},",
+                        "        'requested_stationary_duration_s':config.get('requested_stationary_duration_s'),\n"
+                        "        'recorded_stationary_duration_s':config.get('recorded_stationary_duration_s'),\n"
+                        "        'parking_history_assumption':config.get('parking_history_assumption')},")
+                item['content'] = content
+            elif name == 'tests/test_selected.py':
+                item['content'] = replace_once(item['content'],
+                                                "self.assertEqual(result['frames'],36120)",
+                                                "self.assertEqual(result['frames'],600)")
+        relative = 'tour_bus_below/' + row['candidate_id'] + '/construction.json'
+        target = output / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(construction, indent=2) + '\n')
+        if row['candidate_id'] == 'primary':
+            entry['construction'] = relative
+            entry['construction_sha256'] = sha(target)
+        else:
+            candidate = next(c for c in source_case['candidates']
+                             if c['id'] == row['candidate_id'])
+            candidate = dict(candidate, construction=relative,
+                             construction_sha256=sha(target))
+            candidates.append(candidate)
+    entry['candidates'] = candidates
+    manifest = dict(source_manifest, cases=[entry])
+    manifest_path = output / 'draft-manifest.json'
+    manifest_path.write_text(json.dumps(manifest, indent=2) + '\n')
+    return {'case_id': CASE, 'manifest': str(manifest_path),
+            'manifest_sha256': sha(manifest_path),
+            'candidate_count': 4, 'scope': 'conditional offline draft, unselected'}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--output', required=True)
+    print(json.dumps(build(parser.parse_args().output), sort_keys=True))
