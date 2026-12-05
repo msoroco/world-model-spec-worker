@@ -127,6 +127,7 @@ def check(config):
 def capture_review_required(config):
     """Require both reviewed source receipts for an original Native attempt."""
     source_bytes = {}
+    checked_sources = []
     for key in ('electric_source_inventory', 'electric_source_review'):
         if not config.get(key + '_path') or not config.get(key + '_sha256'):
             raise ValueError('Original electric source inventory and review required for Native capture')
@@ -137,6 +138,7 @@ def capture_review_required(config):
         source_bytes[key] = path.read_bytes()
         if hashlib.sha256(source_bytes[key]).hexdigest() != config[key + '_sha256']:
             raise ValueError('Original electric source inventory/review changed: ' + key)
+        checked_sources.append((path, config[key + '_sha256']))
     inventory = json.loads(source_bytes['electric_source_inventory'])
     review = json.loads(source_bytes['electric_source_review'])
     if not isinstance(inventory, dict) or not isinstance(review, dict):
@@ -182,13 +184,18 @@ def capture_review_required(config):
         refs = row.get('source_sha256')
         if not isinstance(findings, dict) or not isinstance(refs, dict):
             raise ValueError('Original electric source findings required')
+        class_bytes = {}
         for prefix in ('native_asset', 'legal_class', 'device_type', 'motor_power'):
             source = asset.get(prefix + '_source')
             expected = asset.get(prefix + '_sha256')
             if (not isinstance(source, str) or not Path(source).is_file() or
-                    not isinstance(expected, str) or refs.get(prefix) != expected or
-                    hashlib.sha256(Path(source).read_bytes()).hexdigest() != expected):
+                    not isinstance(expected, str) or refs.get(prefix) != expected):
                 raise ValueError('Original electric review source changed: ' + prefix)
+            source_path = Path(source)
+            class_bytes[prefix] = source_path.read_bytes()
+            if hashlib.sha256(class_bytes[prefix]).hexdigest() != expected:
+                raise ValueError('Original electric review source changed: ' + prefix)
+            checked_sources.append((source_path, expected))
         for prefix in ('legal_class', 'device_type', 'motor_power'):
             finding = findings.get(prefix)
             if (not isinstance(finding, dict) or
@@ -196,22 +203,29 @@ def capture_review_required(config):
                     len(finding['excerpt']) < 8 or
                     not isinstance(finding.get('finding'), str) or
                     not finding['finding'].strip() or
-                    finding['excerpt'].encode('utf-8') not in
-                    Path(asset[prefix + '_source']).read_bytes()):
+                    finding['excerpt'].encode('utf-8') not in class_bytes[prefix]):
                 raise ValueError('Original electric source finding not bound: ' + prefix)
         registration = row.get('native_blueprint_registration')
         if (not isinstance(registration, dict) or
                 not isinstance(registration.get('source'), str) or
                 not Path(registration['source']).is_file() or
-                hashlib.sha256(Path(registration['source']).read_bytes()).hexdigest() !=
-                registration.get('sha256')):
+                not isinstance(registration.get('sha256'), str)):
             raise ValueError('Original electric Native registration source missing')
-        declaration = json.loads(Path(registration['source']).read_text())
-        if (declaration.get('format') != 'c230266-native-blueprint-registration-v1' or
+        registration_path = Path(registration['source'])
+        registration_bytes = registration_path.read_bytes()
+        if hashlib.sha256(registration_bytes).hexdigest() != registration['sha256']:
+            raise ValueError('Original electric Native registration source missing')
+        checked_sources.append((registration_path, registration['sha256']))
+        declaration = json.loads(registration_bytes)
+        if (not isinstance(declaration, dict) or
+                declaration.get('format') != 'c230266-native-blueprint-registration-v1' or
                 declaration.get('source_kind') != 'original_native_registry_export' or
                 declaration.get('blueprint_id') != asset['blueprint_id'] or
                 declaration.get('native_asset_sha256') != asset['native_asset_sha256']):
             raise ValueError('Original electric Native registration declaration differs')
+    for path, expected in checked_sources:
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+            raise ValueError('Original electric source changed during capture preflight')
 
 
 def source_bound_blueprint(library, config):
@@ -219,6 +233,13 @@ def source_bound_blueprint(library, config):
     if len(matches) != 1 or matches[0].id != config['source_bound_blueprint_id']:
         raise RuntimeError('Source-bound electric blueprint unavailable or ambiguous')
     return matches[0]
+
+
+def pre_spawn_source_bound_blueprint(library, config):
+    """Recheck both reviewed classes after world creation, just before spawn."""
+    check(config)
+    capture_review_required(config)
+    return source_bound_blueprint(library, config)
 
 
 class RiderPolicy:
@@ -290,7 +311,7 @@ def execute(config, output_dir, host, port):
             'rider_device_class_verified':False,
             'municipal_applicability_verified':False}, indent=2)+'\n')
         library = world.get_blueprint_library()
-        bicycle_bp = source_bound_blueprint(library, config)
+        bicycle_bp = pre_spawn_source_bound_blueprint(library, config)
         bicycle_bp.set_attribute('role_name','c230266_rider')
         bicycle = world.spawn_actor(bicycle_bp, carla.Transform(
             carla.Location(x=config.get('rider_start_x_m', -10),y=-4.5,z=1.0),carla.Rotation(yaw=0)))

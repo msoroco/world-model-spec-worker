@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
@@ -76,7 +77,7 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             self.assertTrue(check()['source_review_passed'])
             bundled = build(inventory, review_path)
             from electric_runner import check as check_electric_runner
-            from electric_runner import capture_review_required
+            from electric_runner import capture_review_required, pre_spawn_source_bound_blueprint
             self.assertTrue(bundled['source_review_passed'])
             self.assertEqual(len(bundled['cases']), 6)
             self.assertTrue(all(case['config']['electric_source_review_sha256'] ==
@@ -88,6 +89,42 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                              str(inventory.resolve()))
             check_electric_runner(reviewed_config)
             capture_review_required(reviewed_config)
+            class BlueprintLibrary:
+                def filter(self, pattern):
+                    return [type('Blueprint', (), {'id': pattern})()]
+
+            library = BlueprintLibrary()
+            self.assertEqual(pre_spawn_source_bound_blueprint(library, reviewed_config).id,
+                             reviewed_config['source_bound_blueprint_id'])
+            second_class_source = Path(assets[1]['motor_power_source'])
+            second_class_bytes = second_class_source.read_bytes()
+            second_class_source.write_bytes(second_class_bytes + b'changed after world creation\n')
+            with self.assertRaisesRegex(ValueError, 'source changed'):
+                pre_spawn_source_bound_blueprint(library, reviewed_config)
+            second_class_source.write_bytes(second_class_bytes)
+            review_path.write_bytes(review_path.read_bytes() + b'changed after world creation')
+            with self.assertRaisesRegex(ValueError, 'source inventory/review changed'):
+                pre_spawn_source_bound_blueprint(library, reviewed_config)
+            review_path.write_text(json.dumps(review))
+            original_read_bytes = Path.read_bytes
+            for source in (Path(assets[1]['motor_power_source']),
+                           Path(rows[1]['native_blueprint_registration']['source'])):
+                with self.subTest(source=source.name):
+                    original_source = source.read_bytes()
+                    mutated = {'done': False}
+
+                    def change_after_first_read(path):
+                        data = original_read_bytes(path)
+                        if path == source and not mutated['done']:
+                            mutated['done'] = True
+                            path.write_bytes(original_source + b'changed after hash\n')
+                        return data
+
+                    with patch.object(Path, 'read_bytes', change_after_first_read):
+                        with self.assertRaisesRegex(ValueError, 'changed during capture preflight'):
+                            capture_review_required(reviewed_config)
+                    self.assertTrue(mutated['done'])
+                    source.write_bytes(original_source)
             original_review = review_path.read_bytes()
             original_inventory = inventory.read_bytes()
             review_path.write_text(json.dumps({**review, 'method': 'changed after config check'}))

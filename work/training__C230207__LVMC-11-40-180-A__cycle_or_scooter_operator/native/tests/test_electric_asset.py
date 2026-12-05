@@ -187,6 +187,29 @@ class ElectricAssetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'duplicated'):
             electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
 
+    def test_source_changed_during_review_validation_is_rejected(self):
+        original_read_bytes = Path.read_bytes
+        for name in ('review.txt', 'bicycle-registration.json'):
+            with self.subTest(name=name):
+                source = self.root / name
+                original = source.read_bytes()
+                changed = False
+
+                def mutate_after_first_read(path):
+                    nonlocal changed
+                    data = original_read_bytes(path)
+                    if path == source and not changed:
+                        changed = True
+                        path.write_bytes(original + b'changed after hash\n')
+                    return data
+
+                with patch.object(Path, 'read_bytes', mutate_after_first_read):
+                    with self.assertRaisesRegex(ValueError, 'source changed before spawn'):
+                        electric_asset.validate_review_sources(
+                            'electric_bicycle', self.review, self.root)
+                self.assertTrue(changed)
+                source.write_bytes(original)
+
     def test_role_name_must_be_assignment_bound(self):
         with self.assertRaisesRegex(ValueError, 'role attribute'):
             electric_asset.spawn_asset(World(self.review['blueprint_id']),

@@ -26,22 +26,22 @@ def review_digest(review: dict) -> str:
                           .encode('utf-8')).hexdigest()
 
 
-def _evidence_source(name: str, evidence, bound: dict, source_root: Path) -> str:
+def _evidence_source(name: str, evidence, bound: dict, source_bytes: dict) -> str:
     if not isinstance(evidence, dict) or set(evidence) != {
             'source_path', 'source_sha256', 'locator', 'finding'}:
         raise ValueError('Structured source-backed ' + name + ' evidence required')
     path = evidence.get('source_path')
-    if (not isinstance(path, str) or bound.get(path) != evidence.get('source_sha256') or
+    if (not isinstance(path, str) or path not in bound or
+            bound[path] != evidence.get('source_sha256') or
             not isinstance(evidence.get('locator'), str) or
             not evidence['locator'].strip() or
             not isinstance(evidence.get('finding'), str) or
             not evidence['finding'].strip()):
         raise ValueError('Unbound or empty ' + name + ' evidence source')
-    source = source_root / path
-    if source.suffix.lower() not in {'.txt', '.md', '.json', '.py'}:
+    if Path(path).suffix.lower() not in {'.txt', '.md', '.json', '.py'}:
         raise ValueError('Textual ' + name + ' review source required')
     try:
-        content = source.read_text(encoding='utf-8')
+        content = source_bytes[path].decode('utf-8')
     except UnicodeError as error:
         raise ValueError('Unreadable textual ' + name + ' review source') from error
     if evidence['locator'] not in content or evidence['finding'] not in content:
@@ -81,6 +81,7 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
         raise ValueError('Loadable asset or Native implementation source required')
     source_root = Path(source_root).resolve()
     bound = {}
+    source_bytes = {}
     resolved_sources = set()
     for ref in refs:
         relative = ref.get('path') if isinstance(ref, dict) else None
@@ -89,10 +90,12 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
         source = (source_root / relative).resolve()
         if source_root not in source.parents or not source.is_file():
             raise ValueError('Asset source outside source root or missing')
-        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        data = source.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
         if digest != ref.get('sha256') or relative in bound or source in resolved_sources:
             raise ValueError('Asset source hash changed or duplicated')
         bound[relative] = digest
+        source_bytes[relative] = data
         resolved_sources.add(source)
     if bound.get(asset_path) != asset_ref.get('sha256'):
         raise ValueError('Loadable asset source is not bound to reviewed sources')
@@ -105,7 +108,7 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
             bound.get(registry_ref['path']) != registry_ref.get('sha256')):
         raise ValueError('Source-bound Native blueprint registration required')
     try:
-        registry = json.loads((source_root / registry_ref['path']).read_text(encoding='utf-8'))
+        registry = json.loads(source_bytes[registry_ref['path']].decode('utf-8'))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ValueError('Native blueprint registration declaration unreadable') from error
     if (not isinstance(registry, dict) or
@@ -115,8 +118,9 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
             registry.get('blueprint_id') != blueprint_id or
             registry.get('loadable_asset_sha256') != asset_ref['sha256']):
         raise ValueError('Native blueprint registration does not bind exact asset bytes')
-    power_path = _evidence_source('power', review['power_source_evidence'], bound, source_root)
-    geometry_path = _evidence_source('geometry', review['device_geometry_evidence'], bound, source_root)
+    power_path = _evidence_source('power', review['power_source_evidence'], bound, source_bytes)
+    geometry_path = _evidence_source('geometry', review['device_geometry_evidence'], bound, source_bytes)
+    _require_current_sources({'review_source_sha256': bound}, source_root)
     return {'machine_class': machine_class, 'blueprint_id': blueprint_id,
             'review_source_sha256': bound, 'review_sha256': review_digest(review),
             'loadable_asset_source_ref': dict(asset_ref),
