@@ -215,6 +215,15 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Wrong exact'):
             case_identity(ASSIGNMENT + '__electric_scooter_wrong')
 
+    def test_original_review_rejects_prelabeled_legal_outcome(self):
+        for changed in ({'legal_verdict_claimed': True},
+                        {'legal_conclusion': 'violation'}):
+            with self.subTest(changed=changed), self.assertRaisesRegex(
+                    ValueError, 'cannot prelabel legal outcome'):
+                review_original({**self.review, **changed}, 'electric_scooter',
+                                'mounted_sidewalk', self.binding,
+                                self.sources, self.videos)
+
     def test_exact_fallback_profile_and_original_start(self):
         for candidate, speed, start in (
                 ('primary', 2.3, -65), ('fallback1', 1.8, -65),

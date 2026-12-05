@@ -39,6 +39,8 @@ class ElectricComparisonChecks(unittest.TestCase):
                     mb['first_rider_pause_frame'] = None
                 def item(config, measured):
                     return {'config': config, 'result': {'measured_values': measured},
+                            'review': {'rider_speaker_placement_reviewed': True,
+                                       'rider_speaker_device_sha256': '1' * 64},
                             'microphone_contract': {'device': 'hw:cpu-test',
                                 'sample_rate_hz': 8000, 'channels': 1,
                                 'pcm_path': 'pedestrian-microphone.s16le'},
@@ -52,6 +54,12 @@ class ElectricComparisonChecks(unittest.TestCase):
                             'electric_evidence_sha256': 'electric'}
                 a, b = item(ca, ma), item(cb, mb)
                 self.assertTrue(compare(pair, a, b)['passed'])
+                with self.assertRaisesRegex(ValueError, 'fixed reviewed rider speaker'):
+                    compare(pair, a, {**b, 'review': {
+                        **b['review'], 'rider_speaker_device_sha256': '2' * 64}})
+                with self.assertRaisesRegex(ValueError, 'fixed reviewed rider speaker'):
+                    compare(pair, a, {**b, 'review': {
+                        **b['review'], 'rider_speaker_placement_reviewed': False}})
                 late = {**ma, 'first_microphone_pulse_video_frame_approx': 340}
                 with self.assertRaisesRegex(ValueError, 'pulse did not precede overlap'):
                     compare(pair, {**a, 'result': {'measured_values': late}}, b)

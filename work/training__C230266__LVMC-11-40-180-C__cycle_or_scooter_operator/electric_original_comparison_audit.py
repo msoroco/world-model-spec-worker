@@ -6,6 +6,7 @@ after each original attempt has a source-bound individual delivery receipt.
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 
 from original_comparison_audit import load, sha
@@ -127,6 +128,15 @@ def compare(pair, a, b):
     if ac.get('device_class') != bc.get('device_class') or ac.get('device_class') != (
             'electric_bicycle' if pair.startswith('ebike_') else 'electric_scooter'):
         raise ValueError('Electric comparison device class differs')
+    speaker_reviews = [item.get('review') for item in (a, b)]
+    if (any(not isinstance(review, dict) or
+            review.get('rider_speaker_placement_reviewed') is not True or
+            not isinstance(review.get('rider_speaker_device_sha256'), str) or
+            not re.fullmatch(r'[0-9a-f]{64}', review['rider_speaker_device_sha256'])
+            for review in speaker_reviews) or
+            speaker_reviews[0]['rider_speaker_device_sha256'] !=
+            speaker_reviews[1]['rider_speaker_device_sha256']):
+        raise ValueError('Electric comparison fixed reviewed rider speaker differs')
     microphone_a, microphone_b = a.get('microphone_contract'), b.get('microphone_contract')
     if (not isinstance(microphone_a, dict) or
             not isinstance(microphone_a.get('device'), str) or
@@ -190,6 +200,7 @@ def compare(pair, a, b):
             'source_result_sha256': [a['source_result_sha256'], b['source_result_sha256']],
             'delivery_receipt_sha256': [a['delivery_receipt_sha256'], b['delivery_receipt_sha256']],
             'electric_evidence_sha256': [a['electric_evidence_sha256'], b['electric_evidence_sha256']],
+            'reviewed_rider_speaker_device_sha256': speaker_reviews[0]['rider_speaker_device_sha256'],
             'original_fixed_geometry_max_difference_m': geometry,
             'start_tolerance_m': START_TOLERANCE_M,
             'shared_path_tolerance_m': SHARED_PATH_TOLERANCE_M,

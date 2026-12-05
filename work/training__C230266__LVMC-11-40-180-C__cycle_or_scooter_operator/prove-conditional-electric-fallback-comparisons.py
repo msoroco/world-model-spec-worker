@@ -29,6 +29,8 @@ def synthetic_item(config, measured):
     return {
         'config': config,
         'result': {'measured_values': measured},
+        'review': {'rider_speaker_placement_reviewed': True,
+                   'rider_speaker_device_sha256': '1' * 64},
         'microphone_contract': {'device': 'hw:cpu-test',
             'sample_rate_hz': 8000, 'channels': 1,
             'pcm_path': 'pedestrian-microphone.s16le'},
@@ -129,6 +131,9 @@ def main():
             wrong_request = copy.deepcopy(b)
             wrong_request['config']['target_request'] = ac['target_request']
             expect_rejection(pair, a, wrong_request, 'exact plan')
+            wrong_speaker = copy.deepcopy(b)
+            wrong_speaker['review']['rider_speaker_device_sha256'] = '2' * 64
+            expect_rejection(pair, a, wrong_speaker, 'fixed reviewed rider speaker')
             wrong_path = copy.deepcopy(b)
             wrong_path['actors'][20]['rider_xyz_m'] = [200.0, 0.0, 0.0]
             expect_rejection(pair, a, wrong_path, 'shared rider approach')
@@ -142,6 +147,7 @@ def main():
                 'synthetic_comparison_passed': True,
                 'changed_knob_rejected': True,
                 'changed_request_rejected': True,
+                'changed_speaker_rejected': True,
                 'changed_approach_rejected': True,
             })
     if len(rows) != 12:

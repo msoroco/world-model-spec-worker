@@ -192,6 +192,7 @@ def check(config):
             raise ValueError('Reviewed electric Native registration changed')
         declaration = json.loads(registration_source.read_text())
         if (declaration.get('blueprint_id') != config['device_blueprint_filter'] or
+                declaration.get('device_class') != config['device_class'] or
                 declaration.get('native_asset_sha256') != config['native_asset_sha256'] or
                 declaration.get('source_kind') != 'original_native_registry_export' or
                 declaration.get('fixture_only') is True):
@@ -309,6 +310,7 @@ def capture_review_required(config):
                 declaration.get('format') != 'c230266-native-blueprint-registration-v1' or
                 declaration.get('source_kind') != 'original_native_registry_export' or
                 declaration.get('fixture_only') is True or
+                declaration.get('device_class') != kind or
                 declaration.get('blueprint_id') != asset['blueprint_id'] or
                 declaration.get('native_asset_sha256') != asset['native_asset_sha256']):
             raise ValueError('Original electric Native registration declaration differs')

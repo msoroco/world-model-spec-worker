@@ -45,6 +45,7 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                     entry[prefix + '_sha256'] = sha(path)
                 registration.write_text(json.dumps({
                     'format': 'c230266-native-blueprint-registration-v1',
+                    'device_class': device_class,
                     'blueprint_id': blueprint_id,
                     'native_asset_sha256': entry['native_asset_sha256'],
                     'source_kind': 'original_native_registry_export'}))
@@ -120,6 +121,21 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                 check_electric_runner(fixture_config)
             with self.assertRaisesRegex(ValueError, 'registration declaration differs'):
                 capture_review_required(fixture_config)
+            registry_path.write_bytes(original_registry)
+            check()
+            registry_path.write_text(json.dumps({
+                **json.loads(original_registry), 'device_class': 'electric_scooter'}))
+            wrong_class_row = {**rows[0], 'native_blueprint_registration': {
+                **rows[0]['native_blueprint_registration'], 'sha256': sha(registry_path)}}
+            wrong_class_review = {**review, 'classes': [wrong_class_row, rows[1]]}
+            with self.assertRaisesRegex(ValueError, 'registration does not bind asset bytes'):
+                check(wrong_class_review)
+            wrong_class_config = {**reviewed_config,
+                                  'electric_source_review_sha256': sha(review_path)}
+            with self.assertRaisesRegex(ValueError, 'registration binding differs'):
+                check_electric_runner(wrong_class_config)
+            with self.assertRaisesRegex(ValueError, 'registration declaration differs'):
+                capture_review_required(wrong_class_config)
             registry_path.write_bytes(original_registry)
             check()
             class BlueprintLibrary:
@@ -214,6 +230,7 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             original_registration = registration.read_bytes()
             registration.write_text(json.dumps({
                 'format': 'c230266-native-blueprint-registration-v1',
+                'device_class': rows[0]['device_class'],
                 'blueprint_id': rows[0]['blueprint_id'],
                 'native_asset_sha256': '0' * 64,
                 'source_kind': 'original_native_registry_export'}))
@@ -255,6 +272,7 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             registration = Path(rows[0]['native_blueprint_registration']['source'])
             registration.write_text(json.dumps({
                 'format': 'c230266-native-blueprint-registration-v1',
+                'device_class': rows[0]['device_class'],
                 'blueprint_id': rows[0]['blueprint_id'],
                 'native_asset_sha256': '0' * 64,
                 'source_kind': 'original_native_registry_export'}))
