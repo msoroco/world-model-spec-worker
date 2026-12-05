@@ -1,0 +1,3 @@
+# C102581 LVMC 11.40.080 left-turn supplement
+
+Catalog-approved C102581 left-turn prohibition cell preserves the original cycle/scooter training role. Two staged constructions are copied from C104538/staged-turn-cells/left into exact controlled_1 obey and controlled_2 turn cases. The package is partial: construct three distinct tested fallbacks, rerun exact current-runtime offline and public positive/negative checks, implement saved/delivery and comparison proofs and GPU commands, then run the scoped strict gate. Original sign authority, rider/device pixels and physical outcomes remain unverified. Scratch belongs under .runtime-work/.
