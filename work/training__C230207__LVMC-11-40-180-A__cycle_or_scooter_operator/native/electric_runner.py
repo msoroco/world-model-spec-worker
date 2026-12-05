@@ -213,6 +213,34 @@ def verify_camera_image(image, native_frame, width, height):
     return image.raw_data
 
 
+def verify_encoded_camera(path, width, height, frames=FRAMES):
+    """Inspect each encoded original camera before confirming the attempt."""
+    probe = subprocess.run([
+        'ffprobe', '-v', 'error', '-select_streams', 'v', '-count_frames',
+        '-show_entries',
+        'stream=codec_name,width,height,r_frame_rate,nb_read_frames',
+        '-of', 'json', str(path)], capture_output=True, text=True,
+        timeout=180)
+    if probe.returncode:
+        raise RuntimeError('Original electric camera probe failed: ' + str(path))
+    try:
+        streams = json.loads(probe.stdout)['streams']
+        if len(streams) != 1:
+            raise ValueError('One video stream required')
+        stream = streams[0]
+        valid = (stream.get('codec_name') == 'ffv1' and
+                 type(stream.get('width')) is int and
+                 type(stream.get('height')) is int and
+                 (stream['width'], stream['height']) == (width, height) and
+                 stream.get('r_frame_rate') == f'{RATE}/1' and
+                 stream.get('nb_read_frames') == str(frames))
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+        raise RuntimeError('Original electric camera decode receipt invalid') from error
+    if not valid:
+        raise RuntimeError('Original electric camera encoded profile or frame count differs')
+    return stream
+
+
 def electric_context(machine_class, bound, bicycle, readback, behavior, operator, plan):
     if (bound.get('machine_class') != machine_class or
             bound.get('blueprint_id') != bicycle.type_id or
@@ -472,6 +500,8 @@ def execute(output_dir, host, port, behavior):
             encoder_exits[name] = process.wait(timeout=180)
             if encoder_exits[name] or not (output / (name + '.mkv')).is_file():
                 raise RuntimeError(f'Original camera encoding failed: {name}: {stderr.decode()[-400:]}')
+            profile = next(spec for spec in CAMERAS if spec[0] == name)
+            verify_encoded_camera(output / (name + '.mkv'), profile[1], profile[2])
         verify_capture_end(blueprints, machine_class, review, source_root,
                            spawned_bound, bicycle, operator, role_name, behavior,
                            plan, index + 1)

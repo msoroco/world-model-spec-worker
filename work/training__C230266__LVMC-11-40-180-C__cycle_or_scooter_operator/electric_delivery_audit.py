@@ -128,6 +128,33 @@ def check_original_pass(rows, measured):
     return overlap, ahead
 
 
+def check_mounted_operator_geometry(rows):
+    """Reject broken rigid-mount position and footprint readbacks."""
+    reference = None
+    previous = None
+    for index, row in enumerate(rows):
+        operator = row.get('operator_xyz_m')
+        rider = row.get('rider_xyz_m')
+        extent = row.get('operator_bbox_extent_xyz_m')
+        if (not isinstance(operator, list) or len(operator) != 3 or
+                not isinstance(rider, list) or len(rider) != 3 or
+                not isinstance(extent, list) or len(extent) != 3 or
+                any(type(value) not in (int, float) or not math.isfinite(value)
+                    for value in operator + rider) or
+                any(type(value) not in (int, float) or not math.isfinite(value) or
+                    value <= 0 for value in extent)):
+            raise ValueError('Original electric mounted operator geometry missing')
+        relative = [operator[axis] - rider[axis] for axis in range(3)]
+        distance = math.dist(operator, rider)
+        if reference is None:
+            reference = distance
+        elif (abs(distance - reference) > 0.25 or
+              math.dist(relative, previous) > 0.5):
+            raise ValueError('Original electric mounted operator pose differs at ' + str(index))
+        previous = relative
+    return reference
+
+
 def check_observed_signal(result, planned, overlap):
     """Require the microphone pulse before original footprint overlap."""
     measured = result.get('measured_values', {})
@@ -366,6 +393,7 @@ def validate(attempt, case, review_name):
         raise ValueError('Independent electric class/type/power review incomplete')
     if review.get('legal_verdict_claimed') is True:
         raise ValueError('Electric review cannot prelabel legal outcome')
+    check_mounted_operator_geometry(actors)
     return {'case_id': case, 'electric_evidence_sha256': sha(evidence_path),
             'device_class': config['device_class'], 'blueprint_id': evidence['blueprint_id'],
             'pedestrian_actor_id': pedestrian_id,

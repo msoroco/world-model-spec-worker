@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import unittest
 from types import SimpleNamespace
@@ -17,8 +18,10 @@ from electric_runner import (RiderPolicy, check, execute,
                              source_bound_blueprint, pedestrian_blueprint,
                              post_spawn_pedestrian_actor,
                              pre_capture_source_bound_actors,
+                             verify_capture_end,
                              camera_specs, configure_camera_blueprint,
                              verify_camera_image,
+                             verify_encoded_camera,
                              operator_mount_plan, spawn_mounted_operator,
                              verify_mounted_operator,
                              cleanup_native_attempt)
@@ -26,6 +29,68 @@ from audio_source import LiveMicrophone
 
 
 class ElectricRunnerChecks(unittest.TestCase):
+    def test_encoded_camera_requires_full_ffv1_profile(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            video = Path(folder) / 'source.mkv'
+            subprocess.run([
+                'ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error',
+                '-f', 'lavfi', '-i', 'color=c=black:s=32x24:r=20',
+                '-frames:v', '3', '-c:v', 'ffv1', str(video)],
+                check=True, timeout=30)
+            spec = {'width': 32, 'height': 24}
+            receipt = verify_encoded_camera(video, spec, frames=3)
+            self.assertEqual(receipt['nb_read_frames'], '3')
+            with self.assertRaisesRegex(RuntimeError, 'frame count differs'):
+                verify_encoded_camera(video, spec, frames=4)
+            with self.assertRaisesRegex(RuntimeError, 'profile or frame count differs'):
+                verify_encoded_camera(video, {'width': 33, 'height': 24}, frames=3)
+            corrupt = Path(folder) / 'corrupt.mkv'
+            corrupt.write_bytes(b'not encoded video')
+            with self.assertRaisesRegex(RuntimeError, 'camera probe failed'):
+                verify_encoded_camera(corrupt, spec, frames=3)
+
+    def test_capture_end_rechecks_source_mount_and_actors_before_seal(self):
+        mount = {'source_sha256': 'a' * 64}
+        config = {'source_bound_blueprint_id': 'vehicle.custom.ebike',
+                  'pedestrian_blueprint_filter': 'walker.pedestrian.*'}
+        blueprint = SimpleNamespace(id='walker.pedestrian.0001')
+        bicycle = SimpleNamespace(id=47, type_id='vehicle.custom.ebike',
+                                  attributes={'role_name': 'c230266_rider'},
+                                  parent=None)
+        operator = SimpleNamespace(type_id=blueprint.id,
+                                   attributes={'role_name': 'c230266_mounted_operator'},
+                                   parent=bicycle)
+        pedestrian = SimpleNamespace(type_id=blueprint.id,
+                                     attributes={'role_name': 'c230266_pedestrian_reference'},
+                                     parent=None)
+        library = object()
+        with patch('electric_runner.check'), patch(
+                'electric_runner.capture_review_required', return_value=mount) as reviewed, patch(
+                'electric_runner.source_bound_blueprint'), patch(
+                'electric_runner.pedestrian_blueprint', return_value=blueprint):
+            self.assertEqual(verify_capture_end(
+                library, config, mount, bicycle, operator, pedestrian, 600),
+                (bicycle, operator, pedestrian))
+            self.assertGreaterEqual(reviewed.call_count, 2)
+            for frames in (599, True):
+                with self.assertRaisesRegex(RuntimeError, 'before all source frames'):
+                    verify_capture_end(library, config, mount, bicycle,
+                                       operator, pedestrian, frames)
+            with patch('electric_runner.capture_review_required',
+                       side_effect=ValueError('source changed')):
+                with self.assertRaisesRegex(RuntimeError, 'changed at capture end'):
+                    verify_capture_end(library, config, mount, bicycle,
+                                       operator, pedestrian, 600)
+            with patch('electric_runner.capture_review_required',
+                       return_value={'source_sha256': 'b' * 64}):
+                with self.assertRaisesRegex(RuntimeError, 'changed at capture end'):
+                    verify_capture_end(library, config, mount, bicycle,
+                                       operator, pedestrian, 600)
+            operator.parent = pedestrian
+            with self.assertRaisesRegex(RuntimeError, 'changed at capture end'):
+                verify_capture_end(library, config, mount, bicycle,
+                                   operator, pedestrian, 600)
+
     def test_reviewed_operator_mount_and_attachment(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
             source = Path(folder) / 'mount.json'

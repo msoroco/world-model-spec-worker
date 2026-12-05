@@ -62,6 +62,35 @@ def verify_camera_image(image, native_frame, spec):
     return image.raw_data
 
 
+def verify_encoded_camera(path, spec, frames=600):
+    """Inspect each encoded original camera before confirming the capture."""
+    probe = subprocess.run([
+        'ffprobe', '-v', 'error', '-select_streams', 'v', '-count_frames',
+        '-show_entries',
+        'stream=codec_name,width,height,r_frame_rate,nb_read_frames',
+        '-of', 'json', str(path)], capture_output=True, text=True,
+        timeout=180)
+    if probe.returncode:
+        raise RuntimeError('Original electric camera probe failed: ' + str(path))
+    try:
+        streams = json.loads(probe.stdout)['streams']
+        if len(streams) != 1:
+            raise ValueError('One video stream required')
+        stream = streams[0]
+        valid = (stream.get('codec_name') == 'ffv1' and
+                 type(stream.get('width')) is int and
+                 type(stream.get('height')) is int and
+                 (stream['width'], stream['height']) ==
+                 (spec['width'], spec['height']) and
+                 stream.get('r_frame_rate') == '20/1' and
+                 stream.get('nb_read_frames') == str(frames))
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+        raise RuntimeError('Original electric camera decode receipt invalid') from error
+    if not valid:
+        raise RuntimeError('Original electric camera encoded profile or frame count differs')
+    return stream
+
+
 def check(config):
     if (config['cell_id'], config['law_id'], config['actor']) != (
             'C230266', 'LVMC-11-40-180-C', 'cycle_or_scooter_operator'):
@@ -385,6 +414,22 @@ def pre_capture_source_bound_actors(library, config, bicycle, operator, pedestri
     return bicycle, operator, pedestrian
 
 
+def verify_capture_end(library, config, mount, bicycle, operator, pedestrian,
+                       frames):
+    """Rebind reviewed bytes and live actors before sealing all source frames."""
+    if type(frames) is not int or frames != 600:
+        raise RuntimeError('Original electric capture ended before all source frames')
+    try:
+        current_mount = capture_review_required(config)
+        if current_mount != mount:
+            raise ValueError('Original electric rider mount changed at capture end')
+        return pre_capture_source_bound_actors(
+            library, config, bicycle, operator, pedestrian)
+    except (ValueError, RuntimeError) as error:
+        raise RuntimeError(
+            'Original electric source or actor binding changed at capture end') from error
+
+
 class RiderPolicy:
     def __init__(self, config):
         self.signal_frame = config['signal_frame']
@@ -658,6 +703,9 @@ def execute(config, output_dir, host, port):
             encoder_exits[name]=encoder.wait(timeout=180)
             if encoder_exits[name] or not (output/(name+'.mkv')).is_file():
                 raise RuntimeError('Original source video encoding failed: '+name+': '+err.decode()[-300:])
+            verify_encoded_camera(output/(name+'.mkv'), configured_cameras[name])
+        verify_capture_end(library, config, mount, bicycle, operator,
+                           pedestrian, index + 1)
         capture.close(confirmed=True);capture=None
         return {'frames':600,'source_cameras':list(CAMERAS),
                 'original_audio_recorded':True,

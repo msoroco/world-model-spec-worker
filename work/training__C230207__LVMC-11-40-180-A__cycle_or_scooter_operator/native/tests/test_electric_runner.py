@@ -1,6 +1,7 @@
 """CPU acquisition gates for an electric asset, without CARLA connection."""
 import hashlib
 import json
+import subprocess
 import unittest
 from pathlib import Path
 import tempfile
@@ -15,6 +16,7 @@ from electric_runner import (CAMERAS, behavior_plan, selected_behavior_plan, sel
                              verify_spawned_device,
                              verify_capture_start, verify_capture_end,
                              verify_camera_image,
+                             verify_encoded_camera,
                              cleanup_native_attempt)
 
 
@@ -25,6 +27,26 @@ class Actor:
 
 
 class ElectricRunnerTests(unittest.TestCase):
+    def test_encoded_original_camera_requires_complete_ffv1_profile(self):
+        root = Path(__file__).resolve().parents[4] / '.runtime-work'
+        with tempfile.TemporaryDirectory(dir=root) as folder:
+            video = Path(folder) / 'source.mkv'
+            subprocess.run([
+                'ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error',
+                '-f', 'lavfi', '-i', 'color=c=black:s=32x24:r=20',
+                '-frames:v', '3', '-c:v', 'ffv1', str(video)],
+                check=True, timeout=30)
+            receipt = verify_encoded_camera(video, 32, 24, frames=3)
+            self.assertEqual(receipt['nb_read_frames'], '3')
+            with self.assertRaisesRegex(RuntimeError, 'frame count differs'):
+                verify_encoded_camera(video, 32, 24, frames=4)
+            with self.assertRaisesRegex(RuntimeError, 'profile or frame count differs'):
+                verify_encoded_camera(video, 33, 24, frames=3)
+            corrupt = Path(folder) / 'corrupt.mkv'
+            corrupt.write_bytes(b'not encoded video')
+            with self.assertRaisesRegex(RuntimeError, 'camera probe failed'):
+                verify_encoded_camera(corrupt, 32, 24, frames=3)
+
     def test_original_camera_plan_rejects_changed_profile(self):
         cameras = [{'name': name, 'width': width, 'height': height}
                    for name, width, height, *_ in CAMERAS]

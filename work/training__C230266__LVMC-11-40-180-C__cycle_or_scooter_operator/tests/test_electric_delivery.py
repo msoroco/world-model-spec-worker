@@ -30,6 +30,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                 'operator_parent_actor_id': 71,
                 'operator_mount_source_sha256': '2' * 64,
                 'operator_xyz_m': [-10 + rider_progress * .07, -4.5, 2.0],
+                'operator_bbox_extent_xyz_m': [.25, .2, .9],
                 'operator_velocity_xyz_mps': [0 if stopped else 1.4, 0, 0],
                 'rider_xyz_m': [-10 + rider_progress * .07, -4.5, 1.0],
                 'pedestrian_xyz_m': [i * .04, -5.7, 1.0],
@@ -158,6 +159,19 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         rows[90]['operator_parent_actor_id'] = None
         path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
         with self.assertRaisesRegex(ValueError, 'mounted operator frame readback differs'):
+            self.check()
+
+    def test_rejects_operator_footprint_and_rigid_mount_drift(self):
+        path = self.root / 'sidewalk-actors.jsonl'
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        rows[90]['operator_bbox_extent_xyz_m'][0] = 0
+        path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        with self.assertRaisesRegex(ValueError, 'mounted operator geometry missing'):
+            self.check()
+        rows[90]['operator_bbox_extent_xyz_m'][0] = .25
+        rows[90]['operator_xyz_m'][0] += 2
+        path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        with self.assertRaisesRegex(ValueError, 'mounted operator pose differs'):
             self.check()
 
     def test_fallback_speed_readback_and_start_binding(self):
