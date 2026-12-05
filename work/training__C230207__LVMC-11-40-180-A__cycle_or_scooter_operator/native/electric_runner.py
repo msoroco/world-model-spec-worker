@@ -150,6 +150,23 @@ def verify_spawned_operator(actor, role_name, behavior, bicycle):
     return actor
 
 
+def verify_capture_start(library, machine_class, review, source_root, spawned_bound,
+                         bicycle, operator, role_name, behavior, plan):
+    """Recheck reviewed bytes and live actors after recorder setup, before frame one."""
+    current = bind_asset(library, machine_class, review, source_root)
+    if (any(spawned_bound.get(key) != value for key, value in current.items()) or
+            spawned_bound.get('native_actor_id') != bicycle.id or
+            bicycle.type_id != current['blueprint_id'] or
+            getattr(bicycle, 'attributes', {}).get('role_name') !=
+            'c230207_reviewed_electric_subject'):
+        raise RuntimeError('Original electric asset binding changed before capture')
+    if behavior == 'mounted_sidewalk' and mounted_operator_plan(
+            review, current, source_root) != plan.get('operator_mount_review'):
+        raise RuntimeError('Original electric rider mount changed before capture')
+    verify_spawned_operator(operator, role_name, behavior, bicycle)
+    return current
+
+
 def electric_context(machine_class, bound, bicycle, readback, behavior, operator, plan):
     if (bound.get('machine_class') != machine_class or
             bound.get('blueprint_id') != bicycle.type_id or
@@ -299,6 +316,8 @@ def execute(output_dir, host, port, behavior):
                 '-r', str(RATE), '-i', '-', '-frames:v', str(FRAMES),
                 '-c:v', 'ffv1', '-level', '1', str(output / (name + '.mkv'))],
                 stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+        verify_capture_start(blueprints, machine_class, review, source_root,
+                             spawned_bound, bicycle, operator, role_name, behavior, plan)
         capture = PipelineCapture(client, bicycle, output, config['case_id'],
                                   required_observations=[])
         with FrameMap(output / 'video_frames.jsonl') as frame_map, \

@@ -48,6 +48,8 @@ def check(config):
         raise ValueError('Electric Native candidate behavior differs from authored fallback')
     if tuple(x['name'] for x in config['cameras']) != CAMERAS:
         raise ValueError('Four original source cameras required')
+    if config.get('pedestrian_blueprint_filter') != 'walker.pedestrian.*':
+        raise ValueError('Original pedestrian blueprint filter differs')
     if config.get('device_class') not in ('electric_bicycle', 'electric_scooter'):
         raise ValueError('Exact electric device class required')
     plan_path = HERE / 'electric-alternative-plan.json'
@@ -253,6 +255,24 @@ def post_spawn_source_bound_actor(actor, config):
     capture_review_required(config)
 
 
+def pedestrian_blueprint(library, pattern):
+    if pattern != 'walker.pedestrian.*':
+        raise ValueError('Original pedestrian blueprint filter differs')
+    matches = sorted((bp for bp in library.filter(pattern)
+                      if bp.id.startswith('walker.pedestrian.')), key=lambda bp: bp.id)
+    if not matches:
+        raise RuntimeError('Original pedestrian blueprint unavailable')
+    return matches[0]
+
+
+def post_spawn_pedestrian_actor(actor, blueprint):
+    if (actor is None or actor.type_id != blueprint.id or
+            actor.attributes.get('role_name') != 'c230266_pedestrian_reference' or
+            getattr(actor, 'parent', None) is not None):
+        raise RuntimeError('Original pedestrian type, role or attachment readback differs')
+    return actor
+
+
 class RiderPolicy:
     def __init__(self, config):
         self.signal_frame = config['signal_frame']
@@ -337,12 +357,12 @@ def execute(config, output_dir, host, port):
                 ('native_asset','legal_class','device_type','motor_power')},
             'independent_class_review_complete':False,
             'original_motor_power_measured':False}, indent=2)+'\n')
-        pedestrians = library.filter(config['pedestrian_blueprint_filter'])
-        if not pedestrians:
-            raise RuntimeError('Pedestrian blueprint unavailable')
-        pedestrian = world.spawn_actor(pedestrians[0], carla.Transform(
+        pedestrian_bp = pedestrian_blueprint(library, config['pedestrian_blueprint_filter'])
+        pedestrian_bp.set_attribute('role_name', 'c230266_pedestrian_reference')
+        pedestrian = world.spawn_actor(pedestrian_bp, carla.Transform(
             carla.Location(x=0,y=-5.7,z=1.0),carla.Rotation(yaw=0)))
         owned.append(pedestrian)
+        post_spawn_pedestrian_actor(pedestrian, pedestrian_bp)
         camera_mounts = {'overview':(-8,-18,28,-40),
                          'approach':(-10,-11,15,-25),
                          'reference_corner':(0,-12,12,-30),

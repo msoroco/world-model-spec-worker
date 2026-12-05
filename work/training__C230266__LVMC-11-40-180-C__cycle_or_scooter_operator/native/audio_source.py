@@ -105,14 +105,21 @@ class LiveMicrophone:
 
         self.thread = threading.Thread(target=copy_pcm, daemon=True)
         self.thread.start()
-        deadline = time.monotonic() + 10
-        while self.first_chunk_ns is None and time.monotonic() < deadline:
-            if self.process.poll() is not None or self.error:
-                raise RuntimeError('Live microphone did not start')
-            time.sleep(.01)
-        if self.first_chunk_ns is None:
-            raise RuntimeError('Live microphone supplied no original samples')
-        return self
+        try:
+            deadline = time.monotonic() + 10
+            while self.first_chunk_ns is None and time.monotonic() < deadline:
+                if self.process.poll() is not None or self.error:
+                    raise RuntimeError('Live microphone did not start')
+                time.sleep(.01)
+            if self.first_chunk_ns is None:
+                raise RuntimeError('Live microphone supplied no original samples')
+            return self
+        except BaseException:
+            if self.process.poll() is None:
+                self.process.kill()
+            self.process.wait(timeout=20)
+            self.thread.join(timeout=20)
+            raise
 
     def mark_frame(self, video_frame, native_frame):
         if self.process is None or self.process.poll() is not None:

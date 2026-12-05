@@ -1,5 +1,6 @@
 """CPU checks for the conditional electric-device Native entrypoint."""
 import hashlib
+import io
 import json
 from pathlib import Path
 import sys
@@ -11,10 +12,67 @@ PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE / 'native'))
 from electric_runner import (RiderPolicy, check, execute,
-                             source_bound_blueprint)
+                             source_bound_blueprint, pedestrian_blueprint,
+                             post_spawn_pedestrian_actor)
+from audio_source import LiveMicrophone
 
 
 class ElectricRunnerChecks(unittest.TestCase):
+    def test_failed_live_microphone_start_reaps_process_and_copy_thread(self):
+        class ExitedProcess:
+            def __init__(self):
+                self.stdout = io.BytesIO(b'')
+                self.stderr = io.BytesIO(b'')
+                self.waited = False
+
+            def poll(self):
+                return 1
+
+            def wait(self, timeout=None):
+                self.waited = True
+                return 1
+
+        process = ExitedProcess()
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            with patch('audio_source.subprocess.Popen', return_value=process):
+                microphone = LiveMicrophone(folder, 'failed-device', 72)
+                with self.assertRaisesRegex(RuntimeError, 'microphone did not start'):
+                    microphone.start()
+        self.assertTrue(process.waited)
+        self.assertFalse(microphone.thread.is_alive())
+
+    def test_reference_pedestrian_blueprint_and_spawn_readback(self):
+        class Library:
+            def __init__(self, ids):
+                self.ids = ids
+
+            def filter(self, pattern):
+                return [type('Blueprint', (), {'id': value})() for value in self.ids]
+
+        selected = pedestrian_blueprint(Library([
+            'walker.pedestrian.0002', 'vehicle.other', 'walker.pedestrian.0001']),
+            'walker.pedestrian.*')
+        self.assertEqual(selected.id, 'walker.pedestrian.0001')
+        for pattern, ids in (('vehicle.*', ['walker.pedestrian.0001']),
+                             ('walker.pedestrian.*', ['vehicle.other'])):
+            with self.subTest(pattern=pattern, ids=ids), self.assertRaises(
+                    (ValueError, RuntimeError)):
+                pedestrian_blueprint(Library(ids), pattern)
+        actor = type('Actor', (), {'type_id': selected.id,
+                                  'attributes': {'role_name': 'c230266_pedestrian_reference'},
+                                  'parent': None})()
+        self.assertIs(post_spawn_pedestrian_actor(actor, selected), actor)
+        for field, bad in (('type_id', 'walker.pedestrian.0002'),
+                           ('attributes', {'role_name': 'wrong'}),
+                           ('parent', type('Parent', (), {'id': 17})())):
+            with self.subTest(field=field), self.assertRaisesRegex(
+                    RuntimeError, 'pedestrian type, role or attachment'):
+                changed = type('Actor', (), {'type_id': actor.type_id,
+                                             'attributes': dict(actor.attributes),
+                                             'parent': None})()
+                setattr(changed, field, bad)
+                post_spawn_pedestrian_actor(changed, selected)
+
     def test_original_capture_requires_review_receipts_before_carla(self):
         config = {'electric_source_inventory_path': '/review/inventory.json',
                   'electric_source_inventory_sha256': 'a' * 64,
@@ -73,6 +131,8 @@ class ElectricRunnerChecks(unittest.TestCase):
                               **{prefix + '_sha256': hashlib.sha256(law.read_bytes()).hexdigest()
                                  for prefix in ('legal_class', 'device_type', 'motor_power')}}
                     self.assertEqual(check(config)['frames'], 600)
+                    with self.assertRaisesRegex(ValueError, 'pedestrian blueprint filter differs'):
+                        check({**config, 'pedestrian_blueprint_filter': 'vehicle.*'})
                     for candidate_id, knobs in (
                             ('fallback1', {'rider_target_speed_mps': 1.7}),
                             ('fallback2', {'pedestrian_target_speed_mps': 0.65}),
