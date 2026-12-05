@@ -43,13 +43,13 @@ def measure(poses_path, context_path, frame_map_path):
         raise ValueError('nonconsecutive Native frame identity')
     if not all(type(r.get('time_s')) in (int, float) and
                math.isfinite(r['time_s']) and
-               abs(r['time_s'] - i / 20) < .005 for i, r in enumerate(rows)):
+               abs(r['time_s'] - i / 20) <= .001 for i, r in enumerate(rows)):
         raise ValueError('missing original 20 Hz timing')
     for row, frame in zip(rows, mapping):
         if (row['native_frame'] != frame.get('native_frame') or
                 type(frame.get('time_s')) not in (int, float) or
                 not math.isfinite(frame['time_s']) or
-                abs(row['time_s'] - frame['time_s']) > .005):
+                abs(row['time_s'] - frame['time_s']) > .001):
             raise ValueError('pose/frame map source join failed')
         cameras = frame.get('camera_native_frames', {})
         if set(cameras) != {'overview', 'approach', 'reference_corner', 'driver_reference'} or any(v != row['native_frame'] for v in cameras.values()):
@@ -65,12 +65,13 @@ def measure(poses_path, context_path, frame_map_path):
     behavior = context.get('controlled_behavior', 'mounted_sidewalk')
     if behavior not in {'mounted_sidewalk', 'walk_cycle'}:
         raise ValueError('controlled behavior source missing')
-    if context.get('electric_original_operator_required') and (
-            not context.get('operator_actor_id') or not context.get('operator_blueprint_id')):
-        raise ValueError('electric operator actor source missing')
     if behavior == 'walk_cycle' and (not context.get('operator_actor_id') or
                                      not context.get('operator_blueprint_id')):
         raise ValueError('dismounted operator source missing')
+    if behavior == 'mounted_sidewalk' and (not context.get('operator_actor_id') or
+            not context.get('operator_blueprint_id') or
+            context.get('mounted_operator_attachment_verified') is not True):
+        raise ValueError('mounted operator attachment source missing')
     operator_distances = []
     for row in rows:
         if row.get('rider_blueprint_id') != context['blueprint_id'] or row.get('machine_class') != context['rider_class']:
@@ -81,15 +82,25 @@ def measure(poses_path, context_path, frame_map_path):
             raise ValueError('original pose or velocity source missing')
         if row.get('mounted_posture') not in {'mounted', 'dismounted', 'unverified'}:
             raise ValueError('operator posture source missing')
-        if behavior == 'walk_cycle' or context.get('electric_original_operator_required'):
+        if behavior == 'walk_cycle':
             op = row.get('operator_xy_m')
             op_velocity = row.get('operator_velocity_xy_mps')
             if (row.get('operator_actor_id') != context['operator_actor_id'] or
                     row.get('operator_blueprint_id') != context['operator_blueprint_id'] or
                     not op or not op_velocity or len(op) != 2 or len(op_velocity) != 2 or
                     not all(math.isfinite(v) for v in op + op_velocity)):
-                raise ValueError('original electric or dismounted operator pose source missing')
+                raise ValueError('original dismounted operator pose source missing')
             operator_distances.append(math.dist(point, op))
+        else:
+            op = row.get('operator_xy_m')
+            op_velocity = row.get('operator_velocity_xy_mps')
+            if (row.get('operator_actor_id') != context['operator_actor_id'] or
+                    row.get('operator_blueprint_id') != context['operator_blueprint_id'] or
+                    row.get('operator_parent_actor_id') != row.get('rider_actor_id') or
+                    row.get('operator_attachment_verified') is not True or
+                    not op or not op_velocity or len(op) != 2 or len(op_velocity) != 2 or
+                    not all(math.isfinite(v) for v in op + op_velocity)):
+                raise ValueError('original mounted operator attachment source missing')
     positions = [r['rider_xy_m'] for r in rows]
     occupied = [inside(p, context['sidewalk_xy_m']) for p in positions]
     moving = [math.hypot(*r['velocity_xy_mps']) > .25 for r in rows]
@@ -104,6 +115,7 @@ def measure(poses_path, context_path, frame_map_path):
             'controlled_behavior': behavior,
             'operator_cycle_separation_max_m': max(operator_distances) if operator_distances else None,
             'operator_cycle_association_source_complete': len(operator_distances) == 600 if behavior == 'walk_cycle' else None,
+            'mounted_operator_attachment_source_complete': behavior == 'mounted_sidewalk',
             'operator_cycle_association_within_plan':
                 max(operator_distances) <= context['dismounted_association_max_separation_m']
                 if operator_distances and context.get('dismounted_association_max_separation_m') else None,

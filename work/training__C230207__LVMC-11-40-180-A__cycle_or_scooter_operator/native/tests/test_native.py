@@ -1,15 +1,33 @@
 import unittest
+import json
+from pathlib import Path
+import tempfile
 from geometry import SIGN_NAME, check as geometry_check, open_drive
-from runner import behavior_plan, bicycle_blueprint, check as runner_check, survey, cleanup_native_attempt
+from measure import measure
+from runner import (behavior_plan, bicycle_blueprint, camera_bytes,
+                    check as runner_check, cleanup_native_attempt, survey,
+                    spawn_mounted_operator, validate_camera_plan, verify_spawned_actor,
+                    operator_posture_readback, verify_native_clock)
 
 
 class FakeCarla:
+    class AttachmentType:
+        Rigid = 'rigid'
+
     class LaneType:
         Sidewalk = 'sidewalk'
 
     class Location:
         def __init__(self, x, y, z):
             self.x, self.y, self.z = x, y, z
+
+    class Rotation:
+        def __init__(self, yaw):
+            self.yaw = yaw
+
+    class Transform:
+        def __init__(self, location, rotation):
+            self.location, self.rotation = location, rotation
 
 
 class FakeWaypoint:
@@ -40,6 +58,204 @@ class FakeWorld:
 
 
 class NativeDraft(unittest.TestCase):
+    def test_original_native_clock_rejects_skips_and_drift(self):
+        first_frame, first_elapsed, relative = verify_native_clock(100, 10.0, 0, None, None)
+        self.assertEqual((first_frame, first_elapsed, relative), (100, 10.0, 0.0))
+        self.assertAlmostEqual(verify_native_clock(101, 10.05, 1,
+                                                   first_frame, first_elapsed)[2], 0.05)
+        for frame, elapsed, index, error in (
+                (102, 10.05, 1, 'discontinuity'),
+                (101, 10.08, 1, 'discontinuity'),
+                (True, 10.0, 0, 'invalid'),
+                (100, float('nan'), 0, 'invalid'),
+                (100, -1.0, 0, 'invalid')):
+            with self.subTest(frame=frame, elapsed=elapsed, index=index):
+                with self.assertRaisesRegex(RuntimeError, error):
+                    verify_native_clock(frame, elapsed, index, first_frame, first_elapsed)
+
+    def test_original_operator_posture_uses_native_parent(self):
+        bicycle = type('Bicycle', (), {'id': 17})()
+        operator = type('Operator', (), {'parent': bicycle})()
+        self.assertEqual(operator_posture_readback(operator, bicycle, 'mounted_sidewalk'),
+                         ('mounted', 17, True))
+        operator.parent = None
+        self.assertEqual(operator_posture_readback(operator, bicycle, 'walk_cycle'),
+                         ('dismounted', None, False))
+        with self.assertRaisesRegex(RuntimeError, 'posture differs'):
+            operator_posture_readback(operator, bicycle, 'mounted_sidewalk')
+        operator.parent = type('Other', (), {'id': 18})()
+        with self.assertRaisesRegex(RuntimeError, 'posture differs'):
+            operator_posture_readback(operator, bicycle, 'walk_cycle')
+
+    def test_mounted_source_requires_actor_and_parent_on_every_frame(self):
+        scratch = Path(__file__).resolve().parents[3] / '.runtime-work'
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as directory:
+            base = Path(directory)
+            poses, context, frames = (base / name for name in
+                ('poses.jsonl', 'context.json', 'frames.jsonl'))
+            source = {'rider_class': 'human_propelled_bicycle',
+                'blueprint_id': 'vehicle.bh.crossbike',
+                'street_name': 'Fremont Street', 'west_boundary': 'Main Street',
+                'east_boundary': 'Seventh Street', 'sign_text': SIGN_NAME,
+                'sign_id': '100', 'native_sign_survey': {'id': '100'},
+                'native_sidewalk_survey': [{'lane_id': -2}],
+                'sidewalk_xy_m': [[-60, -6.5], [60, -6.5],
+                                  [60, -3.5], [-60, -3.5]],
+                'controlled_behavior': 'mounted_sidewalk',
+                'operator_actor_id': 19,
+                'operator_blueprint_id': 'walker.pedestrian.0001',
+                'mounted_operator_attachment_verified': True}
+            context.write_text(json.dumps(source) + '\n')
+            rows = []
+            maps = []
+            for i in range(600):
+                native = 1000 + i
+                rows.append({'video_frame': i, 'native_frame': native,
+                    'time_s': i / 20, 'rider_actor_id': 17,
+                    'rider_blueprint_id': 'vehicle.bh.crossbike',
+                    'machine_class': 'human_propelled_bicycle',
+                    'rider_xy_m': [0, -5], 'velocity_xy_mps': [2.3, 0],
+                    'mounted_posture': 'unverified', 'operator_actor_id': 19,
+                    'operator_blueprint_id': 'walker.pedestrian.0001',
+                    'operator_parent_actor_id': 17,
+                    'operator_attachment_verified': True,
+                    'operator_xy_m': [0, -5],
+                    'operator_velocity_xy_mps': [2.3, 0]})
+                maps.append({'native_frame': native, 'time_s': i / 20,
+                    'camera_native_frames': {name: native for name in
+                        ('overview', 'approach', 'reference_corner',
+                         'driver_reference')}})
+            def save():
+                poses.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+                frames.write_text(''.join(json.dumps(row) + '\n' for row in maps))
+            save()
+            self.assertTrue(measure(poses, context, frames)[
+                'mounted_operator_attachment_source_complete'])
+            rows[311]['native_frame'] += 1
+            maps[311]['native_frame'] += 1
+            maps[311]['camera_native_frames'] = {
+                name: maps[311]['native_frame'] for name in maps[311]['camera_native_frames']}
+            save()
+            with self.assertRaisesRegex(ValueError, 'nonconsecutive Native frame'):
+                measure(poses, context, frames)
+            rows[311]['native_frame'] -= 1
+            maps[311]['native_frame'] -= 1
+            maps[311]['camera_native_frames'] = {
+                name: maps[311]['native_frame'] for name in maps[311]['camera_native_frames']}
+            for bad_time in (float('nan'), True):
+                with self.subTest(time_s=bad_time):
+                    rows[311]['time_s'] = bad_time
+                    save()
+                    with self.assertRaisesRegex(ValueError, '20 Hz timing'):
+                        measure(poses, context, frames)
+            rows[311]['time_s'] = 311 / 20
+            rows[311]['time_s'] += .002
+            maps[311]['time_s'] += .002
+            save()
+            with self.assertRaisesRegex(ValueError, '20 Hz timing'):
+                measure(poses, context, frames)
+            rows[311]['time_s'] = 311 / 20
+            maps[311]['time_s'] = 311 / 20
+            maps[311]['time_s'] = float('inf')
+            save()
+            with self.assertRaisesRegex(ValueError, 'pose/frame map source join'):
+                measure(poses, context, frames)
+            maps[311]['time_s'] = 311 / 20 + .002
+            save()
+            with self.assertRaisesRegex(ValueError, 'pose/frame map source join'):
+                measure(poses, context, frames)
+            maps[311]['time_s'] = 311 / 20
+            save()
+            original_polygon = source['sidewalk_xy_m']
+            for polygon in (None, [[0, 0], [1, 1]],
+                            [[0, 0], [1, 1], [2, 2]],
+                            [[0, 0], [1, float('nan')], [1, 0]],
+                            [[0, 0], [True, 1], [1, 0]]):
+                with self.subTest(polygon=polygon):
+                    source['sidewalk_xy_m'] = polygon
+                    context.write_text(json.dumps(source) + '\n')
+                    with self.assertRaisesRegex(ValueError,
+                                                'Native sidewalk geometry source missing'):
+                        measure(poses, context, frames)
+            source['sidewalk_xy_m'] = original_polygon
+            source.pop('mounted_operator_attachment_verified')
+            context.write_text(json.dumps(source) + '\n')
+            with self.assertRaisesRegex(ValueError, 'mounted operator attachment source missing'):
+                measure(poses, context, frames)
+            source['mounted_operator_attachment_verified'] = True
+            context.write_text(json.dumps(source) + '\n')
+            rows[311]['operator_parent_actor_id'] = 18
+            save()
+            with self.assertRaisesRegex(ValueError, 'original mounted operator attachment source missing'):
+                measure(poses, context, frames)
+
+    def test_spawned_actor_identity_and_role(self):
+        blueprint = type('Blueprint', (), {'id': 'vehicle.bh.crossbike'})()
+        actor = type('Actor', (), {'type_id': blueprint.id, 'parent': None,
+                                   'attributes': {'role_name': 'c230207_human_bicycle_subject'}})()
+        verify_spawned_actor(actor, blueprint, 'bicycle', 'c230207_human_bicycle_subject')
+        with self.assertRaisesRegex(RuntimeError, 'identity readback failed'):
+            verify_spawned_actor(None, blueprint, 'bicycle', 'c230207_human_bicycle_subject')
+        actor.type_id = 'vehicle.other'
+        with self.assertRaisesRegex(RuntimeError, 'identity readback failed'):
+            verify_spawned_actor(actor, blueprint, 'bicycle', 'c230207_human_bicycle_subject')
+        actor.type_id = blueprint.id
+        actor.parent = object()
+        with self.assertRaisesRegex(RuntimeError, 'identity readback failed'):
+            verify_spawned_actor(actor, blueprint, 'bicycle', 'c230207_human_bicycle_subject')
+        actor.parent = None
+        actor.attributes['role_name'] = 'wrong'
+        with self.assertRaisesRegex(RuntimeError, 'role readback failed'):
+            verify_spawned_actor(actor, blueprint, 'bicycle', 'c230207_human_bicycle_subject')
+
+    def test_mounted_operator_attachment_and_readback(self):
+        bicycle = type('Bicycle', (), {'id': 17})()
+        blueprint = type('Blueprint', (), {'id': 'walker.pedestrian.0001'})()
+        actor = type('Actor', (), {'type_id': blueprint.id, 'parent': bicycle,
+                                   'attributes': {'role_name': 'c230207_mounted_operator'}})()
+        class World:
+            def spawn_actor(self, bp, transform, **kwargs):
+                self.call = (bp, transform, kwargs)
+                return actor
+        world = World()
+        self.assertIs(spawn_mounted_operator(world, FakeCarla, blueprint, bicycle,
+                                             [0, 0, 0.8]), actor)
+        self.assertIs(world.call[0], blueprint)
+        self.assertEqual(world.call[1].location.z, 0.8)
+        self.assertIs(world.call[2]['attach_to'], bicycle)
+        self.assertEqual(world.call[2]['attachment_type'], FakeCarla.AttachmentType.Rigid)
+        verify_spawned_actor(actor, blueprint, 'mounted walker',
+                             'c230207_mounted_operator', expected_parent=bicycle)
+        actor.parent = type('Other', (), {'id': 18})()
+        with self.assertRaisesRegex(RuntimeError, 'identity readback failed'):
+            verify_spawned_actor(actor, blueprint, 'mounted walker',
+                                 'c230207_mounted_operator', expected_parent=bicycle)
+
+    def test_original_camera_profile_and_payload(self):
+        profile = [{'name': name, 'width': width, 'height': height, 'fov_deg': 75}
+                   for name, width, height, *_ in __import__('runner').CAMERAS]
+        validate_camera_plan({'cameras': profile})
+        with self.assertRaisesRegex(ValueError, 'camera profile'):
+            validate_camera_plan({'cameras': [{**profile[0], 'fov_deg': 85},
+                                               *profile[1:]]})
+        with self.assertRaisesRegex(ValueError, 'camera profile'):
+            validate_camera_plan({'cameras': list(reversed(profile))})
+        image = type('Image', (), {'frame': 17, 'width': 2, 'height': 3,
+                                   'raw_data': bytes(24)})()
+        self.assertEqual(camera_bytes(image, 'overview', 17, 2, 3), bytes(24))
+        for field, value in [('frame', 18), ('width', 3), ('height', 4)]:
+            setattr(image, field, value)
+            with self.assertRaisesRegex(RuntimeError, 'frame or dimensions'):
+                camera_bytes(image, 'overview', 17, 2, 3)
+            setattr(image, field, {'frame': 17, 'width': 2, 'height': 3}[field])
+        image.raw_data = bytes(23)
+        with self.assertRaisesRegex(RuntimeError, 'BGRA payload'):
+            camera_bytes(image, 'overview', 17, 2, 3)
+        image.raw_data = bytes(25)
+        with self.assertRaisesRegex(RuntimeError, 'BGRA payload'):
+            camera_bytes(image, 'overview', 17, 2, 3)
+
     def test_cleanup_restores_world_after_capture_close_error(self):
         events = []
         class BrokenCapture:
@@ -89,6 +305,8 @@ class NativeDraft(unittest.TestCase):
         self.assertEqual(walk['operator_start_xy_m'], [-65, -4.2])
         self.assertEqual(walk['operator_cycle_max_separation_m'], 1.5)
         self.assertIsNone(ride['operator_start_xy_m'])
+        self.assertEqual(ride['operator_mount_offset_xyz_m'], [0, 0, 0.8])
+        self.assertIsNone(walk['operator_mount_offset_xyz_m'])
         with self.assertRaisesRegex(ValueError, 'unknown controlled behavior'):
             behavior_plan('wrong')
 

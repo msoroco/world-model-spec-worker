@@ -217,6 +217,8 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
 
     def test_original_review_rejects_prelabeled_legal_outcome(self):
         for changed in ({'legal_verdict_claimed': True},
+                        {'legal_verdict_claimed': 'yes'},
+                        {'legal_verdict_claimed': 1},
                         {'legal_conclusion': 'violation'}):
             with self.subTest(changed=changed), self.assertRaisesRegex(
                     ValueError, 'cannot prelabel legal outcome'):

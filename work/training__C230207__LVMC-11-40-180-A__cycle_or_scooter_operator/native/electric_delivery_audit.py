@@ -191,7 +191,8 @@ def case_identity(case):
 
 
 def review_original(review, kind, behavior, binding, source_hashes, video_hashes):
-    require(review.get('legal_verdict_claimed') is not True and
+    require(review.get('legal_verdict_claimed') in (None, False) and
+            type(review.get('legal_verdict_claimed')) in (type(None), bool) and
             review.get('legal_conclusion') is None,
             'Original electric review cannot prelabel legal outcome')
     require(review.get('original_pixel_reviewed') is True and
