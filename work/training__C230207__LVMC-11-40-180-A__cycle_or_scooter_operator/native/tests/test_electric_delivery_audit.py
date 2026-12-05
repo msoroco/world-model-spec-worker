@@ -6,6 +6,7 @@ from electric_delivery_audit import (ASSIGNMENT, case_identity,
                                      check_mounted_pose_geometry,
                                      check_operator_association,
                                      check_saved_motion_continuity,
+                                     check_saved_vertical_continuity,
                                      review_original)
 
 
@@ -172,6 +173,11 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
                         {'operator_xy_m': None}):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
                 check_mounted_pose_geometry(rows[:-1] + [{**turned, **changed}], context)
+        drifting = rows[:300] + [
+            {**turned, 'operator_xy_m': [10.0 + 0.0015 * (i - 300), 21.0]}
+            for i in range(300, 600)]
+        with self.assertRaisesRegex(ValueError, 'drifted from reviewed placement'):
+            check_mounted_pose_geometry(drifting, context)
 
     def test_original_device_and_operator_motion_reject_teleports(self):
         rows = [{'time_s': i / 20, 'rider_xy_m': [i * 0.1, 0.0],
@@ -189,6 +195,17 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
             with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, expected):
                 check_saved_motion_continuity(rows[:300] +
                                               [{**rows[300], **changed}] + rows[301:])
+
+    def test_original_device_and_operator_heights_reject_vertical_jumps(self):
+        rows = [{'rider_z_m': 1.0, 'operator_z_m': 2.0} for _ in range(600)]
+        self.assertIsNone(check_saved_vertical_continuity(rows))
+        for actor, key in (('device', 'rider_z_m'), ('operator', 'operator_z_m')):
+            for value, message in ((float('nan'), 'height source missing'),
+                                   (4.0, 'vertical position jumps')):
+                with self.subTest(actor=actor, value=value), self.assertRaisesRegex(
+                        ValueError, f'{actor} {message}'):
+                    check_saved_vertical_continuity(
+                        rows[:300] + [{**rows[300], key: value}] + rows[301:])
 
     def test_original_velocity_cannot_report_sustained_travel_without_displacement(self):
         rows = [{'time_s': i / 20, 'rider_xy_m': [i * 0.1, 0.0],

@@ -87,6 +87,7 @@ def check_mounted_pose_geometry(poses, context):
             all(type(v) in (int, float) and math.isfinite(v) for v in offset) and
             len(poses) == 600,
             'Original mounted electric operator geometry source missing')
+    first_residual = None
     for row in poses:
         xy = row.get('rider_xy_m')
         op_xy = row.get('operator_xy_m')
@@ -102,8 +103,14 @@ def check_mounted_pose_geometry(poses, context):
         expected = (xy[0] + offset[0] * math.cos(angle) - offset[1] * math.sin(angle),
                     xy[1] + offset[0] * math.sin(angle) + offset[1] * math.cos(angle),
                     z + offset[2])
+        residual = tuple(actual - wanted for actual, wanted in
+                         zip((*op_xy, op_z), expected))
         require(math.dist(expected, (*op_xy, op_z)) <= 0.75,
                 'Original mounted electric operator differs from reviewed placement')
+        if first_residual is None:
+            first_residual = residual
+        require(math.dist(residual, first_residual) <= 0.25,
+                'Original mounted electric operator drifted from reviewed placement')
 
 
 def check_saved_motion_continuity(poses):
@@ -141,6 +148,21 @@ def check_saved_motion_continuity(poses):
             observed = [last[axis] - first[axis] for axis in (0, 1)]
             require(math.dist(observed, expected) <= 1.25,
                     f'Original electric {actor} one-second motion differs from saved velocity')
+
+
+def check_saved_vertical_continuity(poses):
+    """Reject missing heights and abrupt vertical jumps in saved actor readbacks."""
+    require(len(poses) == 600, 'Original electric vertical motion source incomplete')
+    for actor, key in (('device', 'rider_z_m'), ('operator', 'operator_z_m')):
+        previous = None
+        for row in poses:
+            height = row.get(key)
+            require(type(height) in (int, float) and math.isfinite(height),
+                    f'Original electric {actor} height source missing')
+            if previous is not None:
+                require(abs(height - previous) <= 0.5,
+                        f'Original electric {actor} vertical position jumps')
+            previous = height
 
 
 def check_candidate_source(config, poses, behavior):
@@ -202,6 +224,7 @@ def audit(attempt, case):
     candidate_source = check_candidate_source(
         json.loads(source(root, 'config.json').read_text()), poses, behavior)
     check_saved_motion_continuity(poses)
+    check_saved_vertical_continuity(poses)
     if behavior == 'mounted_sidewalk':
         check_mounted_pose_geometry(poses, context)
     videos = {name: decode(source(root, name + '.mkv'),

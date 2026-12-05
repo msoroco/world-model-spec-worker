@@ -6,7 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from electric_delivery_audit import check_original_motion, validate
+from electric_delivery_audit import (check_original_motion,
+                                     check_original_operator_motion, validate)
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = json.loads((ROOT / 'electric-alternative-plan.json').read_text())
@@ -17,8 +18,7 @@ def write_json(path, value):
 
 
 class ElectricDeliverySourceTest(unittest.TestCase):
-    @staticmethod
-    def actor_row(i, signal=True, pause=True):
+    def actor_row(self, i, signal=True, pause=True):
         stopped = pause and 83 <= i < 110
         rider_progress = (82 if stopped else i - 27 if pause and i >= 110 else i)
         return {'video_frame': i, 'native_frame': i + 101, 'time_s': i / 20,
@@ -28,11 +28,12 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                 'operator_blueprint_id': 'walker.pedestrian.0001',
                 'operator_role_name': 'c230266_mounted_operator',
                 'operator_parent_actor_id': 71,
-                'operator_mount_source_sha256': '2' * 64,
+                'operator_mount_source_sha256': self.mount_sha,
                 'operator_xyz_m': [-10 + rider_progress * .07, -4.5, 2.0],
                 'operator_bbox_extent_xyz_m': [.25, .2, .9],
                 'operator_velocity_xyz_mps': [0 if stopped else 1.4, 0, 0],
                 'rider_xyz_m': [-10 + rider_progress * .07, -4.5, 1.0],
+                'rider_yaw_deg': 0.0,
                 'pedestrian_xyz_m': [i * .04, -5.7, 1.0],
                 'rider_bbox_extent_xyz_m': [.45, .3, .5],
                 'pedestrian_bbox_extent_xyz_m': [.35, .3, .9],
@@ -48,13 +49,16 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.case = PLAN['cases'][0]['case_id']
+        mount_source = self.root / 'reviewed-mount.json'
+        mount_source.write_text('{"seat_anchor": [0, 0, 1]}\n')
+        self.mount_sha = hashlib.sha256(mount_source.read_bytes()).hexdigest()
         self.evidence = {'source_kind': 'original_native_electric_device_binding',
                          'device_class_requested': 'electric_bicycle',
                          'blueprint_id': 'vehicle.source.ebike', 'actor_id': 71,
                          'operator_actor_id': 73,
                          'operator_blueprint_id': 'walker.pedestrian.0001',
                          'operator_parent_actor_id': 71,
-                         'rider_mount_source_sha256': '2' * 64,
+                         'rider_mount_source_sha256': self.mount_sha,
                          'source_hashes': {}}
         self.config = {'case_id': self.case, 'device_class': 'electric_bicycle',
                        'source_bound_blueprint_id': 'vehicle.source.ebike',
@@ -63,6 +67,27 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                        'signal_frame': 80, 'pause_window_frames': [80, 110],
                        'candidate_id': 'primary', 'rider_target_speed_mps': 1.4,
                        'pedestrian_target_speed_mps': 0.8, 'rider_start_x_m': -10}
+        inventory_path = self.root / 'electric-source-inventory.json'
+        write_json(inventory_path, {'assets': [
+            {'device_class': kind,
+             'rider_mount_source': str(mount_source),
+             'rider_mount_sha256': self.mount_sha}
+            for kind in ('electric_bicycle', 'electric_scooter')]})
+        inventory_sha = hashlib.sha256(inventory_path.read_bytes()).hexdigest()
+        review_path = self.root / 'electric-source-review.json'
+        write_json(review_path, {'inventory_sha256': inventory_sha, 'classes': [
+            {'device_class': kind,
+             'source_sha256': {'rider_mount': self.mount_sha},
+             'rider_mount': {'source_path': str(mount_source),
+                             'source_sha256': self.mount_sha,
+                             'locator': 'seat_anchor',
+                             'offset_xyz_m': [0, 0, 1], 'yaw_deg': 0}}
+            for kind in ('electric_bicycle', 'electric_scooter')]})
+        self.config.update({
+            'electric_source_inventory_path': str(inventory_path),
+            'electric_source_inventory_sha256': inventory_sha,
+            'electric_source_review_path': str(review_path),
+            'electric_source_review_sha256': hashlib.sha256(review_path.read_bytes()).hexdigest()})
         for name in ('native_asset', 'legal_class', 'device_type', 'motor_power'):
             path = self.root / (name + '.txt')
             path.write_text(name + ' source\n')
@@ -173,6 +198,46 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
         with self.assertRaisesRegex(ValueError, 'mounted operator pose differs'):
             self.check()
+
+    def test_rejects_gradual_operator_drift_at_constant_heading(self):
+        path = self.root / 'sidewalk-actors.jsonl'
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        for i in range(300, 600):
+            rows[i]['operator_xyz_m'][0] += (i - 300) * 0.0015
+        path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        with self.assertRaisesRegex(ValueError, 'mounted operator drift differs'):
+            self.check()
+
+    def test_rejects_initial_operator_offset_unbound_to_review(self):
+        path = self.root / 'sidewalk-actors.jsonl'
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        for row in rows:
+            row['operator_xyz_m'][0] += 0.4
+        path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        with self.assertRaisesRegex(ValueError, 'mounted operator drift differs'):
+            self.check()
+        self.save()
+        mount = self.root / 'reviewed-mount.json'
+        mount.write_text('{"seat_anchor": [1, 0, 1]}\n')
+        with self.assertRaisesRegex(ValueError, 'mounted operator source binding differs'):
+            self.check()
+
+    def test_saved_operator_velocity_matches_mounted_motion(self):
+        rows = [self.actor_row(i) for i in range(600)]
+        self.assertIsNone(check_original_operator_motion(rows))
+        stopped = [dict(row) for row in rows]
+        for row in stopped:
+            row['operator_velocity_xyz_mps'] = [0, 0, 0]
+        with self.assertRaisesRegex(ValueError, 'operator one-second motion differs'):
+            check_original_operator_motion(stopped)
+        (self.root / 'sidewalk-actors.jsonl').write_text(''.join(
+            json.dumps(row) + '\n' for row in stopped))
+        with self.assertRaisesRegex(ValueError, 'operator one-second motion differs'):
+            self.check()
+        jumped = [dict(row) for row in rows]
+        jumped[300]['operator_xyz_m'] = [50, -4.5, 2]
+        with self.assertRaisesRegex(ValueError, 'operator displacement inconsistent'):
+            check_original_operator_motion(jumped)
 
     def test_fallback_speed_readback_and_start_binding(self):
         self.config['candidate_id'] = 'fallback1'

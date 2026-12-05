@@ -128,7 +128,46 @@ def check_original_pass(rows, measured):
     return overlap, ahead
 
 
-def check_mounted_operator_geometry(rows):
+def reviewed_mount_offset(config, evidence):
+    """Read the mount offset from the pinned independent electric source review."""
+    documents = {}
+    for name in ('electric_source_inventory', 'electric_source_review'):
+        path = config.get(name + '_path')
+        digest = config.get(name + '_sha256')
+        if (not isinstance(path, str) or not Path(path).is_file() or
+                not isinstance(digest, str) or sha(path) != digest):
+            raise ValueError('Original electric mounted operator review source missing')
+        documents[name] = json.loads(Path(path).read_text())
+    inventory, review = documents.values()
+    if review.get('inventory_sha256') != config['electric_source_inventory_sha256']:
+        raise ValueError('Original electric mounted operator review inventory differs')
+    kind = config.get('device_class')
+    assets = [row for row in inventory.get('assets', []) if row.get('device_class') == kind]
+    classes = [row for row in review.get('classes', []) if row.get('device_class') == kind]
+    if len(assets) != 1 or len(classes) != 1:
+        raise ValueError('Original electric mounted operator class review missing')
+    mount = classes[0].get('rider_mount')
+    asset = assets[0]
+    if (not isinstance(mount, dict) or
+            mount.get('source_path') != asset.get('rider_mount_source') or
+            mount.get('source_sha256') != asset.get('rider_mount_sha256') or
+            mount.get('source_sha256') != evidence.get('rider_mount_source_sha256') or
+            classes[0].get('source_sha256', {}).get('rider_mount') != mount.get('source_sha256') or
+            not isinstance(mount.get('locator'), str) or
+            not isinstance(mount.get('source_path'), str) or
+            not Path(mount['source_path']).is_file() or
+            sha(mount['source_path']) != mount['source_sha256'] or
+            mount['locator'] not in Path(mount['source_path']).read_text()):
+        raise ValueError('Original electric mounted operator source binding differs')
+    offset = mount.get('offset_xyz_m')
+    if (not isinstance(offset, list) or len(offset) != 3 or
+            any(type(value) not in (int, float) or not math.isfinite(value) or
+                abs(value) > 3 for value in offset)):
+        raise ValueError('Original electric mounted operator reviewed offset missing')
+    return offset
+
+
+def check_mounted_operator_geometry(rows, offset):
     """Reject broken rigid-mount position and footprint readbacks."""
     reference = None
     previous = None
@@ -136,9 +175,11 @@ def check_mounted_operator_geometry(rows):
         operator = row.get('operator_xyz_m')
         rider = row.get('rider_xyz_m')
         extent = row.get('operator_bbox_extent_xyz_m')
+        yaw = row.get('rider_yaw_deg')
         if (not isinstance(operator, list) or len(operator) != 3 or
                 not isinstance(rider, list) or len(rider) != 3 or
                 not isinstance(extent, list) or len(extent) != 3 or
+                type(yaw) not in (int, float) or not math.isfinite(yaw) or
                 any(type(value) not in (int, float) or not math.isfinite(value)
                     for value in operator + rider) or
                 any(type(value) not in (int, float) or not math.isfinite(value) or
@@ -151,8 +192,47 @@ def check_mounted_operator_geometry(rows):
         elif (abs(distance - reference) > 0.25 or
               math.dist(relative, previous) > 0.5):
             raise ValueError('Original electric mounted operator pose differs at ' + str(index))
+        angle = math.radians(yaw)
+        expected = [offset[0] * math.cos(angle) - offset[1] * math.sin(angle),
+                    offset[0] * math.sin(angle) + offset[1] * math.cos(angle),
+                    offset[2]]
+        if math.dist(relative, expected) > 0.25:
+            raise ValueError('Original electric mounted operator drift differs at ' + str(index))
         previous = relative
     return reference
+
+
+def check_original_operator_motion(rows):
+    """Join saved mounted-operator displacement to its Native velocity readback."""
+    if len(rows) != 600:
+        raise ValueError('Original electric operator motion source incomplete')
+    for index, row in enumerate(rows):
+        for key in ('operator_xyz_m', 'operator_velocity_xyz_mps'):
+            values = row.get(key)
+            if (not isinstance(values, list) or len(values) != 3 or
+                    any(type(value) not in (int, float) or not math.isfinite(value)
+                        for value in values)):
+                raise ValueError('Original electric operator motion source missing: ' + key)
+        if index:
+            prior = rows[index - 1]
+            elapsed = row['time_s'] - prior['time_s']
+            speed = max(math.dist(row['operator_velocity_xyz_mps'], [0, 0, 0]),
+                        math.dist(prior['operator_velocity_xyz_mps'], [0, 0, 0]))
+            if math.dist(row['operator_xyz_m'], prior['operator_xyz_m']) > speed * elapsed + 0.5:
+                raise ValueError('Original electric operator displacement inconsistent')
+    for start in range(len(rows) - 20):
+        stop = start + 20
+        integrated = [0.0, 0.0, 0.0]
+        for previous, current in zip(rows[start:stop], rows[start + 1:stop + 1]):
+            elapsed = current['time_s'] - previous['time_s']
+            for axis in range(3):
+                integrated[axis] += 0.5 * (
+                    previous['operator_velocity_xyz_mps'][axis] +
+                    current['operator_velocity_xyz_mps'][axis]) * elapsed
+        observed = [rows[stop]['operator_xyz_m'][axis] -
+                    rows[start]['operator_xyz_m'][axis] for axis in range(3)]
+        if math.dist(integrated, observed) > 0.5:
+            raise ValueError('Original electric operator one-second motion differs from saved velocity')
 
 
 def check_observed_signal(result, planned, overlap):
@@ -393,7 +473,8 @@ def validate(attempt, case, review_name):
         raise ValueError('Independent electric class/type/power review incomplete')
     if review.get('legal_verdict_claimed') is True:
         raise ValueError('Electric review cannot prelabel legal outcome')
-    check_mounted_operator_geometry(actors)
+    check_mounted_operator_geometry(actors, reviewed_mount_offset(config, evidence))
+    check_original_operator_motion(actors)
     return {'case_id': case, 'electric_evidence_sha256': sha(evidence_path),
             'device_class': config['device_class'], 'blueprint_id': evidence['blueprint_id'],
             'pedestrian_actor_id': pedestrian_id,
