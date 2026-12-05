@@ -21,6 +21,12 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
         frame=10000+i
         actors.append({'video_frame':i,'native_frame':frame,'time_s':time_s,
             'rider_id':17,'pedestrian_id':19,
+            'mounted_operator_id':23,
+            'mounted_operator_blueprint':'walker.pedestrian.0001',
+            'mounted_operator_parent_actor_id':17,
+            'mounted_operator_attachment_verified':True,
+            'mounted_operator_mount_reviewed':False,
+            'mounted_operator_xyz_m':[rx,-4.5,.8],
             'rider_xyz_m':[rx,-4.5,0], 'pedestrian_xyz_m':[px,-5.7,0],
             'rider_bbox_extent_xyz_m':[.45,.3,.5],
             'pedestrian_bbox_extent_xyz_m':[.35,.3,.9],

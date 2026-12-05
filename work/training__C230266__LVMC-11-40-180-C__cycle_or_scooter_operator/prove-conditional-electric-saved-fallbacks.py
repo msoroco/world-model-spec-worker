@@ -113,6 +113,10 @@ def main():
             actors = [json.loads(line) for line in actors_path.read_text().splitlines()]
             for actor in actors:
                 actor['rider_device_blueprint'] = evidence['blueprint_id']
+                actor['rider_role_name'] = 'c230266_rider'
+                actor['pedestrian_blueprint_id'] = 'walker.pedestrian.0001'
+                actor['pedestrian_role_name'] = 'c230266_pedestrian_reference'
+                actor['pedestrian_parent_actor_id'] = None
             actors_path.unlink()
             actors_path.write_text(''.join(json.dumps(actor, separators=(',', ':')) + '\n'
                                            for actor in actors))

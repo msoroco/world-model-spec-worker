@@ -236,6 +236,8 @@ class ElectricFinalizeTests(unittest.TestCase):
         self.row.update(controlled_behavior='mounted_sidewalk',
                         operator_actor_id=43,
                         operator_blueprint_id='walker.pedestrian.0001',
+                        operator_parent_actor_id=42,
+                        operator_attachment_verified=True,
                         operator_xy_m=[0, 0])
         self.write_sources()
         result = validate_electric_recording(self.root)
@@ -246,6 +248,17 @@ class ElectricFinalizeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'operator pose and actor join'):
             validate_electric_recording(self.root)
         self.row['operator_actor_id'] = 43
+        for field, value in (('operator_parent_actor_id', 99),
+                             ('operator_attachment_verified', False)):
+            with self.subTest(field=field):
+                self.write_sources()
+                poses = self.root / 'bicycle-poses.jsonl'
+                rows = poses.read_text().splitlines()
+                changed = dict(self.row, **{field: value})
+                rows[311] = json.dumps(changed)
+                poses.write_text('\n'.join(rows) + '\n')
+                with self.assertRaisesRegex(ValueError, 'mounted operator attachment source'):
+                    validate_electric_recording(self.root)
         self.context['operator_mount_review'] = {**mount, 'yaw_deg': 5}
         self.write_sources()
         with self.assertRaisesRegex(ValueError, 'rider mount review differs'):

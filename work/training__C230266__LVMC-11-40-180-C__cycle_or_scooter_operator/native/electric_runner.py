@@ -497,6 +497,10 @@ def execute(config, output_dir, host, port):
                         check=True,timeout=10)
                     playback_finished_ns=time.monotonic_ns()
                 native_frame=world.tick()
+                if (bicycle.type_id != config['source_bound_blueprint_id'] or
+                        bicycle.attributes.get('role_name') != 'c230266_rider'):
+                    raise RuntimeError('Original electric rider type or role changed during capture')
+                post_spawn_pedestrian_actor(pedestrian, pedestrian_bp)
                 snap=world.get_snapshot()
                 if snap.frame!=native_frame:
                     raise RuntimeError('Native snapshot/frame mismatch')
@@ -531,6 +535,10 @@ def execute(config, output_dir, host, port):
                 actors.write(json.dumps({'video_frame':index,'native_frame':native_frame,
                     'time_s':time_s,'rider_id':bicycle.id,'pedestrian_id':pedestrian.id,
                     'rider_device_blueprint':bicycle.type_id,
+                    'rider_role_name':bicycle.attributes.get('role_name'),
+                    'pedestrian_blueprint_id':pedestrian.type_id,
+                    'pedestrian_role_name':pedestrian.attributes.get('role_name'),
+                    'pedestrian_parent_actor_id':getattr(getattr(pedestrian,'parent',None),'id',None),
                     'rider_xyz_m':[bt.location.x,bt.location.y,bt.location.z],
                     'pedestrian_xyz_m':[pt.location.x,pt.location.y,pt.location.z],
                     'rider_bbox_extent_xyz_m':[be.x,be.y,be.z],

@@ -6,6 +6,7 @@ identity are checked again on the saved attempt before measurements are written.
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 
@@ -142,8 +143,15 @@ def validate_electric_recording(attempt):
                 row.get('operator_actor_id') != context['operator_actor_id'] or
                 row.get('operator_blueprint_id') != context['operator_blueprint_id'] or
                 not isinstance(row.get('operator_xy_m'), list) or
-                len(row['operator_xy_m']) != 2):
+                len(row['operator_xy_m']) != 2 or
+                any(not isinstance(x, (int, float)) or isinstance(x, bool) or
+                    not math.isfinite(x) for x in row['operator_xy_m'])):
             raise ValueError('Original electric operator pose and actor join failed')
+        if provenance.get('diagnostic_fixture') is False and behavior == 'mounted_sidewalk' and (
+                row.get('operator_actor_id') == row.get('rider_actor_id') or
+                row.get('operator_parent_actor_id') != row.get('rider_actor_id') or
+                row.get('operator_attachment_verified') is not True):
+            raise ValueError('Original electric mounted operator attachment source differs')
         count += 1
     if count != 600:
         raise ValueError('Original electric 600-frame pose source missing')

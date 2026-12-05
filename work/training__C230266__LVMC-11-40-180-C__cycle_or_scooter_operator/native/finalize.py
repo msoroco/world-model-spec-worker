@@ -35,7 +35,13 @@ def validate_electric_sources(attempt, config):
         raise ValueError('Original electric class/type binding differs')
     rows = [json.loads(line) for line in required(attempt, 'sidewalk-actors.jsonl').read_text().splitlines()]
     if not rows or any(row.get('rider_device_blueprint') != evidence['blueprint_id'] or
-                       row.get('rider_id') != evidence.get('actor_id') for row in rows):
+                       row.get('rider_id') != evidence.get('actor_id') or
+                       row.get('rider_role_name') != 'c230266_rider' or
+                       row.get('pedestrian_id') == row.get('rider_id') or
+                       not isinstance(row.get('pedestrian_blueprint_id'), str) or
+                       not row['pedestrian_blueprint_id'].startswith('walker.pedestrian.') or
+                       row.get('pedestrian_role_name') != 'c230266_pedestrian_reference' or
+                       row.get('pedestrian_parent_actor_id') is not None for row in rows):
         raise ValueError('Original electric actor/type readback differs')
     for prefix in ('native_asset', 'legal_class', 'device_type', 'motor_power'):
         path = Path(config.get(prefix + '_source', ''))

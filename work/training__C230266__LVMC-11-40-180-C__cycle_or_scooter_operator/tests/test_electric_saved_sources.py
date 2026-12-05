@@ -35,9 +35,24 @@ class ElectricSavedSourceChecks(unittest.TestCase):
                     (attempt / 'electric-device-evidence.json').write_text(json.dumps(evidence))
                     (attempt / 'sidewalk-actors.jsonl').write_text(json.dumps({
                         'rider_id': 42,
-                        'rider_device_blueprint': config['source_bound_blueprint_id']}) + '\n')
+                        'rider_device_blueprint': config['source_bound_blueprint_id'],
+                        'rider_role_name': 'c230266_rider',
+                        'pedestrian_id': 43,
+                        'pedestrian_blueprint_id': 'walker.pedestrian.0001',
+                        'pedestrian_role_name': 'c230266_pedestrian_reference',
+                        'pedestrian_parent_actor_id': None}) + '\n')
                     self.assertEqual(validate_electric_sources(attempt, config)[
                         'device_class_requested'], device_class)
+                    source = attempt / 'sidewalk-actors.jsonl'
+                    good_row = json.loads(source.read_text())
+                    for field, wrong in (('rider_role_name', 'wrong'),
+                                         ('pedestrian_blueprint_id', 'vehicle.other'),
+                                         ('pedestrian_parent_actor_id', 42)):
+                        with self.subTest(field=field):
+                            source.write_text(json.dumps({**good_row, field: wrong}) + '\n')
+                            with self.assertRaisesRegex(ValueError, 'actor/type readback differs'):
+                                validate_electric_sources(attempt, config)
+                    source.write_text(json.dumps(good_row) + '\n')
                     with self.assertRaisesRegex(ValueError, 'motor_power source/hash'):
                         validate_electric_sources(attempt, {
                             **config, 'motor_power_sha256': '0' * 64})
