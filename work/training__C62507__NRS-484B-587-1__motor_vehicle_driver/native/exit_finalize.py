@@ -1,8 +1,4 @@
-"""Unselected exit candidate: source-bound saved facts, without a legal verdict.
-
-This is a portable candidate for an eligible exit-road assignment. It does not
-change the frozen C228131 enter-road selection or certify original authority.
-"""
+"""Source-bound saved exit facts without a legal verdict."""
 import hashlib
 import json
 import math
@@ -45,7 +41,7 @@ def _verify_original_capture(root, source_sha256, exit_mode):
     """Join original exit inputs to a completed Native capture, before review."""
     if exit_mode not in ('indicated_exit', 'outside_exit'):
         raise ValueError('Original exit Native mode missing')
-    config_path = Path(__file__).resolve().parents[1] / 'exit-candidate' / (exit_mode + '.json')
+    config_path = _required(root, 'config.json')
     config = json.loads(config_path.read_text())
     config_hash = _sha(json.dumps(config, sort_keys=True, separators=(',', ':')).encode())
     expected = {'case_id': config['case_id'], 'candidate_id': config['candidate_id'],

@@ -18,6 +18,7 @@ from exit_finalize import (AUTHORITY, CAPTURED, _original_device_profile,
                            _verify_original_capture,
                            _verify_motion_trace, observation)
 from exit_comparison import compare_facts
+from finalize import report as exit_report
 from exit_runner import (check as runner_check, config_sha256, control as exit_control,
                          survey_exit_path, survey_native_connectivity,
                          validate_camera_image)
@@ -222,7 +223,7 @@ class ExitCandidate(unittest.TestCase):
                     measure(encode(damaged), frames_raw, context_raw, road_raw)
 
     def test_original_capture_seal_binds_saved_sources(self):
-        scratch = Path(__file__).resolve().parents[3] / '.runtime-work' / 'c228131-exit-tests'
+        scratch = Path(__file__).resolve().parents[3] / '.runtime-work' / 'c62507-exit-tests'
         scratch.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=scratch) as temp:
             root = Path(temp)
@@ -232,6 +233,7 @@ class ExitCandidate(unittest.TestCase):
                       for name in CAPTURED}
             config = json.loads((Path(__file__).resolve().parents[1] /
                 'exit-candidate' / 'indicated_exit.json').read_text())
+            (root / 'config.json').write_text(json.dumps(config) + '\n')
             binding = {'case_id': config['case_id'], 'candidate_id': config['candidate_id'],
                        'exit_mode': config['exit_mode'], 'config_sha256': config_sha256(config),
                        'authored_road_sha256': hashlib.sha256(open_drive().encode()).hexdigest()}
@@ -820,7 +822,7 @@ class ExitCandidate(unittest.TestCase):
             measure(altered, frame, context, road)
 
     def test_separately_reviewed_exit_source_joins(self):
-        scratch = Path(__file__).resolve().parents[3] / '.runtime-work' / 'c228131-exit-tests'
+        scratch = Path(__file__).resolve().parents[3] / '.runtime-work' / 'c62507-exit-tests'
         scratch.mkdir(parents=True, exist_ok=True)
         for mode, indicated in (('indicated_exit', True), ('outside_exit', False)):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory(dir=scratch) as temp:
@@ -862,7 +864,21 @@ class ExitCandidate(unittest.TestCase):
                                                  'exit_indication_visible': True}}
                 (root / 'access-review.json').write_text(json.dumps(access) + '\n')
                 (root / 'device-review.json').write_text(json.dumps(device) + '\n')
+                config = json.loads((Path(__file__).resolve().parents[1] /
+                    'exit-candidate' / f'{mode}-primary.json').read_text())
+                (root / 'config.json').write_text(json.dumps(config) + '\n')
                 facts = observation(root)
+                reported = exit_report(root)
+                self.assertEqual(set(reported['measurements']), {
+                    'exit_position', 'controlled_access_context',
+                    'official_device_context', 'vehicle_context'})
+                self.assertEqual(reported['measurements']['exit_position']['value']['event'],
+                                 facts['exit_events'][0])
+                (root / 'device-authority.txt').unlink()
+                with self.assertRaisesRegex(ValueError,
+                                            'Missing required source: device-authority.txt'):
+                    exit_report(root)
+                (root / 'device-authority.txt').write_bytes(data['device-authority.txt'])
                 self.assertEqual(facts['exit_events'][0]['within_indicated_exit'], indicated)
                 self.assertFalse(facts['video_decode_verified'])
                 self.assertFalse(facts['original_device_pixels_verified'])

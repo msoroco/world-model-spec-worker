@@ -375,14 +375,14 @@ def execute(config, output_dir, host, port):
                 context={'case_id': config['case_id'], 'candidate_id': config['candidate_id'],
                          'exit_mode': config['exit_mode'], 'config_sha256': config_sha256(config),
                          'authored_road_sha256': authored_road_sha256,
-                         'access_and_device_authority': 'pending_independent_review', 'candidate_selection': 'unselected_scope_proposal'})
+                         'access_and_device_authority': 'pending_independent_review', 'candidate_selection': 'selected_cpu_preparation'})
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--config', required=True,
-                        help='Unselected C62507 exit candidate config JSON')
+                        help='C62507 exact exit candidate config JSON')
     parser.add_argument('--output-dir')
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=2000)
