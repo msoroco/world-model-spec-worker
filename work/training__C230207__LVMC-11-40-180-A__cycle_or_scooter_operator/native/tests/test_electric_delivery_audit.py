@@ -2,6 +2,7 @@
 import unittest
 
 from electric_delivery_audit import (ASSIGNMENT, case_identity,
+                                     check_candidate_source,
                                      check_mounted_pose_geometry,
                                      check_operator_association,
                                      check_saved_motion_continuity,
@@ -43,6 +44,31 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
                                           self.sources, self.videos))
         with self.assertRaisesRegex(ValueError, 'Wrong exact'):
             case_identity(ASSIGNMENT + '__electric_scooter_wrong')
+
+    def test_exact_fallback_profile_and_original_start(self):
+        for candidate, speed, start in (
+                ('primary', 2.3, -65), ('fallback1', 1.8, -65),
+                ('fallback2', 2.7, -65), ('fallback3', 2.3, -58)):
+            with self.subTest(candidate=candidate):
+                config = {'candidate_id': candidate, 'controlled_behavior': 'walk_cycle',
+                          'requested_speed_mps': speed, 'cycle_start_x_m': start}
+                first = {'rider_xy_m': [start + 0.1, -5],
+                         'operator_xy_m': [start + 0.1, -4.2]}
+                poses = [first] * 600
+                self.assertEqual(check_candidate_source(config, poses, 'walk_cycle')
+                                 ['candidate_id'], candidate)
+                with self.assertRaisesRegex(ValueError, 'candidate differs'):
+                    check_candidate_source({**config, 'requested_speed_mps': 2.0},
+                                           poses, 'walk_cycle')
+                with self.assertRaisesRegex(ValueError, 'device start differs'):
+                    check_candidate_source(config, [{**first,
+                        'rider_xy_m': [start + 2, -5]}] + poses[1:], 'walk_cycle')
+                with self.assertRaisesRegex(ValueError, 'operator start differs'):
+                    check_candidate_source(config, [{**first,
+                        'operator_xy_m': [start + 2, -4.2]}] + poses[1:], 'walk_cycle')
+                mounted = {**config, 'controlled_behavior': 'mounted_sidewalk'}
+                self.assertEqual(check_candidate_source(mounted, poses,
+                                 'mounted_sidewalk')['candidate_id'], candidate)
 
     def test_missing_original_class_or_power_review_rejected(self):
         for key, value in (('electric_class_independently_verified', 'electric_bicycle'),

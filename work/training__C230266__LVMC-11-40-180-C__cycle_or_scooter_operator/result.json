@@ -18,8 +18,8 @@
     "conditional_electric_compat_tests_log": "conditional-electric-compat-tests.log",
     "conditional_electric_compat_tests_log_sha256": "008511df82507abd3e363b06d7d39df94424e3c78890b5003a49838ab8b0999f",
     "conditional_electric_delivery_audit": "electric_delivery_audit.py",
-    "conditional_electric_delivery_audit_sha256": "1eb8cd2f591a5805652b8e05d46047f7f1cafd7586edd051d794cf55504a7e80",
-    "conditional_electric_delivery_test_sha256": "c4d2dcffc68037e75c16c79bc5073c472a3c0f41b2f6b33646e73e172295b762",
+    "conditional_electric_delivery_audit_sha256": "d268ef75a188f56234e838316f6824b3e02e61696158f3d4ec441b68d90ec8f5",
+    "conditional_electric_delivery_test_sha256": "70651bf61bd92848eb0b31c1a7ef7326b3914904c771707ce715b36ce29220a0",
     "conditional_electric_diagnostic_builder": "build-electric-diagnostic.py",
     "conditional_electric_diagnostic_builder_sha256": "835b0d4b6674de7ed301f14ee1160ce61ccf338e16bc1973cca7b85e3c02bdb7",
     "conditional_electric_diagnostic_index": "conditional-electric-diagnostic-index.json",
@@ -141,7 +141,10 @@
     "electric_reviewed_runtime_binding_complete_log_sha256": "2ed513b0c2a73611a3e654d0dc03f2371338bef4bc3647b2eef3889ac6fd5c74",
     "electric_reviewed_runtime_binding_strict_log": "electric-reviewed-runtime-bindings-strict.log",
     "electric_reviewed_runtime_binding_strict_log_sha256": "d2929cd361a0bd1fb47cb67e009250981e9b9a159c8f52b614476bc8bf5f67ba",
-    "conditional_electric_signal_playback_test_log_sha256": "d057af4037044c9207c02d69feb67419a33518bfd45fa8937dc96921203cd0aa"
+    "conditional_electric_signal_playback_test_log_sha256": "d057af4037044c9207c02d69feb67419a33518bfd45fa8937dc96921203cd0aa",
+    "electric_candidate_source_audit_log": "electric-candidate-source-audit-tests.log",
+    "electric_candidate_source_audit_log_sha256": "620641356a282ece79927936200de5f145314fad53ac280559f58a959fde9d93",
+    "electric_candidate_source_audit_test_sha256": "70651bf61bd92848eb0b31c1a7ef7326b3914904c771707ce715b36ce29220a0"
   },
   "first_gpu_delivery_command": "PYTHONPATH=runtime/scenario_pipeline .venv-cpu/bin/python -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db $DB --assignment training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator --case training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator__probe_a --run $RUN --job $JOB_ID --python $CARLA_PYTHON --host $CARLA_HOST --port $CARLA_PORT",
   "input_sha256": "026784d352a035c2d43ac4d8566ef0b73decfd059dac8d6bb25d416292bc0229",
@@ -411,6 +414,18 @@
       "exit_code": 0,
       "log": "conditional-electric-saved-fallbacks.log",
       "sha256": "2350695a63e16af26fdb934003f9ee3888c2f4f895a82ccba42370ed9e20c269"
+    },
+    {
+      "command": "SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/c230266-output .venv-cpu/bin/python -B work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/prove-conditional-electric-fallback-comparisons.py",
+      "exit_code": 0,
+      "log": "conditional-electric-fallback-comparisons.log",
+      "sha256": "453270dd90db7b619644e3c56172d5a376fe668201ec5c277bceec849ac1a9a4"
+    },
+    {
+      "command": "SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/c230266-delivery-fallback-tests PYTHONPATH=$PWD/work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator:$PWD/work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/native .venv-cpu/bin/python -B -m unittest discover -s work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/tests",
+      "exit_code": 0,
+      "log": "electric-candidate-source-audit-tests.log",
+      "sha256": "620641356a282ece79927936200de5f145314fad53ac280559f58a959fde9d93"
     }
   ],
   "conditional_electric_fallbacks": {
@@ -429,5 +444,28 @@
     "candidate_count": 18,
     "fixture_kind": "synthetic_cpu_diagnostic",
     "selected_for_delivery": false
+  },
+  "conditional_electric_fallback_comparisons": {
+    "proof": "conditional-electric-fallback-comparison-proof.json",
+    "proof_sha256": "ffc02ca9aed8c566cb9788e786b5cc4645bdd60a558487459d8c872cd3524fdd",
+    "script": "prove-conditional-electric-fallback-comparisons.py",
+    "script_sha256": "f941c94ee84a6dc3da2c3d48bee67bd83c8b2ee504e7e9dea33ed8c0bbed4bf5",
+    "comparison_count": 12,
+    "negative_count": 36,
+    "fixture_kind": "synthetic_cpu_diagnostic",
+    "selected_for_delivery": false,
+    "physical_acceptance_claimed": false
+  },
+  "electric_candidate_source_audit": {
+    "auditor_sha256": "d268ef75a188f56234e838316f6824b3e02e61696158f3d4ec441b68d90ec8f5",
+    "test_sha256": "70651bf61bd92848eb0b31c1a7ef7326b3914904c771707ce715b36ce29220a0",
+    "test_count": 36,
+    "candidate_profiles": [
+      "primary",
+      "fallback1",
+      "fallback2",
+      "fallback3"
+    ],
+    "physical_acceptance_claimed": false
   }
 }

@@ -18,6 +18,23 @@ from native.audio_source import RATE, load_pcm, validate_source as validate_micr
 HERE = Path(__file__).resolve().parent
 PREFIX = HERE.name + '__'
 SOURCES = ('native_asset', 'legal_class', 'device_type', 'motor_power')
+CANDIDATE_BEHAVIOR = {
+    'primary': (1.4, 0.8, -10),
+    'fallback1': (1.7, 0.8, -10),
+    'fallback2': (1.4, 0.65, -10),
+    'fallback3': (1.4, 0.8, -14),
+}
+
+
+def check_candidate_behavior(config):
+    expected = CANDIDATE_BEHAVIOR.get(config.get('candidate_id'))
+    actual = tuple(config.get(key) for key in (
+        'rider_target_speed_mps', 'pedestrian_target_speed_mps', 'rider_start_x_m'))
+    if expected is None or any(type(value) not in (int, float) or
+                               not math.isfinite(value) or value != wanted
+                               for value, wanted in zip(actual, expected)):
+        raise ValueError('Original electric candidate behavior differs from authored fallback')
+    return expected
 
 
 def check_original_motion(rows):
@@ -210,6 +227,7 @@ def validate(attempt, case, review_name):
             config.get('pause_window_frames') != (
                 [80, 110] if planned['requested_yield_pause'] else [0, 0])):
         raise ValueError('Electric source request differs from exact pending plan')
+    rider_target_speed, _, rider_start_x = check_candidate_behavior(config)
     if (config.get('device_class') != selected[0]['device_class'] or
             evidence.get('device_class_requested') != config['device_class'] or
             evidence.get('source_kind') != 'original_native_electric_device_binding' or
@@ -224,6 +242,8 @@ def validate(attempt, case, review_name):
     if len(actors) != 600 or any(row.get('rider_id') != evidence['actor_id'] or
             row.get('rider_device_blueprint') != evidence['blueprint_id'] for row in actors):
         raise ValueError('Original electric actor readback incomplete or changed')
+    if abs(actors[0]['rider_xyz_m'][0] - rider_start_x) > 0.25:
+        raise ValueError('Original electric rider start differs from selected candidate')
     observed_pause = check_original_motion(actors)
     overlap, full_ahead = check_original_pass(actors, measured)
     saved_pause = measured.get('first_rider_pause_frame')
@@ -239,7 +259,7 @@ def validate(attempt, case, review_name):
     microphone = check_original_microphone(attempt, result)
     for index, row in enumerate(actors):
         speed = row.get('requested_speed_mps')
-        expected_speed = 0.0 if planned['requested_yield_pause'] and 80 <= index < 110 else 1.4
+        expected_speed = 0.0 if planned['requested_yield_pause'] and 80 <= index < 110 else rider_target_speed
         if (row.get('video_frame') != index or
                 row.get('signal_request') is not (planned['requested_signal'] and index == 80) or
                 type(speed) not in (int, float) or not math.isfinite(speed) or

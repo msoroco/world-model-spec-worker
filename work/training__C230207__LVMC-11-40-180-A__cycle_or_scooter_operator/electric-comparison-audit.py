@@ -39,7 +39,7 @@ def audit(walk_attempt, ride_attempt, machine_class):
     walk_config = json.loads((walk_attempt / 'config.json').read_text())
     ride_config = json.loads((ride_attempt / 'config.json').read_text())
     for key in ('law_id', 'cell_id', 'actor', 'rate_hz', 'duration_s',
-                'cameras', 'requested_speed_mps'):
+                'cameras', 'requested_speed_mps', 'cycle_start_x_m'):
         if walk_config.get(key) != ride_config.get(key):
             raise ValueError('Electric comparison fixed capture policy differs: ' + key)
     def sources(root):

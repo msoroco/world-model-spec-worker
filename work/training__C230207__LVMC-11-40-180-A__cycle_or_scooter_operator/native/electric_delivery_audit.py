@@ -7,10 +7,17 @@ from pathlib import Path
 from delivery_audit import (VIEWS, SOURCES, check_sealed_sources, decode,
                             require, sha, source)
 from electric_finalize import validate_electric_recording
+from electric_runner import selected_behavior_plan
 from measure import measure
 
 
 ASSIGNMENT = 'training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator'
+CANDIDATES = {
+    'primary': (2.3, -65),
+    'fallback1': (1.8, -65),
+    'fallback2': (2.7, -65),
+    'fallback3': (2.3, -58),
+}
 
 
 def case_identity(case):
@@ -136,6 +143,33 @@ def check_saved_motion_continuity(poses):
                     f'Original electric {actor} one-second motion differs from saved velocity')
 
 
+def check_candidate_source(config, poses, behavior):
+    """Bind the authored candidate request to its original actor start."""
+    candidate = config.get('candidate_id')
+    expected = CANDIDATES.get(candidate)
+    if expected is None or any(
+            type(config.get(key)) not in (int, float) or
+            not math.isfinite(config[key]) or config[key] != wanted
+            for key, wanted in zip(('requested_speed_mps', 'cycle_start_x_m'), expected)):
+        raise ValueError('Original electric candidate differs from authored fallback')
+    plan = selected_behavior_plan(config, behavior)
+    require(len(poses) == 600, 'Original electric candidate actor source incomplete')
+    first = poses[0]
+    cycle = first.get('rider_xy_m')
+    require(isinstance(cycle, list) and len(cycle) == 2 and
+            all(type(value) in (int, float) and math.isfinite(value) for value in cycle) and
+            math.dist(cycle, plan['cycle_start_xy_m']) <= 0.75,
+            'Original electric candidate device start differs')
+    if behavior == 'walk_cycle':
+        operator = first.get('operator_xy_m')
+        require(isinstance(operator, list) and len(operator) == 2 and
+                all(type(value) in (int, float) and math.isfinite(value) for value in operator) and
+                math.dist(operator, plan['operator_start_xy_m']) <= 0.75,
+                'Original electric candidate operator start differs')
+    return {'candidate_id': candidate, 'requested_speed_mps': expected[0],
+            'cycle_start_x_m': expected[1]}
+
+
 def audit(attempt, case):
     kind, behavior = case_identity(case)
     root = Path(attempt).resolve()
@@ -156,6 +190,8 @@ def audit(attempt, case):
         trace[i].get('frame') == poses[i].get('native_frame') and
         abs(trace[i].get('time_s', -1) - poses[i]['time_s']) < 1e-6
         for i in range(600)), 'Original electric actor and trace join failed')
+    candidate_source = check_candidate_source(
+        json.loads(source(root, 'config.json').read_text()), poses, behavior)
     check_saved_motion_continuity(poses)
     if behavior == 'mounted_sidewalk':
         check_mounted_pose_geometry(poses, context)
@@ -181,6 +217,7 @@ def audit(attempt, case):
             'checks': ['native_source', 'all_participants', 'time_join',
                        'full_video_decode', 'actual_pixels', 'physical_completion'],
             'electric_asset_binding': binding, 'source_sha256': source_hashes,
+            'candidate_source': candidate_source,
             'video_decode': videos, 'review_sha256': sha(review_path),
             'legal_verdict_claimed': False}
 

@@ -46,7 +46,9 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                        'source_bound_blueprint_id': 'vehicle.source.ebike',
                        'target_request': {'signal_requested': True,
                                           'pause_requested': True},
-                       'signal_frame': 80, 'pause_window_frames': [80, 110]}
+                       'signal_frame': 80, 'pause_window_frames': [80, 110],
+                       'candidate_id': 'primary', 'rider_target_speed_mps': 1.4,
+                       'pedestrian_target_speed_mps': 0.8, 'rider_start_x_m': -10}
         for name in ('native_asset', 'legal_class', 'device_type', 'motor_power'):
             path = self.root / (name + '.txt')
             path.write_text(name + ' source\n')
@@ -127,6 +129,31 @@ class ElectricDeliverySourceTest(unittest.TestCase):
     def test_exact_source_binding(self):
         self.assertEqual(self.check()['device_class'], 'electric_bicycle')
         self.assertEqual(self.check()['blueprint_id'], 'vehicle.source.ebike')
+
+    def test_fallback_speed_readback_and_start_binding(self):
+        self.config['candidate_id'] = 'fallback1'
+        self.config['rider_target_speed_mps'] = 1.7
+        self.save()
+        actor_path = self.root / 'sidewalk-actors.jsonl'
+        rows = [json.loads(line) for line in actor_path.read_text().splitlines()]
+        for row in rows:
+            if row['requested_speed_mps'] != 0.0:
+                row['requested_speed_mps'] = 1.7
+        actor_path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        self.assertEqual(self.check()['device_class'], 'electric_bicycle')
+        rows[120]['requested_speed_mps'] = 1.4
+        actor_path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        with self.assertRaisesRegex(ValueError, 'source request differs'):
+            self.check()
+        rows[120]['requested_speed_mps'] = 1.7
+        rows[0]['rider_xyz_m'][0] = -14
+        actor_path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        with self.assertRaisesRegex(ValueError, 'rider start differs'):
+            self.check()
+        self.config['rider_target_speed_mps'] = 1.4
+        self.save()
+        with self.assertRaisesRegex(ValueError, 'candidate behavior differs'):
+            self.check()
 
     def test_rejects_changed_actor_and_source(self):
         self.result['measured_values']['rider_id'] = 72
