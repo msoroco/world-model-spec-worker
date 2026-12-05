@@ -298,6 +298,9 @@ def execute(output_dir, host, port, behavior):
                     'rider_z_m': transform.location.z,
                     'rider_yaw_deg': transform.rotation.yaw,
                     'velocity_xy_mps': [velocity.x, velocity.y],
+                    'device_requested_speed_mps': plan['target_speed_mps'],
+                    'operator_requested_speed_mps': plan['target_speed_mps']
+                    if behavior == 'walk_cycle' else None,
                     'rider_actor_id': bicycle.id, 'rider_blueprint_id': bicycle.type_id,
                     'mounted_posture': 'unverified', 'machine_class': machine_class,
                     'electric_asset_blueprint_id': spawned_bound['blueprint_id'],

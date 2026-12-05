@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from electric_delivery_audit import validate
+from electric_delivery_audit import check_original_motion, validate
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = json.loads((ROOT / 'electric-alternative-plan.json').read_text())
@@ -31,7 +31,8 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                 'rider_velocity_xyz_mps': [0 if stopped else 1.4, 0, 0],
                 'pedestrian_velocity_xyz_mps': [.8, 0, 0],
                 'signal_request': signal and i == 80,
-                'requested_speed_mps': 0.0 if pause and 80 <= i < 110 else 1.4}
+                'requested_speed_mps': 0.0 if pause and 80 <= i < 110 else 1.4,
+                'pedestrian_requested_speed_mps': 0.8}
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(
@@ -87,7 +88,8 @@ class ElectricDeliverySourceTest(unittest.TestCase):
             'device_placement_verified': False})
         (self.root / 'pedestrian-microphone-frames.jsonl').write_text(''.join(
             json.dumps({'video_frame': i, 'native_frame': i + 101,
-                        'monotonic_ns': 1000000000 + i * 50000000,
+                        'monotonic_ns': 1000000000 + i * 50000000 +
+                        (300000000 if i >= 80 else 0),
                         'pedestrian_id': 72}) + '\n' for i in range(600)))
         self.save()
 
@@ -111,8 +113,8 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                          'speaker_device_sha256': '1' * 64,
                          'waveform': 'sine_1000_hz_0.25_s',
                          'ffmpeg_exit_code': 0,
-                         'playback_started_monotonic_ns': 1_000_000_000,
-                         'playback_finished_monotonic_ns': 1_300_000_000}]
+                         'playback_started_monotonic_ns': 4_960_000_000,
+                         'playback_finished_monotonic_ns': 5_260_000_000}]
         signal_path = self.root / 'rider-signal-playback.jsonl'
         signal_path.write_text(''.join(json.dumps(row) + '\n' for row in playback))
         self.review['rider_signal_playback_sha256'] = hashlib.sha256(
@@ -155,6 +157,26 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         self.save()
         with self.assertRaisesRegex(ValueError, 'candidate behavior differs'):
             self.check()
+
+    def test_fallback_pedestrian_request_readback(self):
+        self.config['candidate_id'] = 'fallback2'
+        self.config['pedestrian_target_speed_mps'] = 0.65
+        self.save()
+        actor_path = self.root / 'sidewalk-actors.jsonl'
+        rows = [json.loads(line) for line in actor_path.read_text().splitlines()]
+        for row in rows:
+            row['pedestrian_requested_speed_mps'] = 0.65
+        actor_path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        self.assertEqual(self.check()['pedestrian_actor_id'], 72)
+        for value in (0.8, None, True):
+            with self.subTest(value=value):
+                rows[120]['pedestrian_requested_speed_mps'] = value
+                actor_path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+                with self.assertRaisesRegex(ValueError, 'pedestrian speed request differs'):
+                    self.check()
+        rows[120]['pedestrian_requested_speed_mps'] = 0.65
+        actor_path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        self.assertEqual(self.check()['pedestrian_actor_id'], 72)
 
     def test_original_participant_sidewalk_starts(self):
         actor_path = self.root / 'sidewalk-actors.jsonl'
@@ -301,7 +323,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
     def test_rejects_changed_microphone_clock_with_same_pcm(self):
         path = self.root / 'pedestrian-microphone.json'
         metadata = json.loads(path.read_text())
-        metadata['first_chunk_monotonic_ns'] += 50000000
+        metadata['first_chunk_monotonic_ns'] += 350000000
         write_json(path, metadata)
         with self.assertRaisesRegex(ValueError, 'pulse differs from original PCM and clock'):
             self.check()
@@ -349,6 +371,19 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'playback review missing'):
             self.check()
 
+    def test_rejects_playback_outside_original_microphone_frame_interval(self):
+        path = self.root / 'rider-signal-playback.jsonl'
+        original = json.loads(path.read_text())
+        for changed in ({'playback_started_monotonic_ns': 4_900_000_000},
+                        {'playback_finished_monotonic_ns': 5_400_000_000}):
+            with self.subTest(changed=changed):
+                path.write_text(json.dumps({**original, **changed}) + '\n')
+                self.review['rider_signal_playback_sha256'] = hashlib.sha256(
+                    path.read_bytes()).hexdigest()
+                write_json(self.root / 'independent-sidewalk-review.json', self.review)
+                with self.assertRaisesRegex(ValueError, 'playback clock differs'):
+                    self.check()
+
     def test_rejects_playback_in_no_signal_case(self):
         planned = PLAN['cases'][1]
         self.case = planned['case_id']
@@ -390,7 +425,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
         with self.assertRaisesRegex(ValueError, 'not increasing'):
             self.check()
-        rows[120]['monotonic_ns'] = 1000000000 + 120 * 50000000
+        rows[120]['monotonic_ns'] = 1000000000 + 120 * 50000000 + 300000000
         path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
         metadata = self.root / 'pedestrian-microphone.json'
         changed = json.loads(metadata.read_text())
@@ -451,6 +486,20 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                     json.dumps(row) + '\n' for row in rows))
                 with self.assertRaisesRegex(ValueError, error):
                     self.check()
+
+    def test_rejects_sustained_actor_drift_with_plausible_adjacent_steps(self):
+        original = [self.actor_row(i) for i in range(600)]
+        self.assertEqual(check_original_motion(original), 83)
+        for actor in ('rider', 'pedestrian'):
+            with self.subTest(actor=actor):
+                rows = [dict(row) for row in original]
+                key = actor + '_xyz_m'
+                for index in range(200, 600):
+                    rows[index][key] = [original[index][key][0] -
+                                        0.04 * (index - 200),
+                                        *original[index][key][1:]]
+                with self.assertRaisesRegex(ValueError, actor + ' one-second motion'):
+                    check_original_motion(rows)
 
 
 if __name__ == '__main__':

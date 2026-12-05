@@ -154,6 +154,15 @@ def check_candidate_source(config, poses, behavior):
         raise ValueError('Original electric candidate differs from authored fallback')
     plan = selected_behavior_plan(config, behavior)
     require(len(poses) == 600, 'Original electric candidate actor source incomplete')
+    for row in poses:
+        device_speed = row.get('device_requested_speed_mps')
+        operator_speed = row.get('operator_requested_speed_mps')
+        require(type(device_speed) in (int, float) and
+                math.isfinite(device_speed) and device_speed == expected[0] and
+                ((type(operator_speed) in (int, float) and
+                  math.isfinite(operator_speed) and operator_speed == expected[0])
+                 if behavior == 'walk_cycle' else operator_speed is None),
+                'Original electric candidate speed command differs')
     first = poses[0]
     cycle = first.get('rider_xy_m')
     require(isinstance(cycle, list) and len(cycle) == 2 and

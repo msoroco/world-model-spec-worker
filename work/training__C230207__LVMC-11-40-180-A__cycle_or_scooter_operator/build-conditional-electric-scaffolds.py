@@ -103,6 +103,7 @@ def build():
                     if behavior == 'mounted_sidewalk' else [],
                 'mounted_pose_geometry_join_required': behavior == 'mounted_sidewalk',
                 'saved_device_operator_motion_continuity_required': True,
+                'saved_candidate_speed_command_join_required': True,
                 'saved_device_operator_one_second_displacement_join_required': True,
                 'motion_continuity_auditor': 'electric_delivery_audit.py',
                 'original_pixel_review_required': True,

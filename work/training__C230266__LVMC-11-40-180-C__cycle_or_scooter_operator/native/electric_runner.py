@@ -234,11 +234,12 @@ def execute(config, output_dir, host, port):
             initial_time=None
             for index in range(600):
                 request=policy.request(index)
+                pedestrian_request_speed=config.get('pedestrian_target_speed_mps', 0.8)
                 bicycle.set_target_velocity(carla.Vector3D(
                     x=request['forward_speed_mps'],y=0,z=0))
                 pedestrian.apply_control(carla.WalkerControl(
                     direction=carla.Vector3D(1,0,0),
-                    speed=config.get('pedestrian_target_speed_mps', 0.8)))
+                    speed=pedestrian_request_speed))
                 if request['audible_signal_request']:
                     # This emits through a live rider-positioned output device.
                     # Independent review must verify placement and actual sound.
@@ -293,6 +294,7 @@ def execute(config, output_dir, host, port):
                     'pedestrian_velocity_xyz_mps':[pv.x,pv.y,pv.z],
                     'signal_request':request['audible_signal_request'],
                     'requested_speed_mps':request['forward_speed_mps'],
+                    'pedestrian_requested_speed_mps':pedestrian_request_speed,
                     'device_class_independently_verified':False,
                     'audio_placement_independently_verified':False})+'\n')
                 capture.capture(native_frame,time_s,extra={'c230266_sidewalk':{

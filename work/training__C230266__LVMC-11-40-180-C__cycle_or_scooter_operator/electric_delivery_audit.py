@@ -82,6 +82,22 @@ def check_original_motion(rows):
             else:
                 pause_run = 0
         previous = row, vectors
+    for actor in ('rider', 'pedestrian'):
+        position_key = actor + '_xyz_m'
+        velocity_key = actor + '_velocity_xyz_mps'
+        for start in range(len(rows) - 20):
+            stop = start + 20
+            integrated = [0.0, 0.0, 0.0]
+            for previous, current in zip(rows[start:stop], rows[start + 1:stop + 1]):
+                elapsed = current['time_s'] - previous['time_s']
+                for axis in range(3):
+                    integrated[axis] += 0.5 * (
+                        previous[velocity_key][axis] + current[velocity_key][axis]) * elapsed
+            observed = [rows[stop][position_key][axis] - rows[start][position_key][axis]
+                        for axis in range(3)]
+            if math.dist(integrated, observed) > 0.5:
+                raise ValueError('Original electric ' + actor +
+                                 ' one-second motion differs from saved velocity')
     return observed_pause
 
 
@@ -165,8 +181,22 @@ def check_original_playback(attempt, actors, planned, evidence, review):
             type(start) is not int or type(finish) is not int or
             not 0 < start < finish <= start + 10_000_000_000):
         raise ValueError('Original rider signal playback source differs')
+    microphone_frames = [json.loads(line) for line in source(
+        attempt, 'pedestrian-microphone-frames.jsonl').read_text().splitlines()]
+    if len(microphone_frames) != 600:
+        raise ValueError('Original rider signal playback clock source incomplete')
+    before, after = microphone_frames[79], microphone_frames[80]
+    before_ns, after_ns = before.get('monotonic_ns'), after.get('monotonic_ns')
+    if (before.get('video_frame') != 79 or after.get('video_frame') != 80 or
+            before.get('native_frame') != actors[79]['native_frame'] or
+            after.get('native_frame') != actors[80]['native_frame'] or
+            type(before_ns) is not int or type(after_ns) is not int or
+            not 0 < before_ns < start < finish < after_ns):
+        raise ValueError('Original rider signal playback clock differs from Native microphone frames')
     return {'requested': True, 'playback_rows': 1, 'source_sha256': sha(path),
-            'video_frame': 80, 'native_frame': actors[80]['native_frame']}
+            'video_frame': 80, 'native_frame': actors[80]['native_frame'],
+            'microphone_frame_before_ns': before_ns,
+            'microphone_frame_after_ns': after_ns}
 
 
 def check_original_microphone(attempt, result):
@@ -227,7 +257,7 @@ def validate(attempt, case, review_name):
             config.get('pause_window_frames') != (
                 [80, 110] if planned['requested_yield_pause'] else [0, 0])):
         raise ValueError('Electric source request differs from exact pending plan')
-    rider_target_speed, _, rider_start_x = check_candidate_behavior(config)
+    rider_target_speed, pedestrian_target_speed, rider_start_x = check_candidate_behavior(config)
     if (config.get('device_class') != selected[0]['device_class'] or
             evidence.get('device_class_requested') != config['device_class'] or
             evidence.get('source_kind') != 'original_native_electric_device_binding' or
@@ -277,12 +307,17 @@ def validate(attempt, case, review_name):
     microphone = check_original_microphone(attempt, result)
     for index, row in enumerate(actors):
         speed = row.get('requested_speed_mps')
+        pedestrian_speed = row.get('pedestrian_requested_speed_mps')
         expected_speed = 0.0 if planned['requested_yield_pause'] and 80 <= index < 110 else rider_target_speed
         if (row.get('video_frame') != index or
                 row.get('signal_request') is not (planned['requested_signal'] and index == 80) or
                 type(speed) not in (int, float) or not math.isfinite(speed) or
                 abs(speed - expected_speed) > 1e-6):
             raise ValueError('Original electric signal/yield source request differs at ' + str(index))
+        if (type(pedestrian_speed) not in (int, float) or
+                not math.isfinite(pedestrian_speed) or
+                abs(pedestrian_speed - pedestrian_target_speed) > 1e-6):
+            raise ValueError('Original electric pedestrian speed request differs at ' + str(index))
     for prefix in SOURCES:
         path = Path(config.get(prefix + '_source', ''))
         expected = config.get(prefix + '_sha256')

@@ -53,7 +53,9 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
                 config = {'candidate_id': candidate, 'controlled_behavior': 'walk_cycle',
                           'requested_speed_mps': speed, 'cycle_start_x_m': start}
                 first = {'rider_xy_m': [start + 0.1, -5],
-                         'operator_xy_m': [start + 0.1, -4.2]}
+                         'operator_xy_m': [start + 0.1, -4.2],
+                         'device_requested_speed_mps': speed,
+                         'operator_requested_speed_mps': speed}
                 poses = [first] * 600
                 self.assertEqual(check_candidate_source(config, poses, 'walk_cycle')
                                  ['candidate_id'], candidate)
@@ -67,8 +69,41 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
                     check_candidate_source(config, [{**first,
                         'operator_xy_m': [start + 2, -4.2]}] + poses[1:], 'walk_cycle')
                 mounted = {**config, 'controlled_behavior': 'mounted_sidewalk'}
-                self.assertEqual(check_candidate_source(mounted, poses,
+                mounted_poses = [{**first, 'operator_requested_speed_mps': None}] * 600
+                self.assertEqual(check_candidate_source(mounted, mounted_poses,
                                  'mounted_sidewalk')['candidate_id'], candidate)
+
+    def test_original_speed_command_matches_each_fallback_and_behavior(self):
+        for candidate, speed in (('primary', 2.3), ('fallback1', 1.8),
+                                 ('fallback2', 2.7), ('fallback3', 2.3)):
+            for behavior in ('walk_cycle', 'mounted_sidewalk'):
+                with self.subTest(candidate=candidate, behavior=behavior):
+                    start = -58 if candidate == 'fallback3' else -65
+                    config = {'candidate_id': candidate, 'controlled_behavior': behavior,
+                              'requested_speed_mps': speed, 'cycle_start_x_m': start}
+                    first = {'rider_xy_m': [start, -5],
+                             'operator_xy_m': [start, -4.2],
+                             'device_requested_speed_mps': speed,
+                             'operator_requested_speed_mps': speed
+                             if behavior == 'walk_cycle' else None}
+                    rows = [first] * 600
+                    self.assertEqual(check_candidate_source(config, rows, behavior)
+                                     ['candidate_id'], candidate)
+                    for key, bad in (('device_requested_speed_mps', speed + 0.1),
+                                     ('device_requested_speed_mps', True),
+                                     ('device_requested_speed_mps', float('nan')),
+                                     ('operator_requested_speed_mps', speed + 0.1),
+                                     ('operator_requested_speed_mps', True)):
+                        if behavior == 'mounted_sidewalk' and key == 'operator_requested_speed_mps':
+                            continue
+                        with self.subTest(key=key, bad=bad), self.assertRaisesRegex(
+                                ValueError, 'speed command differs'):
+                            check_candidate_source(config, rows[:-1] + [{**first, key: bad}],
+                                                   behavior)
+                    if behavior == 'mounted_sidewalk':
+                        with self.assertRaisesRegex(ValueError, 'speed command differs'):
+                            check_candidate_source(config, rows[:-1] + [
+                                {**first, 'operator_requested_speed_mps': speed}], behavior)
 
     def test_missing_original_class_or_power_review_rejected(self):
         for key, value in (('electric_class_independently_verified', 'electric_bicycle'),
