@@ -15,7 +15,10 @@ SPEC = importlib.util.spec_from_file_location('c230207_electric_asset', MODULE)
 electric_asset = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(electric_asset)
 from electric_source_preflight import preflight
-from electric_runner import execute
+from electric_runner import CAMERAS, execute
+
+CAMERA_PLAN = [{'name': name, 'width': width, 'height': height}
+               for name, width, height, *_ in CAMERAS]
 
 
 class Blueprint:
@@ -410,6 +413,7 @@ class ElectricAssetTests(unittest.TestCase):
                   'actor': 'cycle_or_scooter_operator',
                   'controlled_behavior': 'walk_cycle', 'candidate_id': 'primary',
                   'requested_speed_mps': 2.3, 'cycle_start_x_m': -65.0,
+                  'cameras': CAMERA_PLAN,
                   'machine_class': 'electric_bicycle', 'electric_asset_review': self.review,
                   'electric_asset_source_root': str(self.root)}
         (attempt / 'config.json').write_text(json.dumps(config) + '\n')
@@ -428,6 +432,7 @@ class ElectricAssetTests(unittest.TestCase):
                   'actor': 'cycle_or_scooter_operator',
                   'controlled_behavior': 'mounted_sidewalk', 'candidate_id': 'primary',
                   'requested_speed_mps': 2.3, 'cycle_start_x_m': -65.0,
+                  'cameras': CAMERA_PLAN,
                   'machine_class': 'electric_bicycle', 'electric_asset_review': review,
                   'electric_asset_source_root': str(self.root)}
         (attempt / 'config.json').write_text(json.dumps(config) + '\n')
@@ -443,6 +448,7 @@ class ElectricAssetTests(unittest.TestCase):
                   'actor': 'cycle_or_scooter_operator',
                   'controlled_behavior': 'walk_cycle', 'candidate_id': 'primary',
                   'requested_speed_mps': 2.3, 'cycle_start_x_m': -65.0,
+                  'cameras': CAMERA_PLAN,
                   'machine_class': 'electric_bicycle', 'electric_asset_review': self.review,
                   'electric_asset_source_root': str(self.root)}
         (attempt / 'config.json').write_text(json.dumps(config) + '\n')

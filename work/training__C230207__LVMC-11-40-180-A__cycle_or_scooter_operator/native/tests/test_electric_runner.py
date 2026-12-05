@@ -7,8 +7,8 @@ import tempfile
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from electric_runner import (behavior_plan, selected_behavior_plan, selected_case_identity,
-                             check, electric_config,
+from electric_runner import (CAMERAS, behavior_plan, selected_behavior_plan, selected_case_identity,
+                             check, electric_config, validate_camera_plan,
                              execute,
                              electric_context, mounted_operator_plan,
                              spawn_mounted_operator, verify_spawned_operator,
@@ -24,6 +24,20 @@ class Actor:
 
 
 class ElectricRunnerTests(unittest.TestCase):
+    def test_original_camera_plan_rejects_changed_profile(self):
+        cameras = [{'name': name, 'width': width, 'height': height}
+                   for name, width, height, *_ in CAMERAS]
+        self.assertEqual(validate_camera_plan({'cameras': cameras}), cameras)
+        for altered in (cameras[:-1],
+                        [{**cameras[0], 'width': 1280}, *cameras[1:]],
+                        [{**cameras[0], 'name': 'wrong'}, *cameras[1:]],
+                        [{**cameras[0], 'extra': True}, *cameras[1:]],
+                        [cameras[1], cameras[0], *cameras[2:]],
+                        None):
+            with self.subTest(altered=altered), self.assertRaisesRegex(
+                    ValueError, 'camera profile differs'):
+                validate_camera_plan({'cameras': altered})
+
     def test_original_camera_sample_rejects_wrong_frame_shape_and_payload(self):
         image = SimpleNamespace(frame=41, width=4, height=2,
                                 raw_data=bytes(4 * 2 * 4))
@@ -220,7 +234,9 @@ class ElectricRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=scratch) as folder:
             root = Path(folder)
             config = {'controlled_behavior': 'walk_cycle', 'candidate_id': 'fallback1',
-                      'requested_speed_mps': 2.3, 'cycle_start_x_m': -65}
+                      'requested_speed_mps': 2.3, 'cycle_start_x_m': -65,
+                      'cameras': [{'name': name, 'width': width, 'height': height}
+                                  for name, width, height, *_ in CAMERAS]}
             (root / 'config.json').write_text(json.dumps(config) + '\n')
             with self.assertRaisesRegex(ValueError, 'Native candidate profile differs'):
                 execute(root, 'localhost', 2000, 'walk_cycle')

@@ -36,7 +36,7 @@ from pathlib import Path
 import unittest
 
 from electric_asset import validate_review_sources
-from runner import check, electric_config, behavior_plan
+from runner import check, electric_config, behavior_plan, validate_camera_plan
 
 
 class ConditionalScaffold(unittest.TestCase):
@@ -44,6 +44,7 @@ class ConditionalScaffold(unittest.TestCase):
         config = json.loads(Path('config.json').read_text())
         self.assertEqual(check()['frames'], 600)
         self.assertEqual(len(check()['cameras']), 4)
+        self.assertEqual(len(validate_camera_plan(config)), 4)
         self.assertFalse(config['selected_for_delivery'])
         plan = behavior_plan(config['controlled_behavior'],
                              config['requested_speed_mps'], config['cycle_start_x_m'])

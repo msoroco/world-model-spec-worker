@@ -29,6 +29,18 @@ CAMERAS = (
 )
 
 
+def validate_camera_plan(config):
+    """Require the materialized request to match the original Native cameras."""
+    supplied = config.get('cameras')
+    expected = [{'name': name, 'width': width, 'height': height}
+                for name, width, height, *_ in CAMERAS]
+    if (not isinstance(supplied, list) or len(supplied) != len(expected) or
+            any(not isinstance(row, dict) or row != profile
+                for row, profile in zip(supplied, expected))):
+        raise ValueError('Original electric camera profile differs from construction')
+    return expected
+
+
 def behavior_plan(behavior, target_speed_mps=2.3, cycle_start_x_m=-65):
     if behavior not in {'mounted_sidewalk', 'walk_cycle'}:
         raise ValueError('unknown controlled behavior')
@@ -285,6 +297,7 @@ def execute(output_dir, host, port, behavior):
     if not output.is_dir() or (output / 'bicycle-poses.jsonl').exists():
         raise ValueError('new materialized original Native attempt required')
     config = json.loads((output / 'config.json').read_text())
+    validate_camera_plan(config)
     plan = selected_behavior_plan(config, behavior)
     machine_class, review, source_root = electric_config(config)
     selected_case_identity(config, behavior, machine_class)

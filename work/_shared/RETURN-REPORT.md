@@ -1465,3 +1465,23 @@ The batch still has 251 ready and two partial assignments, C230207 and C230266. 
 C230266's 12 active probe primary/fallback constructions now embed the current microphone and sidewalk source guards while retaining each candidate's speed-specific test. Sixty-one package tests and all 12 exact offline, positive/negative compatibility, and recorded-only saved-processing chains passed. Hash-bound receipts: `work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/selected-meter-proof.json` SHA-256 `cacdc2474c2874de0561ee50536d1bbde7b2464d51237cffb2f96ca1792179a7`. Pinned preflight and scoped `--complete` passed; scoped strict failed only at truthful partial status.
 
 The batch remains 251 ready and two partial (C230207 and C230266). Both require original loadable electric-device Native assets and registry bytes, independent class/type/power and applicable geometry/mount reviews, selected original captures, then physical/legal proof. The batch-wide strict delivery gate has not passed.
+
+## 2026-12-05 C230207 conditional electric refresh
+
+C230207's 16 unselected electric primary/fallback bundles now embed current Native runner and sidewalk polygon meter bytes. All 16 exact pinned offline and missing-original-review negative checks pass; source-bound index: `work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/conditional-electric-refresh-proof.json` SHA-256 `f638fa0833f6c0c961abd7ee5ccf6d12a4afb5d0450a220a214106e69ccab2f4`. Scoped `--complete` passes; scoped strict remains partial. Original electric asset and review sources are still absent. The batch remains 251 ready, two partial, and the full strict delivery gate has not passed.
+
+## 2026-12-05 C230207 conditional saved checks
+
+The current C230207 conditional electric construction hashes also pass 12 synthetic saved fallback checks (SHA-256 `ae53dda7fcf8fa447d5da7faf0fd4fbada21d1eac3d43fd0fb8dea50ae099cf6`) and six synthetic comparison pairs (SHA-256 `4923713f112fd53c51482a4fbc29da66d2cc017c8caed588d344856f4cf445c1`). Scoped `--complete` passes and scoped strict remains partial. The batch-wide strict delivery gate has not passed.
+
+## 2026-12-05 conditional C230266 proof refresh
+
+C230266's six unselected electric cases now use the current Native runner hash in their fallback plan. All 24 offline/missing-source checks, 18 synthetic saved fallback checks and 12 synthetic comparisons pass. Proof hashes are recorded in its HANDOFF.md and result.json. Pinned CPU preflight and scoped --complete pass. Scoped strict still exits 1 because C230266 is truthfully partial. C230207 also remains partial; the other 251 assignments are ready. Both partials still require distinct original loadable electric bicycle and scooter Native assets/registry bytes, independent class/type/power and applicable mount reviews, then selected original capture and physical/legal review. No original electric capture or acceptance is claimed. The batch-wide strict gate has not run while these partials remain.
+
+## 2026-12-05 C230207 conditional proof binding
+
+C230207 result.json now points its conditional electric scaffold entry to the current four-case, 16-candidate manifest and verified refresh proof. The proof's 16 construction hashes match current files; all recorded offline and missing-review checks pass. Pinned CPU preflight and scoped --complete pass. Scoped strict exits 1 at the truthful partial status. C230207 and C230266 remain the two partials among 253 assignments. Original electric bicycle and scooter assets/registry bytes, independent device and mount reviews, selected original capture, and physical/legal review remain unfinished. The full batch strict gate has not run while these two results remain partial.
+
+## 2026-12-05 C230207 original electric camera gate
+
+The C230207 Native electric runner now rejects a materialized camera profile that differs in count, name, order or dimensions before CARLA access. All 69 Native tests pass. The four conditional electric cases and three fallbacks each were regenerated; all 16 offline/missing-review checks, 12 synthetic saved fallback checks and six synthetic comparisons pass. Current hashes and commands are in its HANDOFF.md and result.json. Pinned CPU preflight and scoped --complete pass. Scoped strict exits 1 because C230207 remains partial. C230266 is the other partial among 253 assignments. Original electric device assets/registry bytes, independent reviews and original captures remain unfinished; the full batch strict gate has not run.
