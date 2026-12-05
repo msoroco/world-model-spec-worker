@@ -190,6 +190,19 @@ def verify_capture_start(library, machine_class, review, source_root, spawned_bo
     return current
 
 
+def verify_capture_end(library, machine_class, review, source_root, spawned_bound,
+                       bicycle, operator, role_name, behavior, plan, frames):
+    """Rebind original bytes and live actors before sealing a complete attempt."""
+    if type(frames) is not int or frames != FRAMES:
+        raise RuntimeError('Original electric capture ended before all source frames')
+    try:
+        return verify_capture_start(library, machine_class, review, source_root,
+                                    spawned_bound, bicycle, operator, role_name,
+                                    behavior, plan)
+    except (ValueError, RuntimeError) as error:
+        raise RuntimeError('Original electric source or actor binding changed at capture end') from error
+
+
 def verify_camera_image(image, native_frame, width, height):
     """Reject a malformed Native camera sample before feeding the FFV1 encoder."""
     if (getattr(image, 'frame', None) != native_frame or
@@ -459,6 +472,9 @@ def execute(output_dir, host, port, behavior):
             encoder_exits[name] = process.wait(timeout=180)
             if encoder_exits[name] or not (output / (name + '.mkv')).is_file():
                 raise RuntimeError(f'Original camera encoding failed: {name}: {stderr.decode()[-400:]}')
+        verify_capture_end(blueprints, machine_class, review, source_root,
+                           spawned_bound, bicycle, operator, role_name, behavior,
+                           plan, index + 1)
         capture.close(confirmed=True)
         capture = None
         (output / 'acquisition-provenance.json').write_text(json.dumps({

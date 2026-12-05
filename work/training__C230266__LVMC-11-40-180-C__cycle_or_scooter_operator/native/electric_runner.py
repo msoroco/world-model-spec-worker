@@ -31,11 +31,15 @@ ROAD = HERE / ('authored-road.xodr' if (HERE / 'authored-road.xodr').is_file()
 def camera_specs(config):
     specs = config.get('cameras')
     if (not isinstance(specs, list) or len(specs) != len(CAMERAS) or
-            any(not isinstance(item, dict) for item in specs) or
+            any(not isinstance(item, dict) or
+                set(item) != {'name', 'width', 'height', 'fov_deg', 'pose_strategy'}
+                for item in specs) or
             tuple(item.get('name') for item in specs) != CAMERAS or
             any((type(item.get('width')) is not int or
                  type(item.get('height')) is not int or
                  (item['width'], item['height']) != CAMERA_SIZES[item['name']] or
+                 item['pose_strategy'] != ('fixed_sidewalk_wide' if
+                     item['name'] == 'overview' else 'fixed_sidewalk_detail') or
                  type(item.get('fov_deg')) not in (int, float) or
                  item['fov_deg'] != 75) for item in specs)):
         raise ValueError('Four original source camera profiles required')
@@ -204,6 +208,7 @@ def capture_review_required(config):
             len({item.get('native_asset_sha256') for item in assets}) != 2):
         raise ValueError('Independent two-class original electric review required for Native capture')
     asset_by_class = {item['device_class']: item for item in assets}
+    selected_mount = None
     for row in rows:
         kind = row['device_class']
         asset = asset_by_class[kind]
@@ -260,9 +265,70 @@ def capture_review_required(config):
                 declaration.get('blueprint_id') != asset['blueprint_id'] or
                 declaration.get('native_asset_sha256') != asset['native_asset_sha256']):
             raise ValueError('Original electric Native registration declaration differs')
+        mount = operator_mount_plan(asset, row)
+        checked_sources.append((Path(mount['source_path']), mount['source_sha256']))
+        if kind == config['device_class']:
+            selected_mount = mount
     for path, expected in checked_sources:
         if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError('Original electric source changed during capture preflight')
+    return selected_mount
+
+
+def operator_mount_plan(asset, row):
+    """Bind rider geometry to original source bytes reviewed for this class."""
+    mount = row.get('rider_mount')
+    if (not isinstance(mount, dict) or set(mount) !=
+            {'source_path', 'source_sha256', 'locator', 'offset_xyz_m', 'yaw_deg'} or
+            mount.get('source_path') != asset.get('rider_mount_source') or
+            mount.get('source_sha256') != asset.get('rider_mount_sha256') or
+            (row.get('source_sha256') or {}).get('rider_mount') !=
+            mount.get('source_sha256') or
+            not isinstance(mount.get('locator'), str) or
+            not mount['locator'].strip()):
+        raise ValueError('Original electric rider mount source binding required')
+    path = Path(mount['source_path'])
+    if not path.is_file() or path.suffix.lower() not in {'.txt', '.md', '.json', '.py'}:
+        raise ValueError('Original electric rider mount source unavailable')
+    source_bytes = path.read_bytes()
+    if hashlib.sha256(source_bytes).hexdigest() != mount['source_sha256']:
+        raise ValueError('Original electric rider mount source changed')
+    try:
+        content = source_bytes.decode('utf-8')
+    except UnicodeError as error:
+        raise ValueError('Original electric rider mount source unreadable') from error
+    if mount['locator'] not in content:
+        raise ValueError('Original electric rider mount locator absent')
+    offset, yaw = mount['offset_xyz_m'], mount['yaw_deg']
+    if (not isinstance(offset, list) or len(offset) != 3 or
+            any(type(value) not in (int, float) or not math.isfinite(value) or
+                abs(value) > 3 for value in offset) or
+            type(yaw) not in (int, float) or not math.isfinite(yaw) or
+            abs(yaw) > 180):
+        raise ValueError('Finite bounded electric rider mount geometry required')
+    return dict(mount)
+
+
+def spawn_mounted_operator(world, carla, blueprint, bicycle, mount):
+    xyz = mount['offset_xyz_m']
+    actor = world.spawn_actor(blueprint, carla.Transform(
+        carla.Location(x=xyz[0], y=xyz[1], z=xyz[2]),
+        carla.Rotation(yaw=mount['yaw_deg'])), attach_to=bicycle,
+        attachment_type=carla.AttachmentType.Rigid)
+    if actor is None or actor.type_id != blueprint.id or getattr(
+            getattr(actor, 'parent', None), 'id', None) != bicycle.id:
+        if actor is not None:
+            actor.destroy()
+        raise RuntimeError('Original electric mounted operator attachment readback failed')
+    return actor
+
+
+def verify_mounted_operator(actor, blueprint_id, bicycle):
+    if (actor is None or actor.type_id != blueprint_id or
+            actor.attributes.get('role_name') != 'c230266_mounted_operator' or
+            getattr(getattr(actor, 'parent', None), 'id', None) != bicycle.id):
+        raise RuntimeError('Original electric mounted operator identity or attachment differs')
+    return actor
 
 
 def source_bound_blueprint(library, config):
@@ -307,15 +373,16 @@ def post_spawn_pedestrian_actor(actor, blueprint):
     return actor
 
 
-def pre_capture_source_bound_actors(library, config, bicycle, pedestrian):
-    """Recheck reviewed bytes and both live actors after recorder startup."""
+def pre_capture_source_bound_actors(library, config, bicycle, operator, pedestrian):
+    """Recheck reviewed bytes and all live actors after recorder startup."""
     check(config)
     capture_review_required(config)
     source_bound_blueprint(library, config)
     post_spawn_source_bound_actor(bicycle, config)
     pedestrian_bp = pedestrian_blueprint(library, config['pedestrian_blueprint_filter'])
+    verify_mounted_operator(operator, pedestrian_bp.id, bicycle)
     post_spawn_pedestrian_actor(pedestrian, pedestrian_bp)
-    return bicycle, pedestrian
+    return bicycle, operator, pedestrian
 
 
 class RiderPolicy:
@@ -381,7 +448,7 @@ def mark_tick_microphone(microphone, snapshot, native_frame, video_frame):
 
 def execute(config, output_dir, host, port):
     check(config)
-    capture_review_required(config)
+    mount = capture_review_required(config)
     import carla
     from pipeline_capture import PipelineCapture
     from worker_exchange.native_output import FrameMap, seal_capture
@@ -443,11 +510,20 @@ def execute(config, output_dir, host, port):
             carla.Location(x=config.get('rider_start_x_m', -10),y=-4.5,z=1.0),carla.Rotation(yaw=0)))
         owned.append(bicycle)
         post_spawn_source_bound_actor(bicycle, config)
+        operator_bp = pedestrian_blueprint(library, config['pedestrian_blueprint_filter'])
+        operator_bp.set_attribute('role_name', 'c230266_mounted_operator')
+        operator = spawn_mounted_operator(world, carla, operator_bp, bicycle, mount)
+        owned.append(operator)
+        verify_mounted_operator(operator, operator_bp.id, bicycle)
         (output/'electric-device-evidence.json').write_text(json.dumps({
             'source_kind':'original_native_electric_device_binding',
             'device_class_requested':config['device_class'],
             'blueprint_id':bicycle.type_id,
             'actor_id':bicycle.id,
+            'operator_actor_id':operator.id,
+            'operator_blueprint_id':operator.type_id,
+            'operator_parent_actor_id':bicycle.id,
+            'rider_mount_source_sha256':mount['source_sha256'],
             'source_hashes':{prefix:config[prefix+'_sha256'] for prefix in
                 ('native_asset','legal_class','device_type','motor_power')},
             'independent_class_review_complete':False,
@@ -479,7 +555,7 @@ def execute(config, output_dir, host, port):
                 str(output/(name+'.mkv'))],stdin=subprocess.PIPE,
                 stderr=subprocess.PIPE)
         microphone=LiveMicrophone(output,microphone_device,pedestrian.id).start()
-        pre_capture_source_bound_actors(library, config, bicycle, pedestrian)
+        pre_capture_source_bound_actors(library, config, bicycle, operator, pedestrian)
         policy=RiderPolicy(config)
         capture=PipelineCapture(client,bicycle,output,config['case_id'],
                                 required_observations=[])
@@ -510,6 +586,7 @@ def execute(config, output_dir, host, port):
                         bicycle.attributes.get('role_name') != 'c230266_rider' or
                         getattr(bicycle, 'parent', None) is not None):
                     raise RuntimeError('Original electric rider type, role or attachment changed during capture')
+                verify_mounted_operator(operator, operator_bp.id, bicycle)
                 post_spawn_pedestrian_actor(pedestrian, pedestrian_bp)
                 snap=world.get_snapshot()
                 elapsed_seconds = mark_tick_microphone(
@@ -538,11 +615,19 @@ def execute(config, output_dir, host, port):
                         'native_frame':native_frame,
                         'rgb_sha256':hashlib.sha256(pixels).hexdigest()})+'\n')
                 frame_map.append(native_frame,time_s,camera_native_frames=image_frames)
-                bt,pt=bicycle.get_transform(),pedestrian.get_transform()
-                bv,pv=bicycle.get_velocity(),pedestrian.get_velocity()
-                be,pe=bicycle.bounding_box.extent,pedestrian.bounding_box.extent
+                bt,ot,pt=bicycle.get_transform(),operator.get_transform(),pedestrian.get_transform()
+                bv,ov,pv=bicycle.get_velocity(),operator.get_velocity(),pedestrian.get_velocity()
+                be,oe,pe=bicycle.bounding_box.extent,operator.bounding_box.extent,pedestrian.bounding_box.extent
                 actors.write(json.dumps({'video_frame':index,'native_frame':native_frame,
                     'time_s':time_s,'rider_id':bicycle.id,'pedestrian_id':pedestrian.id,
+                    'operator_actor_id':operator.id,
+                    'operator_blueprint_id':operator.type_id,
+                    'operator_role_name':operator.attributes.get('role_name'),
+                    'operator_parent_actor_id':getattr(getattr(operator,'parent',None),'id',None),
+                    'operator_xyz_m':[ot.location.x,ot.location.y,ot.location.z],
+                    'operator_bbox_extent_xyz_m':[oe.x,oe.y,oe.z],
+                    'operator_velocity_xyz_mps':[ov.x,ov.y,ov.z],
+                    'operator_mount_source_sha256':mount['source_sha256'],
                     'rider_device_blueprint':bicycle.type_id,
                     'rider_role_name':bicycle.attributes.get('role_name'),
                     'rider_parent_actor_id':getattr(getattr(bicycle,'parent',None),'id',None),
@@ -562,7 +647,8 @@ def execute(config, output_dir, host, port):
                     'device_class_independently_verified':False,
                     'audio_placement_independently_verified':False})+'\n')
                 capture.capture(native_frame,time_s,extra={'c230266_sidewalk':{
-                    'rider_id':bicycle.id,'pedestrian_id':pedestrian.id,
+                    'rider_id':bicycle.id,'operator_actor_id':operator.id,
+                    'pedestrian_id':pedestrian.id,
                     'camera_native_frames':image_frames}})
         microphone.finish()
         microphone=None

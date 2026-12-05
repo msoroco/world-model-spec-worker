@@ -33,12 +33,14 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                                         ' review excerpt; never legal evidence.\n')
                     documents[prefix] = document
                 registration = folder / (device_class + '-registration.txt')
+                mount_source = folder / (device_class + '-mount.json')
+                mount_source.write_text('{"seat_anchor": [0, 0, 1]}\n')
                 blueprint_id = 'vehicle.custom.' + device_class
                 entry = {'device_class': device_class,
                          'blueprint_id': blueprint_id,
                          'original_class_review_required': True}
                 for prefix, path in (('native_asset', asset),
-                                     *(documents.items())):
+                                     *(documents.items()), ('rider_mount', mount_source)):
                     entry[prefix + '_source'] = str(path)
                     entry[prefix + '_sha256'] = sha(path)
                 registration.write_text(json.dumps({
@@ -58,7 +60,13 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                                  for prefix in documents},
                              'limitations': 'Synthetic fixture; never use as an actual review',
                              'source_sha256': {prefix: entry[prefix + '_sha256'] for prefix in
-                                               ('native_asset', 'legal_class', 'device_type', 'motor_power')},
+                                               ('native_asset', 'legal_class', 'device_type',
+                                                'motor_power', 'rider_mount')},
+                             'rider_mount': {'source_path': str(mount_source),
+                                             'source_sha256': sha(mount_source),
+                                             'locator': 'seat_anchor',
+                                             'offset_xyz_m': [0, 0, 1],
+                                             'yaw_deg': 0},
                              'native_blueprint_registration': {
                                  'source': str(registration), 'sha256': sha(registration),
                                  'blueprint_id': blueprint_id}})
@@ -75,6 +83,12 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                 return validate(inventory, review_path)
 
             self.assertTrue(check()['source_review_passed'])
+            missing_mount = {**review, 'classes': [
+                {key: value for key, value in rows[0].items() if key != 'rider_mount'},
+                rows[1]]}
+            with self.assertRaisesRegex(ValueError, 'rider mount source binding'):
+                check(missing_mount)
+            check()
             bundled = build(inventory, review_path)
             from electric_runner import check as check_electric_runner
             from electric_runner import (capture_review_required,

@@ -36,7 +36,7 @@ from pathlib import Path
 import unittest
 
 from electric_asset import validate_review_sources
-from runner import check, electric_config, behavior_plan, validate_camera_plan
+from runner import check, electric_config, behavior_plan, validate_camera_plan, verify_capture_end
 
 
 class ConditionalScaffold(unittest.TestCase):
@@ -52,6 +52,9 @@ class ConditionalScaffold(unittest.TestCase):
         self.assertEqual(plan['cycle_start_xy_m'][0], config['cycle_start_x_m'])
         with self.assertRaisesRegex(ValueError, 'Exact electric asset review required'):
             electric_config(config)
+        with self.assertRaisesRegex(RuntimeError, 'before all source frames'):
+            verify_capture_end(None, None, None, None, None, None, None,
+                               None, None, None, 599)
         partial = {'machine_class': config['machine_class'],
                    'blueprint_id': 'vehicle.reviewed.missing',
                    'source_kind': 'reviewed_native_asset',
@@ -98,6 +101,7 @@ def build():
                 'original_asset_review_required': True,
                 'source_bound_rider_mount_review_required': behavior == 'mounted_sidewalk',
                 'original_operator_actor_required': True,
+                'capture_end_source_and_actor_recheck_required': True,
                 'mounted_pose_geometry_fields':
                     ['rider_xy_m', 'rider_z_m', 'rider_yaw_deg',
                      'operator_xy_m', 'operator_z_m']
@@ -135,6 +139,7 @@ def build():
             }
             proposal['mechanisms'] = [
                 'source-reviewed live electric device blueprint required before spawn',
+                'reviewed electric source bytes and live actor binding rechecked after all source frames before seal',
                 'original reviewed asset root resolved through CARLA_ELECTRIC_ASSET_SOURCE_ROOT at local Native execution',
                 'source-bound rider placement and distinct operator actor required for mounted cases',
                 'per-frame mounted operator position joined to rotated reviewed rider placement',

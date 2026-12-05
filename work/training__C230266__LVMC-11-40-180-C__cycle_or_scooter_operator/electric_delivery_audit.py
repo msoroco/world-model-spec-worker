@@ -285,6 +285,31 @@ def validate(attempt, case, review_name):
     if len(actors) != 600 or any(row.get('rider_id') != evidence['actor_id'] or
             row.get('rider_device_blueprint') != evidence['blueprint_id'] for row in actors):
         raise ValueError('Original electric actor readback incomplete or changed')
+    operator_id = evidence.get('operator_actor_id')
+    operator_blueprint = evidence.get('operator_blueprint_id')
+    mount_sha = evidence.get('rider_mount_source_sha256')
+    if (type(operator_id) is not int or operator_id <= 0 or
+            operator_id in (evidence['actor_id'], pedestrian_id) or
+            not isinstance(operator_blueprint, str) or
+            not operator_blueprint.startswith('walker.pedestrian.') or
+            evidence.get('operator_parent_actor_id') != evidence['actor_id'] or
+            not isinstance(mount_sha, str) or
+            not re.fullmatch(r'[0-9a-f]{64}', mount_sha)):
+        raise ValueError('Original electric mounted operator evidence missing')
+    if any(row.get('operator_actor_id') != operator_id or
+           row.get('operator_blueprint_id') != operator_blueprint or
+           row.get('operator_role_name') != 'c230266_mounted_operator' or
+           row.get('operator_parent_actor_id') != evidence['actor_id'] or
+           row.get('operator_mount_source_sha256') != mount_sha or
+           not isinstance(row.get('operator_xyz_m'), list) or
+           len(row['operator_xyz_m']) != 3 or
+           any(type(value) not in (int, float) or not math.isfinite(value)
+               for value in row['operator_xyz_m']) or
+           not isinstance(row.get('operator_velocity_xyz_mps'), list) or
+           len(row['operator_velocity_xyz_mps']) != 3 or
+           any(type(value) not in (int, float) or not math.isfinite(value)
+               for value in row['operator_velocity_xyz_mps']) for row in actors):
+        raise ValueError('Original electric mounted operator frame readback differs')
     if any(type(row.get('pedestrian_id')) is not int or
            row['pedestrian_id'] != pedestrian_id for row in actors):
         raise ValueError('Original electric pedestrian actor differs from saved microphone participant')

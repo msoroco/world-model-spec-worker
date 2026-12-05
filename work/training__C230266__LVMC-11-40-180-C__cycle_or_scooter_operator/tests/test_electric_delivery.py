@@ -24,6 +24,13 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         return {'video_frame': i, 'native_frame': i + 101, 'time_s': i / 20,
                 'rider_id': 71, 'pedestrian_id': 72,
                 'rider_device_blueprint': 'vehicle.source.ebike',
+                'operator_actor_id': 73,
+                'operator_blueprint_id': 'walker.pedestrian.0001',
+                'operator_role_name': 'c230266_mounted_operator',
+                'operator_parent_actor_id': 71,
+                'operator_mount_source_sha256': '2' * 64,
+                'operator_xyz_m': [-10 + rider_progress * .07, -4.5, 2.0],
+                'operator_velocity_xyz_mps': [0 if stopped else 1.4, 0, 0],
                 'rider_xyz_m': [-10 + rider_progress * .07, -4.5, 1.0],
                 'pedestrian_xyz_m': [i * .04, -5.7, 1.0],
                 'rider_bbox_extent_xyz_m': [.45, .3, .5],
@@ -43,6 +50,10 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         self.evidence = {'source_kind': 'original_native_electric_device_binding',
                          'device_class_requested': 'electric_bicycle',
                          'blueprint_id': 'vehicle.source.ebike', 'actor_id': 71,
+                         'operator_actor_id': 73,
+                         'operator_blueprint_id': 'walker.pedestrian.0001',
+                         'operator_parent_actor_id': 71,
+                         'rider_mount_source_sha256': '2' * 64,
                          'source_hashes': {}}
         self.config = {'case_id': self.case, 'device_class': 'electric_bicycle',
                        'source_bound_blueprint_id': 'vehicle.source.ebike',
@@ -134,6 +145,20 @@ class ElectricDeliverySourceTest(unittest.TestCase):
     def test_exact_source_binding(self):
         self.assertEqual(self.check()['device_class'], 'electric_bicycle')
         self.assertEqual(self.check()['blueprint_id'], 'vehicle.source.ebike')
+
+    def test_rejects_missing_or_detached_mounted_operator(self):
+        self.evidence.pop('operator_actor_id')
+        self.save()
+        with self.assertRaisesRegex(ValueError, 'mounted operator evidence missing'):
+            self.check()
+        self.evidence['operator_actor_id'] = 73
+        path = self.root / 'sidewalk-actors.jsonl'
+        self.save()
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        rows[90]['operator_parent_actor_id'] = None
+        path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        with self.assertRaisesRegex(ValueError, 'mounted operator frame readback differs'):
+            self.check()
 
     def test_fallback_speed_readback_and_start_binding(self):
         self.config['candidate_id'] = 'fallback1'

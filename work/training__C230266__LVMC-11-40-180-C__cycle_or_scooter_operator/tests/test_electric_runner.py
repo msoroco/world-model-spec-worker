@@ -19,11 +19,70 @@ from electric_runner import (RiderPolicy, check, execute,
                              pre_capture_source_bound_actors,
                              camera_specs, configure_camera_blueprint,
                              verify_camera_image,
+                             operator_mount_plan, spawn_mounted_operator,
+                             verify_mounted_operator,
                              cleanup_native_attempt)
 from audio_source import LiveMicrophone
 
 
 class ElectricRunnerChecks(unittest.TestCase):
+    def test_reviewed_operator_mount_and_attachment(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            source = Path(folder) / 'mount.json'
+            source.write_text('{"seat_anchor": [0, 0, 1]}\n')
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            mount = {'source_path': str(source), 'source_sha256': digest,
+                     'locator': 'seat_anchor', 'offset_xyz_m': [0, 0, 1],
+                     'yaw_deg': 0}
+            asset = {'rider_mount_source': str(source), 'rider_mount_sha256': digest}
+            row = {'rider_mount': mount, 'source_sha256': {'rider_mount': digest}}
+            self.assertEqual(operator_mount_plan(asset, row), mount)
+            for change in ({'locator': 'missing_anchor'},
+                           {'offset_xyz_m': [float('nan'), 0, 1]},
+                           {'source_sha256': '0' * 64}):
+                bad = {**row, 'rider_mount': {**mount, **change}}
+                with self.assertRaises(ValueError):
+                    operator_mount_plan(asset, bad)
+            source.write_text('{"seat_anchor": [0, 0, 2]}\n')
+            with self.assertRaisesRegex(ValueError, 'source changed'):
+                operator_mount_plan(asset, row)
+
+        bicycle = SimpleNamespace(id=47)
+        blueprint = SimpleNamespace(id='walker.pedestrian.0001')
+
+        class Carla:
+            class Location:
+                def __init__(self, **xyz):
+                    self.xyz = xyz
+
+            class Rotation:
+                def __init__(self, **angles):
+                    self.angles = angles
+
+            class Transform:
+                def __init__(self, location, rotation):
+                    self.location = location
+                    self.rotation = rotation
+
+            class AttachmentType:
+                Rigid = 'rigid'
+
+        class World:
+            def spawn_actor(self, bp, transform, attach_to, attachment_type):
+                self.transform = transform
+                self.attachment_type = attachment_type
+                return SimpleNamespace(type_id=bp.id, parent=attach_to,
+                                       attributes={'role_name': 'c230266_mounted_operator'})
+
+        world = World()
+        operator = spawn_mounted_operator(world, Carla, blueprint, bicycle, mount)
+        self.assertEqual(world.attachment_type, 'rigid')
+        self.assertEqual(world.transform.location.xyz, {'x': 0, 'y': 0, 'z': 1})
+        self.assertIs(verify_mounted_operator(operator, blueprint.id, bicycle), operator)
+        operator.parent = None
+        with self.assertRaisesRegex(RuntimeError, 'mounted operator identity or attachment'):
+            verify_mounted_operator(operator, blueprint.id, bicycle)
+
     def test_microphone_clock_marked_at_native_tick(self):
         marks = []
 
@@ -69,7 +128,7 @@ class ElectricRunnerChecks(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, 'BGRA payload differ'):
                         verify_camera_image(SimpleNamespace(**{**vars(image), **change}),
                                             10, spec)
-        for change in ({'width': 640}, {'fov_deg': 90}):
+        for change in ({'width': 640}, {'fov_deg': 90}, {'extra': 'drift'}):
             bad = dict(config)
             bad['cameras'] = [dict(item) for item in config['cameras']]
             bad['cameras'][0].update(change)
@@ -195,18 +254,24 @@ class ElectricRunnerChecks(unittest.TestCase):
         config = {'source_bound_blueprint_id': 'vehicle.custom.ebike',
                   'pedestrian_blueprint_filter': 'walker.pedestrian.*'}
         bicycle = type('Actor', (), {
+            'id': 47,
             'type_id': 'vehicle.custom.ebike',
             'attributes': {'role_name': 'c230266_rider'}})()
         pedestrian = type('Actor', (), {
             'type_id': blueprint.id,
             'attributes': {'role_name': 'c230266_pedestrian_reference'},
             'parent': None})()
+        operator = type('Actor', (), {
+            'type_id': blueprint.id,
+            'attributes': {'role_name': 'c230266_mounted_operator'},
+            'parent': bicycle})()
         with patch('electric_runner.check') as checked, patch(
                 'electric_runner.capture_review_required') as reviewed, patch(
                 'electric_runner.source_bound_blueprint') as device_bp, patch(
                 'electric_runner.pedestrian_blueprint', return_value=blueprint):
             self.assertEqual(pre_capture_source_bound_actors(
-                object(), config, bicycle, pedestrian), (bicycle, pedestrian))
+                object(), config, bicycle, operator, pedestrian),
+                (bicycle, operator, pedestrian))
             self.assertGreaterEqual(checked.call_count, 1)
             self.assertGreaterEqual(reviewed.call_count, 1)
             device_bp.assert_called_once()
@@ -214,22 +279,26 @@ class ElectricRunnerChecks(unittest.TestCase):
                 'electric_runner.capture_review_required',
                 side_effect=ValueError('Original electric source changed during capture preflight')):
             with self.assertRaisesRegex(ValueError, 'source changed'):
-                pre_capture_source_bound_actors(object(), config, bicycle, pedestrian)
+                pre_capture_source_bound_actors(object(), config, bicycle, operator, pedestrian)
         with patch('electric_runner.check'), patch(
                 'electric_runner.capture_review_required'), patch(
                 'electric_runner.source_bound_blueprint'), patch(
                 'electric_runner.pedestrian_blueprint', return_value=blueprint):
             bicycle.attributes['role_name'] = 'wrong'
             with self.assertRaisesRegex(RuntimeError, 'electric actor type or role'):
-                pre_capture_source_bound_actors(object(), config, bicycle, pedestrian)
+                pre_capture_source_bound_actors(object(), config, bicycle, operator, pedestrian)
             bicycle.attributes['role_name'] = 'c230266_rider'
             bicycle.parent = pedestrian
             with self.assertRaisesRegex(RuntimeError, 'electric actor type or role readback differs'):
-                pre_capture_source_bound_actors(object(), config, bicycle, pedestrian)
+                pre_capture_source_bound_actors(object(), config, bicycle, operator, pedestrian)
             bicycle.parent = None
+            operator.parent = pedestrian
+            with self.assertRaisesRegex(RuntimeError, 'mounted operator identity or attachment'):
+                pre_capture_source_bound_actors(object(), config, bicycle, operator, pedestrian)
+            operator.parent = bicycle
             pedestrian.parent = bicycle
             with self.assertRaisesRegex(RuntimeError, 'pedestrian type, role or attachment'):
-                pre_capture_source_bound_actors(object(), config, bicycle, pedestrian)
+                pre_capture_source_bound_actors(object(), config, bicycle, operator, pedestrian)
 
     def test_failed_live_microphone_start_reaps_process_and_copy_thread(self):
         class ExitedProcess:

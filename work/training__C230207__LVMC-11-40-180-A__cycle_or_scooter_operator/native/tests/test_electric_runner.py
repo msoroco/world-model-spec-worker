@@ -13,7 +13,8 @@ from electric_runner import (CAMERAS, behavior_plan, selected_behavior_plan, sel
                              electric_context, mounted_operator_plan,
                              spawn_mounted_operator, verify_spawned_operator,
                              verify_spawned_device,
-                             verify_capture_start, verify_camera_image,
+                             verify_capture_start, verify_capture_end,
+                             verify_camera_image,
                              cleanup_native_attempt)
 
 
@@ -141,6 +142,39 @@ class ElectricRunnerTests(unittest.TestCase):
                 return_value={'source_path': 'changed.json'}):
             with self.assertRaisesRegex(RuntimeError, 'rider mount changed before capture'):
                 verify_capture_start(*mounted_args)
+
+    def test_capture_end_rechecks_source_and_mount_before_seal(self):
+        bicycle = Actor(17, 'vehicle.reviewed.ebike')
+        bicycle.attributes = {'role_name': 'c230207_reviewed_electric_subject'}
+        bicycle.parent = None
+        operator = Actor(18, 'walker.pedestrian.0001')
+        operator.attributes = {'role_name': 'c230207_mounted_operator'}
+        operator.parent = bicycle
+        bound = {'machine_class': 'electric_bicycle',
+                 'blueprint_id': bicycle.type_id,
+                 'review_source_sha256': {'asset.py': 'a' * 64},
+                 'review_sha256': 'b' * 64,
+                 'live_blueprint_verified': True}
+        spawned = {**bound, 'native_actor_id': bicycle.id}
+        mount = {'source_path': 'mount.json'}
+        args = (object(), 'electric_bicycle', {}, Path('/unused'), spawned,
+                bicycle, operator, 'c230207_mounted_operator',
+                'mounted_sidewalk', {'operator_mount_review': mount})
+        with patch('electric_runner.bind_asset', return_value=bound), patch(
+                'electric_runner.mounted_operator_plan', return_value=mount):
+            self.assertEqual(verify_capture_end(*args, 600), bound)
+            with self.assertRaisesRegex(RuntimeError, 'before all source frames'):
+                verify_capture_end(*args, 599)
+        with patch('electric_runner.bind_asset', return_value={
+                **bound, 'review_source_sha256': {'asset.py': 'c' * 64}}), patch(
+                'electric_runner.mounted_operator_plan', return_value=mount):
+            with self.assertRaisesRegex(RuntimeError, 'binding changed at capture end'):
+                verify_capture_end(*args, 600)
+        with patch('electric_runner.bind_asset', return_value=bound), patch(
+                'electric_runner.mounted_operator_plan',
+                return_value={'source_path': 'changed.json'}):
+            with self.assertRaisesRegex(RuntimeError, 'binding changed at capture end'):
+                verify_capture_end(*args, 600)
 
     def test_spawned_device_type_role_and_attachment_readback(self):
         device = Actor(17, 'vehicle.reviewed.escooter')
