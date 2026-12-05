@@ -109,18 +109,30 @@ def check_original_pass(rows, measured):
         longitudinal = []
         for actor in ('rider', 'pedestrian'):
             value = row.get(actor + '_bbox_extent_xyz_m')
+            offset = row.get(actor + '_bbox_center_xyz_m')
             yaw = row.get(actor + '_yaw_deg')
             if (not isinstance(value, list) or len(value) != 3 or
                     any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0
                         for v in value) or
+                    not isinstance(offset, list) or len(offset) != 3 or
+                    any(type(v) not in (int, float) or not math.isfinite(v)
+                        for v in offset) or
                     type(yaw) not in (int, float) or not math.isfinite(yaw)):
                 raise ValueError('Original electric participant footprint missing: ' + actor)
             angle = math.radians(yaw)
             longitudinal.append(abs(math.cos(angle)) * value[0] +
                                 abs(math.sin(angle)) * value[1])
         rider, pedestrian = row['rider_xyz_m'], row['pedestrian_xyz_m']
-        rlo, rhi = rider[0] - longitudinal[0], rider[0] + longitudinal[0]
-        plo, phi = pedestrian[0] - longitudinal[1], pedestrian[0] + longitudinal[1]
+        rider_center_x = (rider[0] + row['rider_bbox_center_xyz_m'][0] *
+                          math.cos(math.radians(row['rider_yaw_deg'])) -
+                          row['rider_bbox_center_xyz_m'][1] *
+                          math.sin(math.radians(row['rider_yaw_deg'])))
+        pedestrian_center_x = (pedestrian[0] + row['pedestrian_bbox_center_xyz_m'][0] *
+                               math.cos(math.radians(row['pedestrian_yaw_deg'])) -
+                               row['pedestrian_bbox_center_xyz_m'][1] *
+                               math.sin(math.radians(row['pedestrian_yaw_deg'])))
+        rlo, rhi = rider_center_x - longitudinal[0], rider_center_x + longitudinal[0]
+        plo, phi = pedestrian_center_x - longitudinal[1], pedestrian_center_x + longitudinal[1]
         if overlap is None and rhi >= plo:
             overlap = index
         if overlap is not None and ahead is None and rlo > phi:
@@ -192,31 +204,36 @@ def check_original_sidewalk_footprints(rows, attempt):
     """Require both original actor footprints to remain in authored lane -2.
 
     The authored straight road has a 3.5 m right driving lane and a 3.0 m
-    sidewalk to its right. The 0.25 m allowance covers actor bounding-box
-    origins and waypoint discretization; it is not a legal clearance rule.
+    sidewalk to its right. Original bounding-box center offsets are recorded,
+    so the footprint check uses the source geometry without an origin allowance.
     """
     road_start_x, road_end_x, sidewalk_far_y, sidewalk_near_y = original_sidewalk_bounds(attempt)
-    tolerance = 0.25
     for index, row in enumerate(rows):
         for actor in ('rider', 'pedestrian'):
             position = row.get(actor + '_xyz_m')
             extent = row.get(actor + '_bbox_extent_xyz_m')
+            offset = row.get(actor + '_bbox_center_xyz_m')
             yaw = row.get(actor + '_yaw_deg')
             if (not isinstance(position, list) or len(position) != 3 or
                     not isinstance(extent, list) or len(extent) != 3 or
+                    not isinstance(offset, list) or len(offset) != 3 or
                     type(yaw) not in (int, float) or not math.isfinite(yaw) or
                     any(type(v) not in (int, float) or not math.isfinite(v)
                         for v in position) or
+                    any(type(v) not in (int, float) or not math.isfinite(v)
+                        for v in offset) or
                     any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0
                         for v in extent)):
                 raise ValueError('Original electric sidewalk footprint source missing: ' + actor)
             angle = math.radians(yaw)
             half_x = abs(math.cos(angle)) * extent[0] + abs(math.sin(angle)) * extent[1]
             half_y = abs(math.sin(angle)) * extent[0] + abs(math.cos(angle)) * extent[1]
-            if (position[0] - half_x < road_start_x - tolerance or
-                    position[0] + half_x > road_end_x + tolerance or
-                    position[1] - half_y < sidewalk_far_y - tolerance or
-                    position[1] + half_y > sidewalk_near_y + tolerance):
+            center_x = position[0] + offset[0] * math.cos(angle) - offset[1] * math.sin(angle)
+            center_y = position[1] + offset[0] * math.sin(angle) + offset[1] * math.cos(angle)
+            if (center_x - half_x < road_start_x or
+                    center_x + half_x > road_end_x or
+                    center_y - half_y < sidewalk_far_y or
+                    center_y + half_y > sidewalk_near_y):
                 raise ValueError('Original electric ' + actor +
                                  ' footprint leaves authored sidewalk at ' + str(index))
 

@@ -14,10 +14,21 @@ from electric_delivery_audit import (ASSIGNMENT, case_identity,
 class ElectricDeliveryAuditTests(unittest.TestCase):
     def test_original_rotated_device_footprint_requires_full_sidewalk_occupancy(self):
         context = {'sidewalk_xy_m': [[-2, -1], [2, -1], [2, 1], [-2, 1]]}
-        row = {'rider_xy_m': [0, 0], 'rider_yaw_deg': 0,
-               'device_bbox_extent_xyz_m': [0.6, 0.3, 0.4]}
+        row = {'rider_xy_m': [0, 0], 'velocity_xy_mps': [1, 0],
+               'rider_yaw_deg': 0,
+               'device_bbox_extent_xyz_m': [0.6, 0.3, 0.4],
+               'device_bbox_center_xyz_m': [0, 0, 0.5]}
         self.assertEqual(check_original_device_footprint([row] * 600, context)
                          ['device_footprint_fully_on_sidewalk_frames'], 600)
+        self.assertEqual(check_original_device_footprint([row] * 600, context)
+                         ['device_moving_fully_on_sidewalk_frames'], 600)
+        with self.assertRaisesRegex(ValueError, 'never moving with full footprint'):
+            check_original_device_footprint([{**row, 'velocity_xy_mps': [0, 0]}] * 600,
+                                            context)
+        with self.assertRaisesRegex(ValueError, 'never moving with full footprint'):
+            check_original_device_footprint(
+                [{**row, 'velocity_xy_mps': [0, 0]}] * 300 +
+                [{**row, 'rider_xy_m': [0, 0.9]}] * 300, context)
         with self.assertRaisesRegex(ValueError, 'never fully on sidewalk'):
             check_original_device_footprint([{**row, 'rider_xy_m': [0, 0.9]}] * 600,
                                             context)
@@ -25,6 +36,9 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
             check_original_device_footprint([{**row, 'rider_yaw_deg': 90,
                                              'rider_xy_m': [0, 0.7]}] * 600,
                                             context)
+        with self.assertRaisesRegex(ValueError, 'never fully on sidewalk'):
+            check_original_device_footprint([{**row, 'device_bbox_center_xyz_m':
+                                             [0, 0.8, 0.5]}] * 600, context)
         with self.assertRaisesRegex(ValueError, 'footprint source missing'):
             check_original_device_footprint([{**row, 'device_bbox_extent_xyz_m':
                                              [float('nan'), 0.3, 0.4]}] * 600,

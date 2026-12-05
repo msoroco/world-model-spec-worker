@@ -102,6 +102,15 @@ def operator_extent_readback(operator):
     return actor_extent_readback(operator, 'operator')
 
 
+def device_bbox_center_readback(device):
+    center = device.bounding_box.location
+    values = [center.x, center.y, center.z]
+    if any(type(value) not in (int, float) or not math.isfinite(value)
+           for value in values):
+        raise ValueError('Original electric device bounding box center invalid')
+    return values
+
+
 def electric_config(config):
     machine_class = config.get('machine_class')
     review = config.get('electric_asset_review')
@@ -470,6 +479,7 @@ def execute(output_dir, host, port, behavior):
                 operator_velocity = operator.get_velocity() if operator is not None else None
                 operator_extent = operator_extent_readback(operator)
                 device_extent = actor_extent_readback(bicycle, 'device')
+                device_bbox_center = device_bbox_center_readback(bicycle)
                 mapped = {}
                 for name, width, height, *_ in CAMERAS:
                     image = queues[name].get(timeout=30)
@@ -486,6 +496,7 @@ def execute(output_dir, host, port, behavior):
                     'rider_velocity_z_mps': velocity.z,
                     'rider_yaw_deg': transform.rotation.yaw,
                     'device_bbox_extent_xyz_m': device_extent,
+                    'device_bbox_center_xyz_m': device_bbox_center,
                     'velocity_xy_mps': [velocity.x, velocity.y],
                     'device_requested_speed_mps': plan['target_speed_mps'],
                     'operator_requested_speed_mps': plan['target_speed_mps']

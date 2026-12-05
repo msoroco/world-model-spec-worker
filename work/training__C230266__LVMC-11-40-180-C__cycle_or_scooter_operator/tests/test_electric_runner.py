@@ -15,6 +15,7 @@ ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE / 'native'))
 from electric_runner import (RiderPolicy, check, execute,
                              actor_extent_readback,
+                             actor_bbox_center_readback,
                              mark_tick_microphone,
                              source_bound_blueprint, pedestrian_blueprint,
                              post_spawn_pedestrian_actor,
@@ -39,6 +40,14 @@ class ElectricRunnerChecks(unittest.TestCase):
                 actor.bounding_box.extent.x = value
                 with self.assertRaisesRegex(RuntimeError, 'bounding box extent invalid'):
                     actor_extent_readback(actor)
+
+    def test_original_actor_box_center_readback_rejects_nonfinite_offset(self):
+        actor = SimpleNamespace(bounding_box=SimpleNamespace(
+            location=SimpleNamespace(x=0.2, y=-0.1, z=0.5)))
+        self.assertEqual(actor_bbox_center_readback(actor), [0.2, -0.1, 0.5])
+        actor.bounding_box.location.y = float('nan')
+        with self.assertRaisesRegex(RuntimeError, 'bounding box center invalid'):
+            actor_bbox_center_readback(actor)
 
     def test_encoded_camera_requires_full_ffv1_profile(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:

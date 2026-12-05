@@ -18,7 +18,8 @@ from electric_runner import (CAMERAS, behavior_plan, selected_behavior_plan, sel
                              verify_camera_image,
                              verify_encoded_camera,
                              cleanup_native_attempt)
-from electric_runner import actor_extent_readback, operator_extent_readback
+from electric_runner import (actor_extent_readback, device_bbox_center_readback,
+                             operator_extent_readback)
 
 
 class Actor:
@@ -40,6 +41,14 @@ class ElectricRunnerTests(unittest.TestCase):
                     operator_extent_readback(actor)
                 with self.assertRaisesRegex(ValueError, 'device bounding box extent invalid'):
                     actor_extent_readback(actor, 'device')
+
+    def test_original_device_bbox_center_readback_rejects_nonfinite_offset(self):
+        actor = SimpleNamespace(bounding_box=SimpleNamespace(
+            location=SimpleNamespace(x=0.2, y=-0.1, z=0.5)))
+        self.assertEqual(device_bbox_center_readback(actor), [0.2, -0.1, 0.5])
+        actor.bounding_box.location.y = float('nan')
+        with self.assertRaisesRegex(ValueError, 'device bounding box center invalid'):
+            device_bbox_center_readback(actor)
 
     def test_encoded_original_camera_requires_complete_ffv1_profile(self):
         root = Path(__file__).resolve().parents[4] / '.runtime-work'

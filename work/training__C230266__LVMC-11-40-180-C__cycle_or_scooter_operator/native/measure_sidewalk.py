@@ -26,6 +26,13 @@ def projected_half_axes(extent, yaw_deg):
             sine * extent[0] + cosine * extent[1])
 
 
+def projected_box_center(position, offset, yaw_deg):
+    angle = math.radians(yaw_deg)
+    cosine, sine = math.cos(angle), math.sin(angle)
+    return (position[0] + offset[0] * cosine - offset[1] * sine,
+            position[1] + offset[0] * sine + offset[1] * cosine)
+
+
 def read_rows(root, name):
     path = Path(root)/name
     if not path.is_file():
@@ -92,21 +99,29 @@ def measure(root, expected_frames=FRAMES):
                     not math.isfinite(row[name])
                     for name in ('rider_yaw_deg', 'pedestrian_yaw_deg'))):
             raise ValueError('Original sidewalk participant motion readback missing')
+        if any(key in row and not finite_triplet(row[key])
+               for key in ('rider_bbox_center_xyz_m',
+                           'pedestrian_bbox_center_xyz_m')):
+            raise ValueError('Original sidewalk participant bounding box center invalid')
         if any(extent <= 0 for extent in (*re, *pe)):
             raise ValueError('Original sidewalk participant extent invalid')
         rider_yaw = row.get('rider_yaw_deg', 0) if metadata['source_kind'] != 'live_external_microphone' else row['rider_yaw_deg']
         pedestrian_yaw = row.get('pedestrian_yaw_deg', 0) if metadata['source_kind'] != 'live_external_microphone' else row['pedestrian_yaw_deg']
         rhx, rhy = projected_half_axes(re, rider_yaw)
         phx, phy = projected_half_axes(pe, pedestrian_yaw)
-        if not (-6.5<=rider[1]-rhy and rider[1]+rhy<=-3.5 and
-                -6.5<=ped[1]-phy and ped[1]+phy<=-3.5):
+        rider_center = projected_box_center(rider,
+            row.get('rider_bbox_center_xyz_m', [0, 0, 0]), rider_yaw)
+        pedestrian_center = projected_box_center(ped,
+            row.get('pedestrian_bbox_center_xyz_m', [0, 0, 0]), pedestrian_yaw)
+        if not (-6.5<=rider_center[1]-rhy and rider_center[1]+rhy<=-3.5 and
+                -6.5<=pedestrian_center[1]-phy and pedestrian_center[1]+phy<=-3.5):
             raise ValueError('Original participant footprint left authored sidewalk')
-        rlo,rhi=rider[0]-rhx,rider[0]+rhx
-        plo,phi=ped[0]-phx,ped[0]+phx
+        rlo,rhi=rider_center[0]-rhx,rider_center[0]+rhx
+        plo,phi=pedestrian_center[0]-phx,pedestrian_center[0]+phx
         if overlap is None and rhi>=plo:overlap=i
         if overlap is not None and ahead is None and rlo>phi:ahead=i
         if rhi>=plo and rlo<=phi:
-            gap=max(0,abs(rider[1]-ped[1])-rhy-phy)
+            gap=max(0,abs(rider_center[1]-pedestrian_center[1])-rhy-phy)
             minimum_lateral_gap=min(minimum_lateral_gap,gap)
         speed=math.sqrt(sum(v*v for v in velocity))
         if speed<=.05 and pause is None:pause=i

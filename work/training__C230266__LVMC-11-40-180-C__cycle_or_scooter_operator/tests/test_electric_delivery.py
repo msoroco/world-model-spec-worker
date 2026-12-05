@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from electric_delivery_audit import (check_original_motion,
+                                     check_original_sidewalk_footprints,
                                      check_original_operator_motion, validate)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +38,9 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                 'pedestrian_yaw_deg': 0.0,
                 'pedestrian_xyz_m': [i * .04, -5.7, 1.0],
                 'rider_bbox_extent_xyz_m': [.45, .3, .5],
+                'rider_bbox_center_xyz_m': [0, 0, 0],
                 'pedestrian_bbox_extent_xyz_m': [.35, .3, .9],
+                'pedestrian_bbox_center_xyz_m': [0, 0, 0],
                 'rider_velocity_xyz_mps': [0 if stopped else 1.4, 0, 0],
                 'pedestrian_velocity_xyz_mps': [.8, 0, 0],
                 'signal_request': signal and i == 80,
@@ -194,6 +197,12 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
         with self.assertRaisesRegex(ValueError, 'pedestrian footprint leaves authored sidewalk'):
             self.check()
+
+    def test_independent_footprint_rejects_small_overhang(self):
+        rows = [self.actor_row(i) for i in range(600)]
+        rows[100]['rider_xyz_m'][1] = -3.75
+        with self.assertRaisesRegex(ValueError, 'rider footprint leaves authored sidewalk'):
+            check_original_sidewalk_footprints(rows, self.root)
 
     def test_rejects_missing_original_sidewalk_heading(self):
         path = self.root / 'sidewalk-actors.jsonl'

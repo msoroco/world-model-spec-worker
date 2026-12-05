@@ -71,6 +71,15 @@ def actor_extent_readback(actor):
     return values
 
 
+def actor_bbox_center_readback(actor):
+    center = actor.bounding_box.location
+    values = [center.x, center.y, center.z]
+    if any(type(value) not in (int, float) or not math.isfinite(value)
+           for value in values):
+        raise RuntimeError('Original electric actor bounding box center invalid')
+    return values
+
+
 def verify_encoded_camera(path, spec, frames=600):
     """Inspect each encoded original camera before confirming the capture."""
     probe = subprocess.run([
@@ -673,6 +682,8 @@ def execute(config, output_dir, host, port):
                 bv,ov,pv=bicycle.get_velocity(),operator.get_velocity(),pedestrian.get_velocity()
                 be,oe,pe=(actor_extent_readback(actor) for actor in
                           (bicycle,operator,pedestrian))
+                bc,pc=(actor_bbox_center_readback(actor) for actor in
+                       (bicycle,pedestrian))
                 actors.write(json.dumps({'video_frame':index,'native_frame':native_frame,
                     'time_s':time_s,'rider_id':bicycle.id,'pedestrian_id':pedestrian.id,
                     'operator_actor_id':operator.id,
@@ -692,7 +703,9 @@ def execute(config, output_dir, host, port):
                     'rider_xyz_m':[bt.location.x,bt.location.y,bt.location.z],
                     'pedestrian_xyz_m':[pt.location.x,pt.location.y,pt.location.z],
                     'rider_bbox_extent_xyz_m':be,
+                    'rider_bbox_center_xyz_m':bc,
                     'pedestrian_bbox_extent_xyz_m':pe,
+                    'pedestrian_bbox_center_xyz_m':pc,
                     'rider_yaw_deg':bt.rotation.yaw,'pedestrian_yaw_deg':pt.rotation.yaw,
                     'rider_velocity_xyz_mps':[bv.x,bv.y,bv.z],
                     'pedestrian_velocity_xyz_mps':[pv.x,pv.y,pv.z],

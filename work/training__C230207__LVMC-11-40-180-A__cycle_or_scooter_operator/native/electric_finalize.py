@@ -157,7 +157,11 @@ def validate_electric_recording(attempt):
                 not isinstance(row.get('device_bbox_extent_xyz_m'), list) or
                 len(row['device_bbox_extent_xyz_m']) != 3 or
                 any(type(x) not in (int, float) or not math.isfinite(x) or x <= 0
-                    for x in row['device_bbox_extent_xyz_m'])):
+                    for x in row['device_bbox_extent_xyz_m']) or
+                not isinstance(row.get('device_bbox_center_xyz_m'), list) or
+                len(row['device_bbox_center_xyz_m']) != 3 or
+                any(type(x) not in (int, float) or not math.isfinite(x)
+                    for x in row['device_bbox_center_xyz_m'])):
             raise ValueError('Original electric device footprint source missing')
         if provenance.get('diagnostic_fixture') is False and (
                 row.get('operator_actor_id') != context['operator_actor_id'] or

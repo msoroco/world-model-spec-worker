@@ -5,10 +5,34 @@ import unittest
 from pathlib import Path
 
 from measure_sidewalk import measure
+from electric_delivery_audit import check_original_pass
 from test_saved import SCRATCH, write_fixture
 
 
 class HeadingFootprintTest(unittest.TestCase):
+    def test_local_box_center_changes_original_pass_and_gap(self):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:
+            root = Path(temp)
+            write_fixture(root)
+            straight = measure(root)
+            path = root / 'sidewalk-actors.jsonl'
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            for row in rows:
+                row['rider_bbox_center_xyz_m'] = [0.5, 0.3, 0]
+                row['pedestrian_bbox_center_xyz_m'] = [0, 0, 0]
+            path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+            shifted = measure(root)
+            self.assertLess(shifted['first_footprint_overlap_frame'],
+                            straight['first_footprint_overlap_frame'])
+            self.assertLess(shifted['first_full_ahead_frame'],
+                            straight['first_full_ahead_frame'])
+            self.assertGreater(shifted['minimum_lateral_footprint_gap_m'],
+                               straight['minimum_lateral_footprint_gap_m'])
+            self.assertEqual(check_original_pass(rows, shifted),
+                             (shifted['first_footprint_overlap_frame'],
+                              shifted['first_full_ahead_frame']))
+
     def test_heading_changes_original_pass_and_lateral_gap(self):
         SCRATCH.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:

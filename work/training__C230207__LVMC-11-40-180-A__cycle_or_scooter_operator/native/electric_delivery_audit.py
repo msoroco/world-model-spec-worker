@@ -25,25 +25,37 @@ def check_original_device_footprint(poses, context):
     require(valid_polygon(polygon), 'Original electric sidewalk survey missing')
     require(len(poses) == 600, 'Original electric device footprint source incomplete')
     fully_inside = 0
+    moving_inside = 0
     for row in poses:
         center = row.get('rider_xy_m')
+        velocity = row.get('velocity_xy_mps')
         extent = row.get('device_bbox_extent_xyz_m')
+        offset = row.get('device_bbox_center_xyz_m')
         yaw = row.get('rider_yaw_deg')
         require(isinstance(center, list) and len(center) == 2 and
                 all(type(v) in (int, float) and math.isfinite(v) for v in center) and
+                isinstance(velocity, list) and len(velocity) == 2 and
+                all(type(v) in (int, float) and math.isfinite(v) for v in velocity) and
                 isinstance(extent, list) and len(extent) == 3 and
                 all(type(v) in (int, float) and math.isfinite(v) and v > 0 for v in extent) and
+                isinstance(offset, list) and len(offset) == 3 and
+                all(type(v) in (int, float) and math.isfinite(v) for v in offset) and
                 type(yaw) in (int, float) and math.isfinite(yaw),
                 'Original electric device footprint source missing')
         theta = math.radians(yaw)
         cosine, sine = math.cos(theta), math.sin(theta)
-        corners = [(center[0] + x * cosine - y * sine,
-                    center[1] + x * sine + y * cosine)
+        corners = [(center[0] + (offset[0] + x) * cosine - (offset[1] + y) * sine,
+                    center[1] + (offset[0] + x) * sine + (offset[1] + y) * cosine)
                    for x in (-extent[0], extent[0])
                    for y in (-extent[1], extent[1])]
-        fully_inside += all(inside(corner, polygon) for corner in corners)
+        frame_inside = all(inside(corner, polygon) for corner in corners)
+        fully_inside += frame_inside
+        moving_inside += frame_inside and math.hypot(*velocity) > .25
     require(fully_inside > 0, 'Original electric device footprint never fully on sidewalk')
-    return {'device_footprint_fully_on_sidewalk_frames': fully_inside}
+    require(moving_inside > 0,
+            'Original electric device never moving with full footprint on sidewalk')
+    return {'device_footprint_fully_on_sidewalk_frames': fully_inside,
+            'device_moving_fully_on_sidewalk_frames': moving_inside}
 
 
 def case_identity(case):
