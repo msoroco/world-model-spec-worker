@@ -222,6 +222,7 @@ class ElectricFinalizeTests(unittest.TestCase):
         self.context.update(controlled_behavior='mounted_sidewalk',
                             operator_actor_id=43,
                             operator_blueprint_id='walker.pedestrian.0001',
+                            operator_role_name='c230207_mounted_operator',
                             operator_attachment_mode='rigid_relative',
                             operator_mount_review=mount)
         bound = self.context['electric_asset_binding']
@@ -236,6 +237,7 @@ class ElectricFinalizeTests(unittest.TestCase):
         self.row.update(controlled_behavior='mounted_sidewalk',
                         operator_actor_id=43,
                         operator_blueprint_id='walker.pedestrian.0001',
+                        operator_role_name='c230207_mounted_operator',
                         operator_parent_actor_id=42,
                         operator_attachment_verified=True,
                         operator_xy_m=[0, 0])
@@ -243,6 +245,27 @@ class ElectricFinalizeTests(unittest.TestCase):
         result = validate_electric_recording(self.root)
         self.assertEqual(result['operator_actor_id'], 43)
         self.assertFalse(result['physical_acceptance_claimed'])
+        self.context['operator_blueprint_id'] = 'vehicle.fake'
+        self.row['operator_blueprint_id'] = 'vehicle.fake'
+        self.write_sources()
+        with self.assertRaisesRegex(ValueError, 'operator actor source missing'):
+            validate_electric_recording(self.root)
+        self.context['operator_blueprint_id'] = 'walker.pedestrian.0001'
+        self.row['operator_blueprint_id'] = 'walker.pedestrian.0001'
+        self.context['operator_role_name'] = 'wrong_role'
+        self.row['operator_role_name'] = 'wrong_role'
+        self.write_sources()
+        with self.assertRaisesRegex(ValueError, 'operator actor source missing'):
+            validate_electric_recording(self.root)
+        self.context['operator_role_name'] = 'c230207_mounted_operator'
+        self.row['operator_role_name'] = 'c230207_mounted_operator'
+        self.write_sources()
+        poses = self.root / 'bicycle-poses.jsonl'
+        rows = poses.read_text().splitlines()
+        rows[311] = json.dumps({**self.row, 'operator_role_name': 'wrong_role'})
+        poses.write_text('\n'.join(rows) + '\n')
+        with self.assertRaisesRegex(ValueError, 'operator pose and actor join'):
+            validate_electric_recording(self.root)
         self.row['operator_actor_id'] = 99
         self.write_sources()
         with self.assertRaisesRegex(ValueError, 'operator pose and actor join'):
@@ -262,4 +285,28 @@ class ElectricFinalizeTests(unittest.TestCase):
         self.context['operator_mount_review'] = {**mount, 'yaw_deg': 5}
         self.write_sources()
         with self.assertRaisesRegex(ValueError, 'rider mount review differs'):
+            validate_electric_recording(self.root)
+        self.config['controlled_behavior'] = 'walk_cycle'
+        self.context.update(controlled_behavior='walk_cycle',
+                            operator_attachment_mode=None,
+                            operator_role_name='c230207_dismounted_operator',
+                            operator_mount_review=None)
+        self.provenance['controlled_behavior'] = 'walk_cycle'
+        self.row.update(controlled_behavior='walk_cycle',
+                        operator_role_name='c230207_dismounted_operator',
+                        operator_parent_actor_id=None,
+                        operator_attachment_verified=False)
+        self.write_sources()
+        self.assertEqual(validate_electric_recording(self.root)['operator_actor_id'], 43)
+        self.context['operator_attachment_mode'] = 'rigid_relative'
+        self.write_sources()
+        with self.assertRaisesRegex(ValueError, 'walking operator attachment context'):
+            validate_electric_recording(self.root)
+        self.context['operator_attachment_mode'] = None
+        self.write_sources()
+        poses = self.root / 'bicycle-poses.jsonl'
+        rows = poses.read_text().splitlines()
+        rows[311] = json.dumps({**self.row, 'operator_parent_actor_id': 42})
+        poses.write_text('\n'.join(rows) + '\n')
+        with self.assertRaisesRegex(ValueError, 'walking operator attachment source'):
             validate_electric_recording(self.root)

@@ -202,6 +202,7 @@ def electric_context(machine_class, bound, bicycle, readback, behavior, operator
         'controlled_behavior': behavior,
         'operator_actor_id': operator.id if operator is not None else None,
         'operator_blueprint_id': operator.type_id if operator is not None else None,
+        'operator_role_name': getattr(operator, 'attributes', {}).get('role_name'),
         'operator_mount_review': plan.get('operator_mount_review'),
         'operator_attachment_mode': 'rigid_relative' if behavior == 'mounted_sidewalk' else None,
         'electric_original_operator_required': True,
@@ -411,6 +412,7 @@ def execute(output_dir, host, port, behavior):
                     'controlled_behavior': behavior,
                     'operator_actor_id': operator.id if operator is not None else None,
                     'operator_blueprint_id': operator.type_id if operator is not None else None,
+                    'operator_role_name': getattr(operator, 'attributes', {}).get('role_name'),
                     'operator_parent_actor_id': getattr(getattr(operator, 'parent', None), 'id', None),
                     'operator_attachment_verified': behavior == 'mounted_sidewalk',
                     'operator_xy_m': [operator_transform.location.x, operator_transform.location.y]

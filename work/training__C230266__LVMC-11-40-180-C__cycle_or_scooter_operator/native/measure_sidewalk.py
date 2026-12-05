@@ -11,6 +11,12 @@ FRAMES = 600
 CAMERAS = ('overview', 'approach', 'reference_corner', 'driver_reference')
 
 
+def finite_triplet(values):
+    return (isinstance(values, list) and len(values) == 3 and
+            all(type(value) in (int, float) and math.isfinite(value)
+                for value in values))
+
+
 def read_rows(root, name):
     path = Path(root)/name
     if not path.is_file():
@@ -37,18 +43,38 @@ def measure(root, expected_frames=FRAMES):
         raise ValueError('Distinct original participant identities required')
     overlap=ahead=pause=None
     minimum_lateral_gap=math.inf
+    previous_frame = None
+    previous_time = None
     for i,(row,frame,mic) in enumerate(zip(actors,mapping,mic_frames)):
+        row_time = row.get('time_s')
         if (row['video_frame']!=i or frame['video_frame']!=i or
                 row['native_frame']!=frame['native_frame'] or
                 mic['native_frame']!=frame['native_frame'] or
                 mic['pedestrian_id']!=ped_id or
-                abs(row['time_s']-frame['time_s'])>1e-4 or
+                type(row_time) not in (int, float) or not math.isfinite(row_time) or
+                type(frame.get('time_s')) not in (int, float) or
+                not math.isfinite(frame['time_s']) or
+                abs(row_time-frame['time_s'])>1e-4 or
                 set(frame['camera_native_frames'])!=set(CAMERAS)):
             raise ValueError('Original rider/pedestrian/audio time join differs')
+        native_frame, time_s = frame['native_frame'], frame['time_s']
+        if (type(native_frame) is not int or
+                type(time_s) not in (int, float) or not math.isfinite(time_s) or
+                (previous_frame is None and abs(time_s) > 1e-4) or
+                (previous_frame is not None and
+                 (native_frame != previous_frame + 1 or
+                  not .045 <= time_s - previous_time <= .055)) or
+                any(frame['camera_native_frames'][name] != native_frame
+                    for name in CAMERAS)):
+            raise ValueError('Original sidewalk frame/time/camera continuity differs')
+        previous_frame, previous_time = native_frame, time_s
         rider=row['rider_xyz_m'];ped=row['pedestrian_xyz_m']
         re=row['rider_bbox_extent_xyz_m'];pe=row['pedestrian_bbox_extent_xyz_m']
-        if not all(math.isfinite(v) for v in (*rider,*ped,*re,*pe)):
+        velocity=row['rider_velocity_xyz_mps']
+        if not all(finite_triplet(values) for values in (rider,ped,re,pe,velocity)):
             raise ValueError('Nonfinite original sidewalk participant source')
+        if any(extent <= 0 for extent in (*re, *pe)):
+            raise ValueError('Original sidewalk participant extent invalid')
         if not (-6.5<=rider[1]-re[1] and rider[1]+re[1]<=-3.5 and
                 -6.5<=ped[1]-pe[1] and ped[1]+pe[1]<=-3.5):
             raise ValueError('Original participant footprint left authored sidewalk')
@@ -59,7 +85,6 @@ def measure(root, expected_frames=FRAMES):
         if rhi>=plo and rlo<=phi:
             gap=max(0,abs(rider[1]-ped[1])-re[1]-pe[1])
             minimum_lateral_gap=min(minimum_lateral_gap,gap)
-        velocity=row['rider_velocity_xyz_mps']
         speed=math.sqrt(sum(v*v for v in velocity))
         if speed<=.05 and pause is None:pause=i
     metadata=json.loads((root/'pedestrian-microphone.json').read_text())

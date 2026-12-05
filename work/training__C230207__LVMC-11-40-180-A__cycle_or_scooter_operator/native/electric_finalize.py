@@ -122,8 +122,15 @@ def validate_electric_recording(attempt):
             if (context.get('operator_mount_review') != mount or
                     context.get('operator_attachment_mode') != 'rigid_relative'):
                 raise ValueError('Original electric rider mount review differs')
-        if not context.get('operator_actor_id') or not context.get('operator_blueprint_id'):
+        expected_role = ('c230207_' +
+                         ('mounted' if behavior == 'mounted_sidewalk' else 'dismounted') +
+                         '_operator')
+        if (not context.get('operator_actor_id') or
+                context.get('operator_blueprint_id') != 'walker.pedestrian.0001' or
+                context.get('operator_role_name') != expected_role):
             raise ValueError('Original electric operator actor source missing')
+        if behavior == 'walk_cycle' and context.get('operator_attachment_mode') is not None:
+            raise ValueError('Original electric walking operator attachment context differs')
     elif provenance.get('diagnostic_fixture') is not True or provenance.get('source') != 'synthetic_native_sample':
         raise ValueError('Electric acquisition source kind unknown')
     candidate = validate_candidate_config(config, provenance.get('diagnostic_fixture') is False)
@@ -142,6 +149,7 @@ def validate_electric_recording(attempt):
         if provenance.get('diagnostic_fixture') is False and (
                 row.get('operator_actor_id') != context['operator_actor_id'] or
                 row.get('operator_blueprint_id') != context['operator_blueprint_id'] or
+                row.get('operator_role_name') != context['operator_role_name'] or
                 not isinstance(row.get('operator_xy_m'), list) or
                 len(row['operator_xy_m']) != 2 or
                 any(not isinstance(x, (int, float)) or isinstance(x, bool) or
@@ -152,6 +160,11 @@ def validate_electric_recording(attempt):
                 row.get('operator_parent_actor_id') != row.get('rider_actor_id') or
                 row.get('operator_attachment_verified') is not True):
             raise ValueError('Original electric mounted operator attachment source differs')
+        if provenance.get('diagnostic_fixture') is False and behavior == 'walk_cycle' and (
+                row.get('operator_actor_id') == row.get('rider_actor_id') or
+                row.get('operator_parent_actor_id') is not None or
+                row.get('operator_attachment_verified') is not False):
+            raise ValueError('Original electric walking operator attachment source differs')
         count += 1
     if count != 600:
         raise ValueError('Original electric 600-frame pose source missing')

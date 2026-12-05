@@ -49,6 +49,58 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
 
 
 class SavedSidewalkSource(unittest.TestCase):
+    def test_joined_time_and_camera_map_corruption_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            write_fixture(temp)
+            root = Path(temp)
+            actors = root/'sidewalk-actors.jsonl'
+            mapping = root/'video_frames.jsonl'
+            original_actors = actors.read_text().splitlines()
+            original_mapping = mapping.read_text().splitlines()
+            changed_actors = list(original_actors)
+            changed_mapping = list(original_mapping)
+            changed_actors[311] = json.dumps({**json.loads(changed_actors[311]),
+                                              'time_s': 900.0})
+            changed_mapping[311] = json.dumps({**json.loads(changed_mapping[311]),
+                                               'time_s': 900.0})
+            actors.write_text('\n'.join(changed_actors) + '\n')
+            mapping.write_text('\n'.join(changed_mapping) + '\n')
+            with self.assertRaisesRegex(ValueError, 'frame/time/camera continuity'):
+                measure(temp)
+            actors.write_text('\n'.join(original_actors) + '\n')
+            changed_actors = list(original_actors)
+            changed_actors[311] = json.dumps({**json.loads(changed_actors[311]),
+                                              'time_s': float('nan')})
+            actors.write_text('\n'.join(changed_actors) + '\n')
+            mapping.write_text('\n'.join(original_mapping) + '\n')
+            with self.assertRaisesRegex(ValueError, 'time join'):
+                measure(temp)
+            actors.write_text('\n'.join(original_actors) + '\n')
+            changed_mapping = list(original_mapping)
+            row = json.loads(changed_mapping[311])
+            row['camera_native_frames']['overview'] += 1
+            changed_mapping[311] = json.dumps(row)
+            mapping.write_text('\n'.join(changed_mapping) + '\n')
+            with self.assertRaisesRegex(ValueError, 'frame/time/camera continuity'):
+                measure(temp)
+
+    def test_invalid_velocity_and_footprint_extent_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            write_fixture(temp)
+            actors = Path(temp)/'sidewalk-actors.jsonl'
+            original = actors.read_text().splitlines()
+            for field, value, error in (
+                    ('rider_velocity_xyz_mps', [float('nan'), 0, 0],
+                     'Nonfinite original sidewalk participant source'),
+                    ('rider_bbox_extent_xyz_m', [.45, -.3, .5],
+                     'Original sidewalk participant extent invalid')):
+                with self.subTest(field=field):
+                    rows = list(original)
+                    rows[311] = json.dumps({**json.loads(rows[311]), field: value})
+                    actors.write_text('\n'.join(rows) + '\n')
+                    with self.assertRaisesRegex(ValueError, error):
+                        measure(temp)
+
     def test_source_join_and_audio_order(self):
         with tempfile.TemporaryDirectory() as temp:
             write_fixture(temp)
