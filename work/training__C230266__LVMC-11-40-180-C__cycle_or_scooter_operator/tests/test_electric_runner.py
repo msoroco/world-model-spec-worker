@@ -17,6 +17,7 @@ from electric_runner import (RiderPolicy, check, execute,
                              actor_extent_readback,
                              actor_bbox_center_readback,
                              mark_tick_microphone,
+                             verify_native_capture_clock,
                              source_bound_blueprint, pedestrian_blueprint,
                              post_spawn_pedestrian_actor,
                              pre_capture_source_bound_actors,
@@ -35,7 +36,7 @@ class ElectricRunnerChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
             root = Path(folder)
             pcm = root / 'pedestrian-microphone.s16le'
-            raw = b'\x00\x00' * 800
+            raw = b'\x00\x00' * 240000
             pcm.write_bytes(raw)
             metadata = {'source_kind': 'live_external_microphone',
                         'pcm_path': pcm.name, 'sample_rate_hz': 8000,
@@ -44,23 +45,23 @@ class ElectricRunnerChecks(unittest.TestCase):
                         'first_chunk_monotonic_ns': 2,
                         'device_placement_verified': False}
             rows = [{'video_frame': i, 'native_frame': 100 + i,
-                     'monotonic_ns': 3 + i} for i in range(2)]
+                     'monotonic_ns': 3 + i} for i in range(600)]
             (root / 'pedestrian-microphone-frames.jsonl').write_text(
                 ''.join(json.dumps(row) + '\n' for row in rows))
             path = root / 'pedestrian-microphone.json'
             path.write_text(json.dumps(metadata) + '\n')
-            self.assertEqual(validate_source(root, expected_frames=2)['pcm_bytes'], 1600)
+            self.assertEqual(validate_source(root)['pcm_bytes'], 480000)
             short = raw[:-2]
             pcm.write_bytes(short)
             metadata.update(pcm_sha256=hashlib.sha256(short).hexdigest(),
                             pcm_bytes=len(short))
             path.write_text(json.dumps(metadata) + '\n')
-            with self.assertRaisesRegex(ValueError, 'shorter than complete Native capture'):
-                validate_source(root, expected_frames=2)
+            with self.assertRaisesRegex(ValueError, 'shorter than 600 frames'):
+                validate_source(root)
             metadata['pcm_path'] = '../pedestrian-microphone.s16le'
             path.write_text(json.dumps(metadata) + '\n')
             with self.assertRaisesRegex(ValueError, 'source path differs'):
-                validate_source(root, expected_frames=2)
+                validate_source(root)
 
     def test_original_actor_extent_readback_rejects_degenerate_footprint(self):
         actor = SimpleNamespace(bounding_box=SimpleNamespace(
@@ -215,6 +216,16 @@ class ElectricRunnerChecks(unittest.TestCase):
             mark_tick_microphone(microphone, snapshot, 204, 3)
         self.assertEqual(marks, [(2, 203)])
 
+    def test_capture_clock_rejects_discontinuity_before_audio_mark(self):
+        self.assertAlmostEqual(
+            verify_native_capture_clock(203, 10.15, 2, 201, 10.05), 0.1)
+        for native_frame, elapsed in ((204, 10.15), (203, 10.16),
+                                      (203, float('nan')), (203, -1)):
+            with self.subTest(native_frame=native_frame, elapsed=elapsed):
+                with self.assertRaisesRegex(RuntimeError, 'native capture clock'):
+                    verify_native_capture_clock(native_frame, elapsed, 2,
+                                                201, 10.05)
+
     def test_original_camera_profile_applied_and_sample_joined(self):
         config = json.loads((PACKAGE / 'config.json').read_text())
         specs = camera_specs(config)
@@ -367,8 +378,15 @@ class ElectricRunnerChecks(unittest.TestCase):
 
     def test_live_microphone_finish_requires_complete_pcm(self):
         class Process:
+            def __init__(self):
+                self.exit_code = None
+                self.terminated = False
+
+            def poll(self):
+                return self.exit_code
+
             def terminate(self):
-                pass
+                self.terminated = True
 
             def wait(self, timeout=None):
                 return 0
@@ -396,6 +414,13 @@ class ElectricRunnerChecks(unittest.TestCase):
                 microphone.finish()
             self.assertFalse((Path(folder) / 'pedestrian-microphone.json').exists())
             microphone.pcm.write_bytes(b'\0' * (600 * 400 * 2))
+            microphone.process.exit_code = 1
+            microphone.process.terminated = False
+            with self.assertRaisesRegex(RuntimeError, 'stopped before capture closure'):
+                microphone.finish()
+            self.assertFalse(microphone.process.terminated)
+            self.assertFalse((Path(folder) / 'pedestrian-microphone.json').exists())
+            microphone.process.exit_code = None
             self.assertEqual(microphone.finish()['frames'], 600)
 
     def test_capture_start_rechecks_review_and_both_live_actors(self):

@@ -41,6 +41,8 @@ def validate_source(output, expected_frames=600):
     if metadata.get('sample_rate_hz') != RATE or metadata.get('channels') != CHANNELS:
         raise ValueError('Pedestrian microphone format changed')
     if metadata['source_kind'] == 'live_external_microphone':
+        if metadata.get('pcm_encoding') == 'hex_s16le_diagnostic':
+            raise ValueError('Encoded microphone fixture cannot claim original capture')
         if metadata.get('pcm_path') != 'pedestrian-microphone.s16le':
             raise ValueError('Original microphone source path differs')
     elif metadata.get('pcm_path') != 'pedestrian-microphone.hex':
@@ -53,9 +55,9 @@ def validate_source(output, expected_frames=600):
         raise ValueError('Original microphone bytes changed')
     if len(pcm) != metadata.get('pcm_bytes') or len(pcm) % BYTES_PER_SAMPLE:
         raise ValueError('Original microphone sample count differs')
-    if (metadata['source_kind'] == 'live_external_microphone' and
+    if (metadata['source_kind'] == 'live_external_microphone' and expected_frames >= 600 and
             len(pcm) < expected_frames * (RATE // 20) * CHANNELS * BYTES_PER_SAMPLE):
-        raise ValueError('Original microphone PCM shorter than complete Native capture')
+        raise ValueError(f'Original microphone PCM shorter than {expected_frames} frames of Native capture')
     rows = [json.loads(line) for line in (output / 'pedestrian-microphone-frames.jsonl').read_text().splitlines()]
     if (type(metadata.get('start_monotonic_ns')) is not int or
             type(metadata.get('first_chunk_monotonic_ns')) is not int or
@@ -163,6 +165,8 @@ class LiveMicrophone:
     def finish(self, expected_frames=600):
         if self.process is None:
             raise ValueError('Original microphone was not started')
+        if self.process.poll() is not None:
+            raise RuntimeError('Original microphone acquisition stopped before capture closure')
         self.process.terminate()
         try:
             self.process.wait(timeout=20)

@@ -91,11 +91,11 @@ class SidewalkOffline(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=scratch) as temporary:
             output = Path(temporary)
             pcm = output/'pedestrian-microphone.s16le'
-            pcm.write_bytes(b'\x00\x00' * 800)
+            pcm.write_bytes(b'\x00\x00\x40\x00')
             metadata = {'source_kind':'live_external_microphone',
                         'pcm_path':pcm.name,'sample_rate_hz':8000,'channels':1,
                         'pcm_sha256':hashlib.sha256(pcm.read_bytes()).hexdigest(),
-                        'pcm_bytes':1600,'start_monotonic_ns':1,
+                        'pcm_bytes':4,'start_monotonic_ns':1,
                         'first_chunk_monotonic_ns':2,
                         'device_placement_verified':False}
             (output/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')

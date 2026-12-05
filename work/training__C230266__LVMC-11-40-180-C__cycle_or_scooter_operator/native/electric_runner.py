@@ -509,6 +509,23 @@ def mark_tick_microphone(microphone, snapshot, native_frame, video_frame):
     return snapshot.timestamp.elapsed_seconds
 
 
+def verify_native_capture_clock(native_frame, elapsed_seconds, video_frame,
+                                first_frame, first_elapsed):
+    """Reject a discontinuous or off-rate source before marking live audio."""
+    if (type(native_frame) is not int or type(video_frame) is not int or
+            type(first_frame) is not int or video_frame < 0 or
+            type(elapsed_seconds) not in (int, float) or
+            type(first_elapsed) not in (int, float) or
+            not math.isfinite(elapsed_seconds) or
+            not math.isfinite(first_elapsed) or first_elapsed < 0 or
+            elapsed_seconds < 0 or native_frame != first_frame + video_frame):
+        raise RuntimeError('Original electric native capture clock or frame invalid')
+    time_s = elapsed_seconds - first_elapsed
+    if abs(time_s - video_frame / 20) > 0.001:
+        raise RuntimeError('Original electric native capture clock drifted from 20 Hz')
+    return time_s
+
+
 def execute(config, output_dir, host, port):
     check(config)
     mount = capture_review_required(config)
@@ -630,6 +647,7 @@ def execute(config, output_dir, host, port):
                 (output/'camera-frames.jsonl').open('x') as camera_rows, \
                 (output/'rider-signal-playback.jsonl').open('x') as signal_rows:
             initial_time=None
+            initial_frame=None
             for index in range(600):
                 request=policy.request(index)
                 pedestrian_request_speed=config.get('pedestrian_target_speed_mps', 0.8)
@@ -655,8 +673,13 @@ def execute(config, output_dir, host, port):
                 verify_mounted_operator(operator, operator_bp.id, bicycle)
                 post_spawn_pedestrian_actor(pedestrian, pedestrian_bp)
                 snap=world.get_snapshot()
-                elapsed_seconds = mark_tick_microphone(
-                    microphone, snap, native_frame, index)
+                if initial_time is None:
+                    initial_time=snap.timestamp.elapsed_seconds
+                    initial_frame=native_frame
+                time_s=verify_native_capture_clock(
+                    native_frame, snap.timestamp.elapsed_seconds, index,
+                    initial_frame, initial_time)
+                mark_tick_microphone(microphone, snap, native_frame, index)
                 if request['audible_signal_request']:
                     signal_rows.write(json.dumps({
                         'source_kind':'live_alsa_rider_signal_playback',
@@ -668,8 +691,6 @@ def execute(config, output_dir, host, port):
                         'ffmpeg_exit_code':0,
                         'playback_started_monotonic_ns':playback_started_ns,
                         'playback_finished_monotonic_ns':playback_finished_ns})+'\n')
-                if initial_time is None:initial_time=elapsed_seconds
-                time_s=elapsed_seconds-initial_time
                 image_frames={}
                 for name,q in camera_queues.items():
                     image=q.get(timeout=30)
