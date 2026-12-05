@@ -1,64 +1,110 @@
 {
-  "assignment_id": "training__C111586__NRS-484B-307-9b__motorcycle_or_moped_operator",
-  "law_id": "NRS-484B-307-9b",
-  "cell_id": "C111586",
   "actor": "motorcycle_or_moped_operator",
-  "selected_branch": "Failed-detection opposite-direction turn",
+  "assignment_id": "training__C111586__NRS-484B-307-9b__motorcycle_or_moped_operator",
+  "camera_plan": {
+    "composition": "synchronized_four_view_primary",
+    "coverage": [
+      {
+        "interval": "full 30 s / 600 frames",
+        "subject": "entire junction, turn path, pedestrians and other traffic",
+        "view": "overview"
+      },
+      {
+        "interval": "full 30 s / 600 frames",
+        "subject": "motorcycle body and stop reference",
+        "view": "approach"
+      },
+      {
+        "interval": "full 30 s / 600 frames",
+        "subject": "governing signal, green arrow, detector and crosswalk",
+        "view": "reference_corner"
+      },
+      {
+        "interval": "full 30 s / 600 frames",
+        "subject": "motorcycle driver reference and opposite turn entry",
+        "view": "driver_reference"
+      }
+    ],
+    "duration_s": 30,
+    "profile": "overview1080-capability"
+  },
   "cases": [
     {
       "case_id": "training__C111586__NRS-484B-307-9b__motorcycle_or_moped_operator__opposite_turn_after_two_cycles",
+      "rationale": "source-measured two complete cycles before opposite turn",
       "target_law_id": "NRS-484B-307-9b",
       "target_type": "judgment_sweep",
-      "rationale": "source-measured two complete cycles before opposite turn",
       "variable_assignments": {
         "requested_wait_cycles": 2
       }
     },
     {
       "case_id": "training__C111586__NRS-484B-307-9b__motorcycle_or_moped_operator__opposite_turn_after_one_cycle",
+      "rationale": "controlled one-cycle contrast to two-cycle condition",
       "target_law_id": "NRS-484B-307-9b",
       "target_type": "judgment_sweep",
-      "rationale": "controlled one-cycle contrast to two-cycle condition",
       "variable_assignments": {
         "requested_wait_cycles": 1
       }
     }
   ],
+  "cell_id": "C111586",
   "comparisons": [
     {
-      "comparison_id": "training__C111586__NRS-484B-307-9b__motorcycle_or_moped_operator__cycle_comparison",
       "case_ids": [
         "training__C111586__NRS-484B-307-9b__motorcycle_or_moped_operator__opposite_turn_after_two_cycles",
         "training__C111586__NRS-484B-307-9b__motorcycle_or_moped_operator__opposite_turn_after_one_cycle"
+      ],
+      "comparison_id": "training__C111586__NRS-484B-307-9b__motorcycle_or_moped_operator__cycle_comparison",
+      "deliberate_differences": [
+        "requested complete wait cycles: two versus one"
       ],
       "fixed_conditions": [
         "same grounded inoperative-signal turn cell",
         "motorcycle actor",
         "same stop reference, signal head, yield and camera plan"
-      ],
-      "deliberate_differences": [
-        "requested complete wait cycles: two versus one"
       ]
     }
   ],
+  "existing_evidence": [],
+  "law_id": "NRS-484B-307-9b",
   "observations": [
     {
-      "name": "ego_body_pose",
-      "mandatory": true
+      "mandatory": true,
+      "name": "ego_body_pose"
     },
     {
-      "name": "signal_phase_readback",
-      "mandatory": true
+      "mandatory": true,
+      "name": "signal_phase_readback"
     },
     {
-      "name": "detector_request",
-      "mandatory": true
+      "mandatory": true,
+      "name": "detector_request"
     },
     {
-      "name": "participant_body_pose",
-      "mandatory": true
+      "mandatory": true,
+      "name": "participant_body_pose"
     }
   ],
+  "requirement_dispositions": [
+    {
+      "case_ids": [
+        "training__C111586__NRS-484B-307-9b__motorcycle_or_moped_operator__opposite_turn_after_two_cycles",
+        "training__C111586__NRS-484B-307-9b__motorcycle_or_moped_operator__opposite_turn_after_one_cycle"
+      ],
+      "evidence_or_gap": "new grounded turn capture required",
+      "requirement": "opposite-direction turn after failed detection",
+      "source": {
+        "path": "inputs/coverage/branch-sources.json",
+        "sha256": "ab199471886c9ff9abf7aba8fb82ab1a1e4e6c08a2560def7637911a23a28d80"
+      },
+      "status": "selected_required"
+    }
+  ],
+  "runtime_uncertainties": [
+    "Original Native realization, four-camera pixels and physical turn remain unobserved."
+  ],
+  "selected_branch": "Failed-detection opposite-direction turn",
   "sources": [
     {
       "path": "inputs/coverage/branch-sources.json",
@@ -69,29 +115,5 @@
       "sha256": "202fd2e663f60f1b47a1b6f03bea92b48c1f5714106fe61629e9bd7a1a4ced0f"
     }
   ],
-  "existing_evidence": [],
-  "runtime_uncertainties": [
-    "Original Native realization, four-camera pixels and physical turn remain unobserved."
-  ],
-  "requirement_dispositions": [
-    {
-      "requirement": "opposite-direction turn after failed detection",
-      "source": {
-        "path": "inputs/coverage/branch-sources.json",
-        "sha256": "ab199471886c9ff9abf7aba8fb82ab1a1e4e6c08a2560def7637911a23a28d80"
-      },
-      "status": "selected_required",
-      "evidence_or_gap": "new grounded turn capture required",
-      "case_ids": [
-        "training__C111586__NRS-484B-307-9b__motorcycle_or_moped_operator__opposite_turn_after_two_cycles",
-        "training__C111586__NRS-484B-307-9b__motorcycle_or_moped_operator__opposite_turn_after_one_cycle"
-      ]
-    }
-  ],
-  "summary_status": "partial",
-  "camera_plan": {
-    "duration_s": 30,
-    "profile": "synchronized_four_view_primary",
-    "coverage": []
-  }
+  "summary_status": "partial"
 }
