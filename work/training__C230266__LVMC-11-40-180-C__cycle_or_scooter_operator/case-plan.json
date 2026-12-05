@@ -69,6 +69,62 @@
       "gap_ids": [
         "actual_native_yield_response_unverified",
         "pedestrian_location_audio_unverified"
+      ],
+      "fallbacks": [
+        {
+          "candidate_id": "fallback1",
+          "construction_path": "native-fallback/probe_a/construction.json",
+          "construction_sha256": "c79df60d57f98c25f350ab078f384881c4ae664b7573546a494545b95835ab36",
+          "trigger": {
+            "source": "original rider and pedestrian actor trajectories",
+            "metric": "first_full_ahead_frame",
+            "failure_condition": "no full pass by the final 600th source frame despite intended pass"
+          },
+          "changed_knobs": [
+            "rider nominal approach speed 1.4 to 1.7 m/s, with pause and signal request preserved"
+          ],
+          "cpu_proof": {
+            "offline_exit_code": 0,
+            "compatibility_receipt": "fallback-proof/probe_a-compatibility.json",
+            "negative_log": "fallback-proof/probe_a-negative.log"
+          }
+        },
+        {
+          "candidate_id": "fallback2",
+          "construction_path": "native-fallback/probe_a/fallback2/construction.json",
+          "construction_sha256": "01be9450e81b08ee3650913c525ab42c7ce42000db88fdf13cd91c24685ef17c",
+          "trigger": {
+            "source": "original rider and pedestrian actor trajectories",
+            "metric": "rider pause completion and first_full_ahead_frame",
+            "failure_condition": "primary pause consumes the pass window and no full pass is observed by frame 599"
+          },
+          "changed_knobs": [
+            "reduce rider stationary pause from 30 to 20 Native frames while retaining the signal at frame 80 and post-pause 1.4 m/s rider target"
+          ],
+          "cpu_proof": {
+            "offline_exit_code": 0,
+            "compatibility_receipt": "fallback-proof/fallback2/probe_a/compatibility.json",
+            "negative_log": "fallback-proof/fallback2/probe_a/negative-analysis.log"
+          }
+        },
+        {
+          "candidate_id": "fallback3",
+          "construction_path": "native-fallback/probe_a/fallback3/construction.json",
+          "construction_sha256": "885c77e5eda062ca4c529fbb85aeb23dce14d16c6a1fb17b08942d1149c45040",
+          "trigger": {
+            "source": "original pedestrian trajectory and rider-pedestrian footprint separation",
+            "metric": "pedestrian crossing pace and first_full_ahead_frame",
+            "failure_condition": "pedestrian advances beyond the constructed pass window before a full pass is observed"
+          },
+          "changed_knobs": [
+            "reduce pedestrian target pace from 0.8 to 0.65 m/s while retaining the rider speed, pause window and signal request"
+          ],
+          "cpu_proof": {
+            "offline_exit_code": 0,
+            "compatibility_receipt": "fallback-proof/fallback3/probe_a/compatibility.json",
+            "negative_log": "fallback-proof/fallback3/probe_a/negative-analysis.log"
+          }
+        }
       ]
     },
     {
@@ -81,6 +137,62 @@
       "gap_ids": [
         "actual_native_yield_response_unverified",
         "pedestrian_location_audio_unverified"
+      ],
+      "fallbacks": [
+        {
+          "candidate_id": "fallback1",
+          "construction_path": "native-fallback/probe_b/construction.json",
+          "construction_sha256": "aab37c15701453e455fd80496a72bd3b62f937254b651211aedfebd963dfc0ac",
+          "trigger": {
+            "source": "original rider and pedestrian actor trajectories",
+            "metric": "first_full_ahead_frame",
+            "failure_condition": "no full pass by the final 600th source frame despite intended pass"
+          },
+          "changed_knobs": [
+            "rider nominal approach speed 1.4 to 1.7 m/s, with pause and signal request preserved"
+          ],
+          "cpu_proof": {
+            "offline_exit_code": 0,
+            "compatibility_receipt": "fallback-proof/probe_b-compatibility.json",
+            "negative_log": "fallback-proof/probe_b-negative.log"
+          }
+        },
+        {
+          "candidate_id": "fallback2",
+          "construction_path": "native-fallback/probe_b/fallback2/construction.json",
+          "construction_sha256": "2c5c91df588e791fcff338ab10b3faee260f8b5c9538ab6d19271add6f46558a",
+          "trigger": {
+            "source": "original rider and pedestrian actor trajectories",
+            "metric": "rider pause completion and first_full_ahead_frame",
+            "failure_condition": "primary pause consumes the pass window and no full pass is observed by frame 599"
+          },
+          "changed_knobs": [
+            "reduce rider stationary pause from 30 to 20 Native frames while retaining the signal at frame 80 and post-pause 1.4 m/s rider target"
+          ],
+          "cpu_proof": {
+            "offline_exit_code": 0,
+            "compatibility_receipt": "fallback-proof/fallback2/probe_b/compatibility.json",
+            "negative_log": "fallback-proof/fallback2/probe_b/negative-analysis.log"
+          }
+        },
+        {
+          "candidate_id": "fallback3",
+          "construction_path": "native-fallback/probe_b/fallback3/construction.json",
+          "construction_sha256": "9044ebeb6711a6fff55dfc898f20b221fc081403ccdb8c8b02cea90a1bcc476d",
+          "trigger": {
+            "source": "original pedestrian trajectory and rider-pedestrian footprint separation",
+            "metric": "pedestrian crossing pace and first_full_ahead_frame",
+            "failure_condition": "pedestrian advances beyond the constructed pass window before a full pass is observed"
+          },
+          "changed_knobs": [
+            "reduce pedestrian target pace from 0.8 to 0.65 m/s while retaining the rider speed, pause window and signal request"
+          ],
+          "cpu_proof": {
+            "offline_exit_code": 0,
+            "compatibility_receipt": "fallback-proof/fallback3/probe_b/compatibility.json",
+            "negative_log": "fallback-proof/fallback3/probe_b/negative-analysis.log"
+          }
+        }
       ]
     },
     {
@@ -93,6 +205,62 @@
       "gap_ids": [
         "actual_native_yield_response_unverified",
         "pedestrian_location_audio_unverified"
+      ],
+      "fallbacks": [
+        {
+          "candidate_id": "fallback1",
+          "construction_path": "native-fallback/probe_c/construction.json",
+          "construction_sha256": "98bd79afa812cec435518aadc043c9d7c13bac07d850c5f20414ce27cf6d0931",
+          "trigger": {
+            "source": "original rider and pedestrian actor trajectories",
+            "metric": "first_full_ahead_frame",
+            "failure_condition": "no full pass by the final 600th source frame despite intended pass"
+          },
+          "changed_knobs": [
+            "rider nominal approach speed 1.4 to 1.7 m/s, with pause and signal request preserved"
+          ],
+          "cpu_proof": {
+            "offline_exit_code": 0,
+            "compatibility_receipt": "fallback-proof/probe_c-compatibility.json",
+            "negative_log": "fallback-proof/probe_c-negative.log"
+          }
+        },
+        {
+          "candidate_id": "fallback2",
+          "construction_path": "native-fallback/probe_c/fallback2/construction.json",
+          "construction_sha256": "afb0ede75abef63f1cb39fe0f1cfe87cd4d2fc1c10d14ff4f86d796762021924",
+          "trigger": {
+            "source": "original rider and pedestrian actor trajectories",
+            "metric": "rider pause completion and first_full_ahead_frame",
+            "failure_condition": "primary pause consumes the pass window and no full pass is observed by frame 599"
+          },
+          "changed_knobs": [
+            "reduce rider stationary pause from 30 to 20 Native frames while retaining the signal at frame 80 and post-pause 1.4 m/s rider target"
+          ],
+          "cpu_proof": {
+            "offline_exit_code": 0,
+            "compatibility_receipt": "fallback-proof/fallback2/probe_c/compatibility.json",
+            "negative_log": "fallback-proof/fallback2/probe_c/negative-analysis.log"
+          }
+        },
+        {
+          "candidate_id": "fallback3",
+          "construction_path": "native-fallback/probe_c/fallback3/construction.json",
+          "construction_sha256": "917019ea5072c481d996f79d95a6fe5941f1a65960ddcbfb68f68eb8a7f2e7f3",
+          "trigger": {
+            "source": "original pedestrian trajectory and rider-pedestrian footprint separation",
+            "metric": "pedestrian crossing pace and first_full_ahead_frame",
+            "failure_condition": "pedestrian advances beyond the constructed pass window before a full pass is observed"
+          },
+          "changed_knobs": [
+            "reduce pedestrian target pace from 0.8 to 0.65 m/s while retaining the rider speed, pause window and signal request"
+          ],
+          "cpu_proof": {
+            "offline_exit_code": 0,
+            "compatibility_receipt": "fallback-proof/fallback3/probe_c/compatibility.json",
+            "negative_log": "fallback-proof/fallback3/probe_c/negative-analysis.log"
+          }
+        }
       ]
     }
   ],
@@ -108,7 +276,8 @@
       ],
       "fixed_conditions": [
         "frozen cell, actor, law, route topology, participant roles, camera policy, and physical control identity"
-      ]
+      ],
+      "gpu_audit_command": "PYTHONPATH=work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator .venv-cpu/bin/python work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/original_comparison_audit.py --pair signal --attempt-a \"$ATTEMPT_DIR_probe_a\" --attempt-b \"$ATTEMPT_DIR_probe_b\" --review-a independent-sidewalk-review.json --review-b independent-sidewalk-review.json --receipt-a \"$DELIVERY_AUDIT_probe_a\" --receipt-b \"$DELIVERY_AUDIT_probe_b\" --output \"$COMPARISON_AUDIT_signal\""
     },
     {
       "comparison_id": "training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator__yield_comparison",
@@ -121,7 +290,8 @@
       ],
       "fixed_conditions": [
         "same frozen cell/law/actor, pedestrian and rider paths, early audible signal request, 600 frames at 20 Hz, four cameras"
-      ]
+      ],
+      "gpu_audit_command": "PYTHONPATH=work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator .venv-cpu/bin/python work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/original_comparison_audit.py --pair yield --attempt-a \"$ATTEMPT_DIR_probe_a\" --attempt-b \"$ATTEMPT_DIR_probe_c\" --review-a independent-sidewalk-review.json --review-b independent-sidewalk-review.json --receipt-a \"$DELIVERY_AUDIT_probe_a\" --receipt-b \"$DELIVERY_AUDIT_probe_c\" --output \"$COMPARISON_AUDIT_yield\""
     }
   ],
   "observations": [
