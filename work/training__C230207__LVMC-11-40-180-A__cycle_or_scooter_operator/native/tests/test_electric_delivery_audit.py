@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 
 from electric_delivery_audit import (ASSIGNMENT, case_identity,
                                      check_candidate_source,
+                                     check_reported_measurements,
                                      check_mounted_pose_geometry,
                                      check_observed_behavior,
                                      check_original_device_footprint,
@@ -17,6 +18,19 @@ from geometry import SIGN_NAME, open_drive
 
 
 class ElectricDeliveryAuditTests(unittest.TestCase):
+    def test_reported_original_measurements_match_saved_source_meter(self):
+        observed = {'moving_sidewalk_frames': 42,
+                    'mounted_moving_sidewalk_frames': 42,
+                    'operator_cycle_association_within_plan': True}
+        self.assertIsNone(check_reported_measurements(
+            {'measured_values': dict(observed)}, observed))
+        for reported in (None, {},
+                         {**observed, 'mounted_moving_sidewalk_frames': 0},
+                         {**observed, 'operator_cycle_association_within_plan': False}):
+            with self.subTest(reported=reported), self.assertRaisesRegex(
+                    ValueError, 'reported measurements differ'):
+                check_reported_measurements({'measured_values': reported}, observed)
+
     def test_original_operator_and_device_moving_footprints_coincide(self):
         context = {'sidewalk_xy_m': [[-2, -1], [2, -1], [2, 1], [-2, 1]]}
         row = {'rider_xy_m': [0, 0], 'velocity_xy_mps': [1, 0],

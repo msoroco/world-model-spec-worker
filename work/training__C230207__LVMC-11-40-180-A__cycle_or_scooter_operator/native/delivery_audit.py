@@ -38,6 +38,11 @@ def check_sealed_sources(seal, paths):
             'Sealed original source hash differs')
 
 
+def check_reported_measurements(result, observed):
+    require(result.get('measured_values') == observed,
+            'Original bicycle reported measurements differ from saved sources')
+
+
 def decode(path, size):
     probe = subprocess.run(['ffprobe', '-v', 'error', '-count_frames', '-select_streams', 'v:0',
                             '-show_entries', 'stream=nb_read_frames,width,height,r_frame_rate',
@@ -102,6 +107,7 @@ def audit(root, case, diagnostic=False):
             and review.get('source_sha256') == {name: sha(path) for name, path in paths.items()},
             'Original source review hash differs')
     result = json.loads(source(root, 'result.json').read_text())
+    check_reported_measurements(result, observed)
     require(result.get('case_id') == case and result.get('maneuver_completed') is True and
             result.get('physical_checks', {}).get('maneuver', {}).get('status') == 'met',
             'Original Native physical completion unverified')

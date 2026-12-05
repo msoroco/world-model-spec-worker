@@ -81,6 +81,17 @@ def check_source_rows(actors, cameras, frames, audio_frames):
             raise ValueError('Original sidewalk camera/frame join differs at ' + str(index))
 
 
+def check_saved_measurements(attempt, reported):
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent / 'native'))
+    from measure_sidewalk import measure
+
+    observed = measure(attempt)
+    if reported != observed:
+        raise ValueError('Original delivery result measurements differ from saved sources')
+    return observed
+
+
 def audit(args):
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'runtime' /
@@ -91,6 +102,7 @@ def audit(args):
     result_path = source(attempt, 'result.json')
     result = json.loads(result_path.read_text())
     check_result(result, args.case)
+    check_saved_measurements(attempt, result['measured_values'])
     paths = {'actors': source(attempt, 'sidewalk-actors.jsonl'),
              'cameras': source(attempt, 'camera-frames.jsonl'),
              'video_frames': source(attempt, 'video_frames.jsonl'),

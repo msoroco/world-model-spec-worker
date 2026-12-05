@@ -440,6 +440,7 @@ def audit(attempt, case):
     review_original(json.loads(review_path.read_text()), kind, behavior, binding,
                     source_hashes, video_hashes)
     result = json.loads(source(root, 'result.json').read_text())
+    check_reported_measurements(result, observed)
     require(result.get('case_id') == case and result.get('maneuver_completed') is True and
             result.get('physical_checks', {}).get('maneuver', {}).get('status') == 'met',
             'Original electric Native physical completion unverified')
@@ -458,6 +459,11 @@ def audit(attempt, case):
             'candidate_source': candidate_source,
             'video_decode': videos, 'review_sha256': sha(review_path),
             'legal_verdict_claimed': False}
+
+
+def check_reported_measurements(result, observed):
+    require(result.get('measured_values') == observed,
+            'Original electric reported measurements differ from saved sources')
 
 
 if __name__ == '__main__':

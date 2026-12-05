@@ -46,6 +46,23 @@ def main():
         raise AssertionError('Changed fixed sign accepted')
     walk, _ = fixture('electric_bicycle', 'walk_cycle')
     ride, _ = fixture('electric_bicycle', 'mounted_sidewalk')
+    (walk / 'road.xodr').write_text('<OpenDRIVE name="walk"/>\n')
+    (ride / 'road.xodr').write_text('<OpenDRIVE name="ride"/>\n')
+    try:
+        audit(walk, ride, 'electric_bicycle')
+    except ValueError as error:
+        assert 'fixed saved road differs' in str(error), str(error)
+    else:
+        raise AssertionError('Changed fixed saved road accepted')
+    (ride / 'road.xodr').unlink()
+    try:
+        audit(walk, ride, 'electric_bicycle')
+    except ValueError as error:
+        assert 'saved road source missing' in str(error), str(error)
+    else:
+        raise AssertionError('Missing paired saved road accepted')
+    walk, _ = fixture('electric_bicycle', 'walk_cycle')
+    ride, _ = fixture('electric_bicycle', 'mounted_sidewalk')
     config_path = ride / 'config.json'
     config = json.loads(config_path.read_text())
     config['cameras'][0]['width'] = 64
@@ -94,6 +111,8 @@ def main():
     return {'passed': True, 'fixture_kind': 'synthetic_native_sample',
             'comparison_ids': reports, 'negative_cross_class': True,
             'negative_changed_fixed_sign': True,
+            'negative_changed_saved_road': True,
+            'negative_missing_paired_road': True,
             'negative_changed_camera_policy': True,
             'negative_matched_wrong_scope': True,
             'negative_matched_wrong_camera_plan': True,

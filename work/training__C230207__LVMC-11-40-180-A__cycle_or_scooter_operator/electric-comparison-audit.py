@@ -1,5 +1,6 @@
 """Independent electric walking/riding source comparison, before physical review."""
 import argparse
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -61,6 +62,13 @@ def audit(walk_attempt, ride_attempt, machine_class):
                   for root in (walk_attempt, ride_attempt)]
     if provenance[0].get('diagnostic_fixture') != provenance[1].get('diagnostic_fixture'):
         raise ValueError('Electric comparison original and diagnostic sources mixed')
+    road_paths = [root / 'road.xodr' for root in (walk_attempt, ride_attempt)]
+    if provenance[0].get('diagnostic_fixture') is False or any(path.exists() for path in road_paths):
+        if not all(path.is_file() for path in road_paths):
+            raise ValueError('Electric comparison saved road source missing')
+        road_hashes = [hashlib.sha256(path.read_bytes()).hexdigest() for path in road_paths]
+        if road_hashes[0] != road_hashes[1]:
+            raise ValueError('Electric comparison fixed saved road differs')
     for key in ('law_id', 'cell_id', 'actor', 'rate_hz', 'duration_s',
                 'cameras', 'requested_speed_mps', 'cycle_start_x_m'):
         if walk_config.get(key) != ride_config.get(key):
@@ -76,6 +84,7 @@ def audit(walk_attempt, ride_attempt, machine_class):
             'fixed_review_sha256': walk_binding['review_sha256'],
             'fixed_review_source_sha256': walk_binding['review_source_sha256'],
             'fixed_native_context_checked': True,
+            'fixed_saved_road_checked': all(path.is_file() for path in road_paths),
             'fixed_capture_policy_checked': True,
             'exact_authored_case_plan_checked': True,
             'diagnostic_fixture': provenance[0]['diagnostic_fixture'],

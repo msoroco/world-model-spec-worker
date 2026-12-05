@@ -18,7 +18,7 @@
     "conditional_electric_compat_tests_log": "conditional-electric-compat-tests.log",
     "conditional_electric_compat_tests_log_sha256": "008511df82507abd3e363b06d7d39df94424e3c78890b5003a49838ab8b0999f",
     "conditional_electric_delivery_audit": "electric_delivery_audit.py",
-    "conditional_electric_delivery_audit_sha256": "e216d0367502eb47cc49f0c80bb47a4e5d20137d71e8c9b998fe865d6d56ab76",
+    "conditional_electric_delivery_audit_sha256": "02bf6a69f20e78af8d7376a54881388de477117947fb50a62d15146814c220b1",
     "conditional_electric_delivery_test_sha256": "8095144a661cc8a3b35954ec1357ee8f2f306b86ac66fb52178e9612cf392ed7",
     "conditional_electric_diagnostic_builder": "build-electric-diagnostic.py",
     "conditional_electric_diagnostic_builder_sha256": "835b0d4b6674de7ed301f14ee1160ce61ccf338e16bc1973cca7b85e3c02bdb7",
@@ -88,7 +88,7 @@
     "exact_scoped_strict_exit_code": 1,
     "exact_scoped_strict_reason": "Preparation acceptance failed: partial/missing packages remain; original electric asset and independent class/type/power sources absent, six alternatives unselected",
     "execution_manifest": "execution-manifest.json",
-    "execution_manifest_sha256": "66d138da603449c61d8a606c45b836c4b834a9b1c24761ffb02d24a7f635c636",
+    "execution_manifest_sha256": "1f95bdbb400264046f810dc5f45c7f43981cfec4786ad94cef63adae6b49cf66",
     "fallback_diagnostic_proof": "fallback-diagnostic-proof.json",
     "fallback_diagnostic_proof_sha256": "5943afd455b972d2beb2a45218d2d76ae192729438372e781c5eaae17523698d",
     "native_draft_proof": "native-draft-proof.json",
@@ -234,7 +234,30 @@
       "source_meter": "native/measure_sidewalk.py",
       "reported_measurements": "exact_match_required",
       "tampered_timing_test": "rejected",
-      "status": "cpu_test_passed; original captures pending"
+      "status": "cpu_test_passed; original captures pending",
+      "test_sha256": "ed5f174064f006aed0b262b3115a15134422f80022298ffe85f2ffdacfa488c5"
+    },
+    "electric_individual_meter_binding": {
+      "audit": "electric_delivery_audit.py",
+      "audit_sha256": "02bf6a69f20e78af8d7376a54881388de477117947fb50a62d15146814c220b1",
+      "test": "tests/test_original_comparison_branch.py",
+      "test_sha256": "ed5f174064f006aed0b262b3115a15134422f80022298ffe85f2ffdacfa488c5",
+      "log": "electric-individual-meter-tests.log",
+      "log_sha256": "17d92d30a42f5abeb8b45122083ae3a7bf07b7984ac8d9cbc8240457ebe0ded6",
+      "test_count": 97,
+      "scoped_static_passed": true,
+      "scoped_strict_passed": false
+    },
+    "selected_individual_meter_binding": {
+      "audit": "delivery_audit.py",
+      "audit_sha256": "7297961f6317e124e8744d2c3581d88ea186dfc4df931c54924318f876014aba",
+      "test": "tests/test_original_comparison_branch.py",
+      "test_sha256": "ed5f174064f006aed0b262b3115a15134422f80022298ffe85f2ffdacfa488c5",
+      "log": "selected-individual-meter-tests.log",
+      "log_sha256": "2b345cf8dd3552d8968dddd0804237399ca9e3b71df0e10084fdac881970cb89",
+      "test_count": 97,
+      "scoped_static_passed": true,
+      "scoped_strict_passed": false
     }
   },
   "first_gpu_delivery_command": "PYTHONPATH=runtime/scenario_pipeline .venv-cpu/bin/python -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db $DB --assignment training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator --case training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator__probe_a --run $RUN --job $JOB_ID --python $CARLA_PYTHON --host $CARLA_HOST --port $CARLA_PORT",
@@ -763,6 +786,18 @@
       "exit_code": 0,
       "log": "electric-microphone-tone-tests.log",
       "sha256": "8bed4bb0f9e03225eefda3e5d5a9dbae10238afd4878c08e7a5f7f9dab697476"
+    },
+    {
+      "command": "PYTHONPATH=work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator:work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/native .venv-cpu/bin/python -B -m unittest discover -s work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/tests -q",
+      "exit_code": 0,
+      "log": "electric-individual-meter-tests.log",
+      "sha256": "17d92d30a42f5abeb8b45122083ae3a7bf07b7984ac8d9cbc8240457ebe0ded6"
+    },
+    {
+      "command": "PYTHONPATH=work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator:work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/native .venv-cpu/bin/python -B -m unittest discover -s work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/tests -q",
+      "exit_code": 0,
+      "log": "selected-individual-meter-tests.log",
+      "sha256": "2b345cf8dd3552d8968dddd0804237399ca9e3b71df0e10084fdac881970cb89"
     }
   ],
   "conditional_electric_fallbacks": {
@@ -1352,7 +1387,7 @@
   },
   "selected_meter_cpu_proof": {
     "path": "selected-meter-proof.json",
-    "sha256": "e45f55533c07dde00df4a87f1c29388daf575ecbccbada50c4010b3dfc852065",
+    "sha256": "0e28889969d76fcee2e90fddbeda3f0f92fb8418ba0349b45e7dd39065492fda",
     "cases_checked": 12,
     "passed": true
   },

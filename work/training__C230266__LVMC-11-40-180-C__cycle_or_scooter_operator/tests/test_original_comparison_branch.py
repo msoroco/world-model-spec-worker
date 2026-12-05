@@ -1,9 +1,14 @@
 """Original comparisons reject a swapped case or contradictory request."""
 import copy
+import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest import mock
 
+import electric_delivery_audit
+from delivery_audit import check_saved_measurements
 from original_comparison_audit import AID, compare, verify_measured_values
 from measure_sidewalk import measure
 from test_saved import write_fixture
@@ -38,6 +43,41 @@ def attempt(suffix, signal, pause):
 
 
 class OriginalComparisonBranchTests(unittest.TestCase):
+    def test_individual_selected_receipt_recomputes_saved_meter(self):
+        scratch = Path(__file__).resolve().parents[3] / '.runtime-work'
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            root = Path(folder)
+            write_fixture(root)
+            reported = measure(root)
+            self.assertEqual(check_saved_measurements(root, reported), reported)
+            changed = copy.deepcopy(reported)
+            changed['first_footprint_overlap_frame'] = 1
+            with self.assertRaisesRegex(ValueError, 'differ from saved sources'):
+                check_saved_measurements(root, changed)
+
+    def test_individual_electric_receipt_recomputes_saved_meter(self):
+        scratch = Path(__file__).resolve().parents[3] / '.runtime-work'
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            root = Path(folder)
+            write_fixture(root)
+            measured = measure(root)
+            result = {'measured_values': measured}
+            (root / 'result.json').write_text(json.dumps(result) + '\n')
+            args = SimpleNamespace(attempt=str(root), case='source-shaped-test',
+                                   review='unused', output=str(root / 'audit.json'))
+            with mock.patch.object(electric_delivery_audit, 'validate', return_value={}), \
+                    mock.patch.object(electric_delivery_audit, 'base_audit',
+                                      return_value={'passed': True,
+                                                    'auditor_sha256': 'source-shaped-test'}):
+                self.assertTrue(electric_delivery_audit.audit(args)['passed'])
+                changed = copy.deepcopy(result)
+                changed['measured_values']['first_footprint_overlap_frame'] = 1
+                (root / 'result.json').write_text(json.dumps(changed) + '\n')
+                with self.assertRaisesRegex(ValueError, 'differ from saved sources'):
+                    electric_delivery_audit.audit(args)
+
     def test_reported_measurements_are_recomputed_from_sources(self):
         scratch = Path(__file__).resolve().parents[3] / '.runtime-work'
         scratch.mkdir(exist_ok=True)

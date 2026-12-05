@@ -14,6 +14,7 @@ import struct
 import xml.etree.ElementTree as ET
 
 from delivery_audit import audit as base_audit, sha, source
+from original_comparison_audit import verify_measured_values
 from native.audio_source import RATE, load_pcm, validate_source as validate_microphone_source
 
 HERE = Path(__file__).resolve().parent
@@ -684,6 +685,8 @@ def validate(attempt, case, review_name):
 
 def audit(args):
     binding = validate(args.attempt, args.case, args.review)
+    result = json.loads(source(Path(args.attempt).resolve(), 'result.json').read_text())
+    verify_measured_values(args.attempt, result.get('measured_values'))
     proof = base_audit(args)
     proof['base_auditor_sha256'] = proof['auditor_sha256']
     proof['auditor_sha256'] = sha(Path(__file__).resolve())
