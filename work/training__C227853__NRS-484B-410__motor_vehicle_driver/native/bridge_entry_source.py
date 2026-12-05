@@ -149,11 +149,15 @@ def verify_review(raw_review, bridged):
     review = json.loads(raw_review)
     case = review.get('case_id')
     hashes = review.get('source_sha256')
-    require(isinstance(case, str) and case.startswith(
-        'training__C177626__NRS-484B-260__motor_vehicle_driver__') and
-        isinstance(hashes, dict) and
-        hashes.get('private-entry-actors.jsonl') == bridged['actor_source_sha256'] and
-        hashes.get('video_frames.jsonl') == bridged['frame_map_source_sha256'],
+    frame_name = None
+    if isinstance(case, str):
+        if case.startswith('training__C177626__NRS-484B-260__motor_vehicle_driver__'):
+            frame_name = 'video_frames.jsonl'
+        elif case.startswith('training__C177626__NRS-484B-410__motor_vehicle_driver__'):
+            frame_name = 'entry-camera-frames.jsonl'
+    require(frame_name is not None and isinstance(hashes, dict) and
+            hashes.get('private-entry-actors.jsonl') == bridged['actor_source_sha256'] and
+            hashes.get(frame_name) == bridged['frame_map_source_sha256'],
         'Original private-entry source review does not bind actor and frame map')
     return {'source_case_id': case, 'source_review_sha256': digest(raw_review)}
 
