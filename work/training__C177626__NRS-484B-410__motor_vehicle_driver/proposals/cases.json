@@ -2,7 +2,120 @@
   "cell_id": "C177626",
   "actor": "motor_vehicle_driver",
   "status": "draft",
-  "sweep_specs": [],
+  "sweep_specs": [
+    {
+      "sweep_id": "c177626_entry_traffic_safety",
+      "target_law_id": "NRS-484B-410",
+      "judgment_refs": [
+        {
+          "phrase": "with safety",
+          "note": "No legal gap, TTC or braking cutoff is supplied by the section."
+        }
+      ],
+      "rationale": "Two original traffic starting positions for private-way entry; legal safety remains independently reviewed",
+      "status": "complete",
+      "mode": "one_dimensional",
+      "axes": [
+        {
+          "variable": "initial_approaching_traffic_position",
+          "observable": "initial_approaching_traffic_position",
+          "unit": "m",
+          "min": -110.0,
+          "max": -45.0,
+          "spacing": 65.0,
+          "range_rationale": "Two authored traffic positions span ample and close observed gaps",
+          "spacing_rationale": "Two endpoints correspond to the selected pair; no legal safety cutoff",
+          "feasibility_evidence": "Eight pinned offline and public compatibility receipts; original Native observation pending",
+          "measurement": {
+            "method": "first original traffic actor x position readback",
+            "time_window": "first joined frame",
+            "statistic": "first"
+          }
+        }
+      ],
+      "landmarks": [],
+      "variable_assignments": {
+        "initial_approaching_traffic_position": {
+          "kind": "world_setup",
+          "value": -110.0
+        }
+      },
+      "recording_description": {
+        "channels": [
+          {
+            "name": "ego_initial_status",
+            "unit": "structured",
+            "sampling_rate_hz": 20,
+            "method": "original source joined entry observation",
+            "time_window": "600 original Native frames",
+            "reference_frame": "reviewed private way and public-highway boundary",
+            "uncertainty": "50 ms sampling; original road-status and safety review pending",
+            "source": "channels/ego_initial_status.jsonl"
+          },
+          {
+            "name": "highway_boundary",
+            "unit": "structured",
+            "sampling_rate_hz": 20,
+            "method": "original source joined entry observation",
+            "time_window": "600 original Native frames",
+            "reference_frame": "reviewed private way and public-highway boundary",
+            "uncertainty": "50 ms sampling; original road-status and safety review pending",
+            "source": "channels/highway_boundary.jsonl"
+          },
+          {
+            "name": "approaching_traffic",
+            "unit": "structured",
+            "sampling_rate_hz": 20,
+            "method": "original source joined entry observation",
+            "time_window": "600 original Native frames",
+            "reference_frame": "reviewed private way and public-highway boundary",
+            "uncertainty": "50 ms sampling; original road-status and safety review pending",
+            "source": "channels/approaching_traffic.jsonl"
+          },
+          {
+            "name": "pre_movement_review",
+            "unit": "structured",
+            "sampling_rate_hz": 20,
+            "method": "original source joined entry observation",
+            "time_window": "600 original Native frames",
+            "reference_frame": "reviewed private way and public-highway boundary",
+            "uncertainty": "50 ms sampling; original road-status and safety review pending",
+            "source": "channels/pre_movement_review.jsonl"
+          },
+          {
+            "name": "ego_entry_trajectory",
+            "unit": "structured",
+            "sampling_rate_hz": 20,
+            "method": "original source joined entry observation",
+            "time_window": "600 original Native frames",
+            "reference_frame": "reviewed private way and public-highway boundary",
+            "uncertainty": "50 ms sampling; original road-status and safety review pending",
+            "source": "channels/ego_entry_trajectory.jsonl"
+          },
+          {
+            "name": "four_camera_join",
+            "unit": "structured",
+            "sampling_rate_hz": 20,
+            "method": "original source joined entry observation",
+            "time_window": "600 original Native frames",
+            "reference_frame": "reviewed private way and public-highway boundary",
+            "uncertainty": "50 ms sampling; original road-status and safety review pending",
+            "source": "channels/four_camera_join.jsonl"
+          }
+        ],
+        "context_inputs": [],
+        "limitations": [
+          "Authored geometry and synthetic CPU evidence do not establish Nevada highway status, Native motion or legal safety."
+        ]
+      },
+      "spec_version": "db23e1efc6cca3a870ff6ba0433999c034836d59e6f77c3fc2aa13858db11a4f",
+      "planned_case_count": 2,
+      "selection_order": [
+        "training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap",
+        "training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap"
+      ]
+    }
+  ],
   "sweeps_expanded": true,
   "cases": [
     {
@@ -10,7 +123,12 @@
       "target_law_id": null,
       "target_type": "baseline",
       "rationale": "Record the authored private-way and highway setting before selecting an entry-gap probe.",
-      "variable_assignments": {},
+      "variable_assignments": {
+        "initial_approaching_traffic_position": {
+          "kind": "world_setup",
+          "value": -110.0
+        }
+      },
       "unresolved_judgment_calls": [
         "Nevada public highway",
         "with safety"
@@ -90,9 +208,9 @@
       "target_type": "boundary_probe",
       "rationale": "Request a measured entry under the ample_observed_gap traffic origin; the legal safety conclusion remains source review.",
       "variable_assignments": {
-        "traffic_origin": {
+        "initial_approaching_traffic_position": {
           "kind": "world_setup",
-          "value": "ample_observed_gap"
+          "value": -110.0
         }
       },
       "unresolved_judgment_calls": [
@@ -101,10 +219,10 @@
       ],
       "paired_probe_id": "entry_observed_gap_pair",
       "deliberate_differences": [
-        "traffic_origin"
+        "initial_approaching_traffic_position"
       ],
       "probe": {
-        "primary_variable": "measured entry event and observed traffic gap",
+        "primary_variable": "initial_approaching_traffic_position",
         "comparison_or_standard": "separate independent pre-movement safety review",
         "target_value_or_branch": "ample_observed_gap"
       },
@@ -175,7 +293,13 @@
         "limitations": [
           "Authored geometry and synthetic CPU evidence do not establish Nevada highway status, Native motion or legal safety."
         ]
-      }
+      },
+      "sweep_id": "c177626_entry_traffic_safety",
+      "sweep_point": {
+        "initial_approaching_traffic_position": -110.0
+      },
+      "selection_rank": 0,
+      "sweep_spec_version": "db23e1efc6cca3a870ff6ba0433999c034836d59e6f77c3fc2aa13858db11a4f"
     },
     {
       "case_id": "training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap",
@@ -183,9 +307,9 @@
       "target_type": "boundary_probe",
       "rationale": "Request a measured entry under the close_observed_gap traffic origin; the legal safety conclusion remains source review.",
       "variable_assignments": {
-        "traffic_origin": {
+        "initial_approaching_traffic_position": {
           "kind": "world_setup",
-          "value": "close_observed_gap"
+          "value": -45.0
         }
       },
       "unresolved_judgment_calls": [
@@ -194,10 +318,10 @@
       ],
       "paired_probe_id": "entry_observed_gap_pair",
       "deliberate_differences": [
-        "traffic_origin"
+        "initial_approaching_traffic_position"
       ],
       "probe": {
-        "primary_variable": "measured entry event and observed traffic gap",
+        "primary_variable": "initial_approaching_traffic_position",
         "comparison_or_standard": "separate independent pre-movement safety review",
         "target_value_or_branch": "close_observed_gap"
       },
@@ -268,7 +392,13 @@
         "limitations": [
           "Authored geometry and synthetic CPU evidence do not establish Nevada highway status, Native motion or legal safety."
         ]
-      }
+      },
+      "sweep_id": "c177626_entry_traffic_safety",
+      "sweep_point": {
+        "initial_approaching_traffic_position": -45.0
+      },
+      "selection_rank": 1,
+      "sweep_spec_version": "db23e1efc6cca3a870ff6ba0433999c034836d59e6f77c3fc2aa13858db11a4f"
     }
   ]
 }

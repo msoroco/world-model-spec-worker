@@ -1,0 +1,588 @@
+{
+  "format": "worker-execution-manifest",
+  "assignment_id": "training__C177626__NRS-484B-410__motor_vehicle_driver",
+  "runtime_manifest_sha256": "c29d825006b7fc21c92013810d0089bf2866084eb953cecbe3bc62443830b5fc",
+  "status": "selected_cpu_preparation",
+  "cases": [
+    {
+      "case_id": "training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap",
+      "kind": "delivery",
+      "candidate_risk": {
+        "status": "physical",
+        "reason": "Original roadway designation, source cameras, vehicle path and independent safety review pending."
+      },
+      "candidates": [
+        {
+          "id": "fallback1",
+          "construction": "draft-exact/ample_observed_gap/fallback1/construction.json",
+          "construction_sha256": "6df7af904c4a06c80ca96e14a5313080452bf6cde6454881cddfc72fa5614536",
+          "trigger": {
+            "source": "original trace.jsonl, actor-poses.jsonl and source videos",
+            "failure_condition": "Original ego footprint deviates from authored approach route before boundary crossing.",
+            "metric": "source-measured ego path lateral tracking error and oscillation"
+          },
+          "changed_knobs": [
+            "steering_gain 0.10 to 0.07"
+          ],
+          "offline": {
+            "exit_code": 0,
+            "construction_sha256": "6df7af904c4a06c80ca96e14a5313080452bf6cde6454881cddfc72fa5614536",
+            "command": "runtime.py offline --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --candidate fallback1",
+            "log": "proofs/ample_observed_gap/fallback1-offline.log",
+            "log_sha256": "ae5776ba94e3b8f18e689e643bd43573dd45f747f02f62661649f1fdbee72643"
+          },
+          "compatibility": {
+            "receipt": "proofs/ample_observed_gap/fallback1-compatibility.json",
+            "sha256": "0b07a15b4d0e80f0d4f8f64faebea1331332a9e5f296000e4579cd706d44ea5b",
+            "log": "proofs/ample_observed_gap/fallback1-compatibility-analysis.log",
+            "negative_log": "proofs/ample_observed_gap/fallback1-negative-analysis.log"
+          }
+        },
+        {
+          "id": "fallback2",
+          "construction": "draft-exact/ample_observed_gap/fallback2/construction.json",
+          "construction_sha256": "da02bc74f6e8c07eab148c3e063fc30ad36b56dfb4b26accf379fb2b08b66e6b",
+          "trigger": {
+            "source": "original trace.jsonl, actor-poses.jsonl and source videos",
+            "failure_condition": "Original entry speed or braking response prevents a stable reviewed pre-movement safety window.",
+            "metric": "original entry speed and pre-movement braking stability"
+          },
+          "changed_knobs": [
+            "entry_speed_scale 1.00 to 0.85"
+          ],
+          "offline": {
+            "exit_code": 0,
+            "construction_sha256": "da02bc74f6e8c07eab148c3e063fc30ad36b56dfb4b26accf379fb2b08b66e6b",
+            "command": "runtime.py offline --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --candidate fallback2",
+            "log": "proofs/ample_observed_gap/fallback2-offline.log",
+            "log_sha256": "4457b90385ad4ca3b497d3b5ff4d8566eb8b4ebe48d710e5686c27d58441ce41"
+          },
+          "compatibility": {
+            "receipt": "proofs/ample_observed_gap/fallback2-compatibility.json",
+            "sha256": "7347e697ff66b8c55bd993d48adc00886be0163176eb96c94fbd9aa20280d7b9",
+            "log": "proofs/ample_observed_gap/fallback2-compatibility-analysis.log",
+            "negative_log": "proofs/ample_observed_gap/fallback2-negative-analysis.log"
+          }
+        },
+        {
+          "id": "fallback3",
+          "construction": "draft-exact/ample_observed_gap/fallback3/construction.json",
+          "construction_sha256": "0cee0fc6922c8757bc5d7d1619ede164486e30772842a628f869a2b754a00537",
+          "trigger": {
+            "source": "original trace.jsonl, actor-poses.jsonl and source videos",
+            "failure_condition": "Original highway boundary or approaching traffic is outside overview/reference camera coverage.",
+            "metric": "source-measured four-camera visibility of cited highway boundary and approaching traffic"
+          },
+          "changed_knobs": [
+            "survey_offset_x_m 0.0 to 2.0"
+          ],
+          "offline": {
+            "exit_code": 0,
+            "construction_sha256": "0cee0fc6922c8757bc5d7d1619ede164486e30772842a628f869a2b754a00537",
+            "command": "runtime.py offline --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --candidate fallback3",
+            "log": "proofs/ample_observed_gap/fallback3-offline.log",
+            "log_sha256": "40a2d848707967589f56d5bd387bcbfcbdd889a999b3a40e6403e8f1087e4cf4"
+          },
+          "compatibility": {
+            "receipt": "proofs/ample_observed_gap/fallback3-compatibility.json",
+            "sha256": "13effe91539a8c2ac05ffb25f9147dd8bba2f14116712bce24abb77728291d34",
+            "log": "proofs/ample_observed_gap/fallback3-compatibility-analysis.log",
+            "negative_log": "proofs/ample_observed_gap/fallback3-negative-analysis.log"
+          }
+        }
+      ],
+      "measurement_contract": "draft-exact/ample_observed_gap/measurement-contract.json",
+      "measurement_procedure": {
+        "entrypoint": "native/finalize.py"
+      },
+      "fixture_recipe": "work/training__C177626__NRS-484B-410__motor_vehicle_driver/diagnostic-ample_observed_gap-recipe.json",
+      "native_handoff": {
+        "python_env_var": "CARLA_PYTHON",
+        "host_env_var": "CARLA_HOST",
+        "port_env_var": "CARLA_PORT"
+      },
+      "construction": "draft-exact/ample_observed_gap/primary/construction.json",
+      "construction_sha256": "2d127771068e4db91fbef4a8ef90ae0568c0636cb6d4aae16984ffeabb1cae17",
+      "offline": {
+        "exit_code": 0,
+        "construction_sha256": "2d127771068e4db91fbef4a8ef90ae0568c0636cb6d4aae16984ffeabb1cae17",
+        "command": "runtime.py offline --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --candidate primary",
+        "log": "proofs/ample_observed_gap/primary-offline.log",
+        "log_sha256": "07e24178c089b9b54d26d734f7a5813eb1cc38b7e045868c78c447044624e9c0"
+      },
+      "compatibility": {
+        "receipt": "proofs/ample_observed_gap/primary-compatibility.json",
+        "sha256": "b59e64c9f1a3d96c55b7b0850fce3677d3376b4b8d275b50497d387273d631e4",
+        "log": "proofs/ample_observed_gap/primary-compatibility-analysis.log",
+        "negative_log": "proofs/ample_observed_gap/primary-negative-analysis.log"
+      },
+      "negative": {
+        "log": "proofs/ample_observed_gap/primary-negative-analysis.log",
+        "log_sha256": "59f4a2293e45ab01c6bab7af6c427dfbb131a4a2ed88dbaf4ec8270e2c79d669"
+      },
+      "physical_preparation": {
+        "receipt": "proofs/ample_observed_gap/physical-preparation.json",
+        "sha256": "92b8fc879a1b695e4a54a79632eaf7b6af37540b8ec60e862bf5162a4f20aaff"
+      },
+      "delivery_acceptance": {
+        "case_id": "training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap",
+        "sets": [
+          "full-train"
+        ],
+        "checks": [
+          "native_source",
+          "all_participants",
+          "time_join",
+          "full_video_decode",
+          "actual_pixels",
+          "physical_completion"
+        ],
+        "script": "native/delivery_audit.py",
+        "script_sha256": "1a6d43bf84bc705ee29163d130e1d738b520dafa69659a5342c44d37259ad87f",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C177626__NRS-484B-410__motor_vehicle_driver/native/delivery_audit.py --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c177626-dec04/compat-ample_observed_gap-primary --analysis-report /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c177626-dec04/compat-ample_observed_gap-primary/analysis-report.json",
+        "test_exit_code": 0,
+        "test_log": "proofs/ample_observed_gap/delivery-positive.log",
+        "test_log_sha256": "01a6883ac4de3b740d1da600133bd66fd8ff5d45cd120b1b35fc2b678e93a381",
+        "negative_command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C177626__NRS-484B-410__motor_vehicle_driver/native/delivery_audit.py --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c177626-dec04/compat-ample_observed_gap-primary --analysis-report /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c177626-dec04/delivery-altered-ample_observed_gap.json",
+        "negative_exit_code": 1,
+        "negative_expected_error": "Entry audit measured event differs",
+        "negative_log": "proofs/ample_observed_gap/delivery-negative.log",
+        "negative_log_sha256": "7e24c8fa18e3c736ca7f439f6de93ed1b293f00175c62bb6c0b56f055d8397bf"
+      },
+      "post_capture": {
+        "recorded_only": true,
+        "command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C177626__NRS-484B-410__motor_vehicle_driver/execution-manifest.json --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --attempt \"$ATTEMPT\" --output \"$SAVED_OUTPUT\" --library runtime/library --validator \"$LEAN_DECODER\" --owner-release-receipt \"$OWNER_RELEASE\"",
+        "feedback_command": "cat \"$SAVED_OUTPUT\"/v*/processing.json",
+        "test_exit_code": 0,
+        "test_log": "proofs/ample_observed_gap/primary-saved.log",
+        "test_log_sha256": "edd9f316b058c66dfa38126bf4729cdb6458850634fdaa8fab638c865399ded9"
+      },
+      "acquisition": {
+        "ego_initial_status": {
+          "entrypoint": "native/finalize.py",
+          "method": "Source-bound original actor, camera, cited boundary and independent pre-movement review join; diagnostic evidence remains synthetic until Native capture",
+          "evidence": [
+            "private-entry-actors.jsonl",
+            "entry-camera-frames.jsonl",
+            "private-entry-review.json",
+            "entry-boundary-manifest.json",
+            "private-origin-source.txt",
+            "public-highway-source.txt",
+            "boundary.json",
+            "pre-movement-review.json",
+            "trace.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv"
+          ]
+        },
+        "highway_boundary": {
+          "entrypoint": "native/finalize.py",
+          "method": "Source-bound original actor, camera, cited boundary and independent pre-movement review join; diagnostic evidence remains synthetic until Native capture",
+          "evidence": [
+            "private-entry-actors.jsonl",
+            "entry-camera-frames.jsonl",
+            "private-entry-review.json",
+            "entry-boundary-manifest.json",
+            "private-origin-source.txt",
+            "public-highway-source.txt",
+            "boundary.json",
+            "pre-movement-review.json",
+            "trace.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv"
+          ]
+        },
+        "approaching_traffic": {
+          "entrypoint": "native/finalize.py",
+          "method": "Source-bound original actor, camera, cited boundary and independent pre-movement review join; diagnostic evidence remains synthetic until Native capture",
+          "evidence": [
+            "private-entry-actors.jsonl",
+            "entry-camera-frames.jsonl",
+            "private-entry-review.json",
+            "entry-boundary-manifest.json",
+            "private-origin-source.txt",
+            "public-highway-source.txt",
+            "boundary.json",
+            "pre-movement-review.json",
+            "trace.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv"
+          ]
+        },
+        "pre_movement_review": {
+          "entrypoint": "native/finalize.py",
+          "method": "Source-bound original actor, camera, cited boundary and independent pre-movement review join; diagnostic evidence remains synthetic until Native capture",
+          "evidence": [
+            "private-entry-actors.jsonl",
+            "entry-camera-frames.jsonl",
+            "private-entry-review.json",
+            "entry-boundary-manifest.json",
+            "private-origin-source.txt",
+            "public-highway-source.txt",
+            "boundary.json",
+            "pre-movement-review.json",
+            "trace.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv"
+          ]
+        },
+        "ego_entry_trajectory": {
+          "entrypoint": "native/finalize.py",
+          "method": "Source-bound original actor, camera, cited boundary and independent pre-movement review join; diagnostic evidence remains synthetic until Native capture",
+          "evidence": [
+            "private-entry-actors.jsonl",
+            "entry-camera-frames.jsonl",
+            "private-entry-review.json",
+            "entry-boundary-manifest.json",
+            "private-origin-source.txt",
+            "public-highway-source.txt",
+            "boundary.json",
+            "pre-movement-review.json",
+            "trace.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv"
+          ]
+        },
+        "four_camera_join": {
+          "entrypoint": "native/finalize.py",
+          "method": "Source-bound original actor, camera, cited boundary and independent pre-movement review join; diagnostic evidence remains synthetic until Native capture",
+          "evidence": [
+            "private-entry-actors.jsonl",
+            "entry-camera-frames.jsonl",
+            "private-entry-review.json",
+            "entry-boundary-manifest.json",
+            "private-origin-source.txt",
+            "public-highway-source.txt",
+            "boundary.json",
+            "pre-movement-review.json",
+            "trace.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv"
+          ]
+        }
+      },
+      "gpu_commands": {
+        "prepare_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C177626__NRS-484B-410__motor_vehicle_driver --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap",
+        "execute_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C177626__NRS-484B-410__motor_vehicle_driver --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --run \"$RUN\" --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\"",
+        "accept_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange accept-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C177626__NRS-484B-410__motor_vehicle_driver --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --run \"$RUN\" --job \"$JOB_ID\" --attempt \"$ATTEMPT_ID\" --audit \"$DELIVERY_AUDIT\" --review-archive \"$REVIEW_ARCHIVE\"",
+        "capture_command": ".venv-cpu/bin/python runtime.py capture --manifest work/training__C177626__NRS-484B-410__motor_vehicle_driver/execution-manifest.json --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --output \"$ATTEMPT_DIR\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\" --python \"$CARLA_PYTHON\"",
+        "postprocessing_command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C177626__NRS-484B-410__motor_vehicle_driver/execution-manifest.json --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --attempt \"$ATTEMPT_DIR\" --output \"$PROCESSED_DIR\" --library runtime/library --validator \"$LEAN_VALIDATOR\" --owner-release-receipt \"$OWNER_RELEASE_RECEIPT\"",
+        "owner_release_command": "CASE_ID=training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap .venv-cpu/bin/python runtime.py owner-released --attempt \"$ATTEMPT_DIR\" --receipt \"$OWNER_RELEASE_RECEIPT\" --acknowledge-owner-released",
+        "additional_source_audit_command": ".venv-cpu/bin/python work/training__C177626__NRS-484B-410__motor_vehicle_driver/native/delivery_audit.py --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --attempt \"$ANALYSIS_DIR\" --analysis-report \"$ANALYSIS_REPORT\" --output \"$DELIVERY_AUDIT\"",
+        "candidate_commands": {
+          "fallback1": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C177626__NRS-484B-410__motor_vehicle_driver --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --candidate fallback1",
+          "fallback2": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C177626__NRS-484B-410__motor_vehicle_driver --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --candidate fallback2",
+          "fallback3": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C177626__NRS-484B-410__motor_vehicle_driver --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --candidate fallback3"
+        }
+      }
+    },
+    {
+      "case_id": "training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap",
+      "kind": "delivery",
+      "candidate_risk": {
+        "status": "physical",
+        "reason": "Original roadway designation, source cameras, vehicle path and independent safety review pending."
+      },
+      "candidates": [
+        {
+          "id": "fallback1",
+          "construction": "draft-exact/close_observed_gap/fallback1/construction.json",
+          "construction_sha256": "24ca353d16486f404e73ece3e203fcb11d5e082ce920549c56f39e5ad2006583",
+          "trigger": {
+            "source": "original trace.jsonl, actor-poses.jsonl and source videos",
+            "failure_condition": "Original ego footprint deviates from authored approach route before boundary crossing.",
+            "metric": "source-measured ego path lateral tracking error and oscillation"
+          },
+          "changed_knobs": [
+            "steering_gain 0.10 to 0.07"
+          ],
+          "offline": {
+            "exit_code": 0,
+            "construction_sha256": "24ca353d16486f404e73ece3e203fcb11d5e082ce920549c56f39e5ad2006583",
+            "command": "runtime.py offline --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --candidate fallback1",
+            "log": "proofs/close_observed_gap/fallback1-offline.log",
+            "log_sha256": "4e8c91ce79f8d42d867b525f33a88a4cb14aa543b60b119826dc2fe331ff1418"
+          },
+          "compatibility": {
+            "receipt": "proofs/close_observed_gap/fallback1-compatibility.json",
+            "sha256": "f5ebb9eb7b925dec7e269dc8ba82195dc8bef4d075bc7ae1b111231ca84e0224",
+            "log": "proofs/close_observed_gap/fallback1-compatibility-analysis.log",
+            "negative_log": "proofs/close_observed_gap/fallback1-negative-analysis.log"
+          }
+        },
+        {
+          "id": "fallback2",
+          "construction": "draft-exact/close_observed_gap/fallback2/construction.json",
+          "construction_sha256": "0a1496f0f89af9c31faa6e9e04632678cb88ea3357f454c3ed2b491eeee1e6b2",
+          "trigger": {
+            "source": "original trace.jsonl, actor-poses.jsonl and source videos",
+            "failure_condition": "Original entry speed or braking response prevents a stable reviewed pre-movement safety window.",
+            "metric": "original entry speed and pre-movement braking stability"
+          },
+          "changed_knobs": [
+            "entry_speed_scale 1.00 to 0.85"
+          ],
+          "offline": {
+            "exit_code": 0,
+            "construction_sha256": "0a1496f0f89af9c31faa6e9e04632678cb88ea3357f454c3ed2b491eeee1e6b2",
+            "command": "runtime.py offline --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --candidate fallback2",
+            "log": "proofs/close_observed_gap/fallback2-offline.log",
+            "log_sha256": "ce4b6748d912007b141ecd122f41db0a906329c7ca75a06b6c9ede2d0202c742"
+          },
+          "compatibility": {
+            "receipt": "proofs/close_observed_gap/fallback2-compatibility.json",
+            "sha256": "07d337e4daa109b504e28cafb0556adbbd575b0b024bc16da62ae32f6c636834",
+            "log": "proofs/close_observed_gap/fallback2-compatibility-analysis.log",
+            "negative_log": "proofs/close_observed_gap/fallback2-negative-analysis.log"
+          }
+        },
+        {
+          "id": "fallback3",
+          "construction": "draft-exact/close_observed_gap/fallback3/construction.json",
+          "construction_sha256": "454e2ba3605703fadcc28dc55784f47056aa5e137aa185e82e6d9cd7469a7dd9",
+          "trigger": {
+            "source": "original trace.jsonl, actor-poses.jsonl and source videos",
+            "failure_condition": "Original highway boundary or approaching traffic is outside overview/reference camera coverage.",
+            "metric": "source-measured four-camera visibility of cited highway boundary and approaching traffic"
+          },
+          "changed_knobs": [
+            "survey_offset_x_m 0.0 to 2.0"
+          ],
+          "offline": {
+            "exit_code": 0,
+            "construction_sha256": "454e2ba3605703fadcc28dc55784f47056aa5e137aa185e82e6d9cd7469a7dd9",
+            "command": "runtime.py offline --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --candidate fallback3",
+            "log": "proofs/close_observed_gap/fallback3-offline.log",
+            "log_sha256": "9d1ba5392a275a26dc5216de48321494d7e7be8d05b0c6c0c6ad115782cd56f5"
+          },
+          "compatibility": {
+            "receipt": "proofs/close_observed_gap/fallback3-compatibility.json",
+            "sha256": "4f5f8b91aab7df14d1bbdbc0c7387d6257f952fd60dbc785ed2d0ca4eb025e61",
+            "log": "proofs/close_observed_gap/fallback3-compatibility-analysis.log",
+            "negative_log": "proofs/close_observed_gap/fallback3-negative-analysis.log"
+          }
+        }
+      ],
+      "measurement_contract": "draft-exact/close_observed_gap/measurement-contract.json",
+      "measurement_procedure": {
+        "entrypoint": "native/finalize.py"
+      },
+      "fixture_recipe": "work/training__C177626__NRS-484B-410__motor_vehicle_driver/diagnostic-close_observed_gap-recipe.json",
+      "native_handoff": {
+        "python_env_var": "CARLA_PYTHON",
+        "host_env_var": "CARLA_HOST",
+        "port_env_var": "CARLA_PORT"
+      },
+      "construction": "draft-exact/close_observed_gap/primary/construction.json",
+      "construction_sha256": "3d371c8c88c3b1c58392a14c53705dda581d9a9e8d870a080bd317cb0b74f47a",
+      "offline": {
+        "exit_code": 0,
+        "construction_sha256": "3d371c8c88c3b1c58392a14c53705dda581d9a9e8d870a080bd317cb0b74f47a",
+        "command": "runtime.py offline --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --candidate primary",
+        "log": "proofs/close_observed_gap/primary-offline.log",
+        "log_sha256": "8e3fedffb8f914aa31a3e5e9c6dfdca122fa9288012b9f51a2762f8294e45322"
+      },
+      "compatibility": {
+        "receipt": "proofs/close_observed_gap/primary-compatibility.json",
+        "sha256": "26e011d1e7f50930034ea8d4efda29a65db8e2b300a451ed3f81ab03c00bbc6e",
+        "log": "proofs/close_observed_gap/primary-compatibility-analysis.log",
+        "negative_log": "proofs/close_observed_gap/primary-negative-analysis.log"
+      },
+      "negative": {
+        "log": "proofs/close_observed_gap/primary-negative-analysis.log",
+        "log_sha256": "ed1506f88f17d9fa2ffd9752d93e124817d7b1455f7331c206d85fa6da8d4729"
+      },
+      "physical_preparation": {
+        "receipt": "proofs/close_observed_gap/physical-preparation.json",
+        "sha256": "c6ae131cefddf92d5eeb47845cdccf0cc3d4caa268b18dc1c96963384f119b7e"
+      },
+      "delivery_acceptance": {
+        "case_id": "training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap",
+        "sets": [
+          "full-train"
+        ],
+        "checks": [
+          "native_source",
+          "all_participants",
+          "time_join",
+          "full_video_decode",
+          "actual_pixels",
+          "physical_completion"
+        ],
+        "script": "native/delivery_audit.py",
+        "script_sha256": "1a6d43bf84bc705ee29163d130e1d738b520dafa69659a5342c44d37259ad87f",
+        "command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C177626__NRS-484B-410__motor_vehicle_driver/native/delivery_audit.py --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c177626-dec04/compat-close_observed_gap-primary --analysis-report /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c177626-dec04/compat-close_observed_gap-primary/analysis-report.json",
+        "test_exit_code": 0,
+        "test_log": "proofs/close_observed_gap/delivery-positive.log",
+        "test_log_sha256": "0f78c5960f1118903a46ca840f0653cb0aa8722f8a67f49c6f8c33e48c338c29",
+        "negative_command": "/scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.venv-cpu/bin/python -B /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/work/training__C177626__NRS-484B-410__motor_vehicle_driver/native/delivery_audit.py --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --attempt /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c177626-dec04/compat-close_observed_gap-primary --analysis-report /scratch/fsw/portfolios/av/projects/av_alpamayo_reasoning/users/wcong/scenario-worker-full-train/.runtime-work/c177626-dec04/delivery-altered-close_observed_gap.json",
+        "negative_exit_code": 1,
+        "negative_expected_error": "Entry audit measured event differs",
+        "negative_log": "proofs/close_observed_gap/delivery-negative.log",
+        "negative_log_sha256": "7e24c8fa18e3c736ca7f439f6de93ed1b293f00175c62bb6c0b56f055d8397bf"
+      },
+      "post_capture": {
+        "recorded_only": true,
+        "command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C177626__NRS-484B-410__motor_vehicle_driver/execution-manifest.json --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --attempt \"$ATTEMPT\" --output \"$SAVED_OUTPUT\" --library runtime/library --validator \"$LEAN_DECODER\" --owner-release-receipt \"$OWNER_RELEASE\"",
+        "feedback_command": "cat \"$SAVED_OUTPUT\"/v*/processing.json",
+        "test_exit_code": 0,
+        "test_log": "proofs/close_observed_gap/primary-saved.log",
+        "test_log_sha256": "fe93503875d87c99d927ebb60a7992f8442a70710a7867f6739e7f930cbe5512"
+      },
+      "acquisition": {
+        "ego_initial_status": {
+          "entrypoint": "native/finalize.py",
+          "method": "Source-bound original actor, camera, cited boundary and independent pre-movement review join; diagnostic evidence remains synthetic until Native capture",
+          "evidence": [
+            "private-entry-actors.jsonl",
+            "entry-camera-frames.jsonl",
+            "private-entry-review.json",
+            "entry-boundary-manifest.json",
+            "private-origin-source.txt",
+            "public-highway-source.txt",
+            "boundary.json",
+            "pre-movement-review.json",
+            "trace.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv"
+          ]
+        },
+        "highway_boundary": {
+          "entrypoint": "native/finalize.py",
+          "method": "Source-bound original actor, camera, cited boundary and independent pre-movement review join; diagnostic evidence remains synthetic until Native capture",
+          "evidence": [
+            "private-entry-actors.jsonl",
+            "entry-camera-frames.jsonl",
+            "private-entry-review.json",
+            "entry-boundary-manifest.json",
+            "private-origin-source.txt",
+            "public-highway-source.txt",
+            "boundary.json",
+            "pre-movement-review.json",
+            "trace.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv"
+          ]
+        },
+        "approaching_traffic": {
+          "entrypoint": "native/finalize.py",
+          "method": "Source-bound original actor, camera, cited boundary and independent pre-movement review join; diagnostic evidence remains synthetic until Native capture",
+          "evidence": [
+            "private-entry-actors.jsonl",
+            "entry-camera-frames.jsonl",
+            "private-entry-review.json",
+            "entry-boundary-manifest.json",
+            "private-origin-source.txt",
+            "public-highway-source.txt",
+            "boundary.json",
+            "pre-movement-review.json",
+            "trace.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv"
+          ]
+        },
+        "pre_movement_review": {
+          "entrypoint": "native/finalize.py",
+          "method": "Source-bound original actor, camera, cited boundary and independent pre-movement review join; diagnostic evidence remains synthetic until Native capture",
+          "evidence": [
+            "private-entry-actors.jsonl",
+            "entry-camera-frames.jsonl",
+            "private-entry-review.json",
+            "entry-boundary-manifest.json",
+            "private-origin-source.txt",
+            "public-highway-source.txt",
+            "boundary.json",
+            "pre-movement-review.json",
+            "trace.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv"
+          ]
+        },
+        "ego_entry_trajectory": {
+          "entrypoint": "native/finalize.py",
+          "method": "Source-bound original actor, camera, cited boundary and independent pre-movement review join; diagnostic evidence remains synthetic until Native capture",
+          "evidence": [
+            "private-entry-actors.jsonl",
+            "entry-camera-frames.jsonl",
+            "private-entry-review.json",
+            "entry-boundary-manifest.json",
+            "private-origin-source.txt",
+            "public-highway-source.txt",
+            "boundary.json",
+            "pre-movement-review.json",
+            "trace.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv"
+          ]
+        },
+        "four_camera_join": {
+          "entrypoint": "native/finalize.py",
+          "method": "Source-bound original actor, camera, cited boundary and independent pre-movement review join; diagnostic evidence remains synthetic until Native capture",
+          "evidence": [
+            "private-entry-actors.jsonl",
+            "entry-camera-frames.jsonl",
+            "private-entry-review.json",
+            "entry-boundary-manifest.json",
+            "private-origin-source.txt",
+            "public-highway-source.txt",
+            "boundary.json",
+            "pre-movement-review.json",
+            "trace.jsonl",
+            "video_frames.jsonl",
+            "overview.mkv",
+            "approach.mkv",
+            "reference_corner.mkv",
+            "driver_reference.mkv"
+          ]
+        }
+      },
+      "gpu_commands": {
+        "prepare_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C177626__NRS-484B-410__motor_vehicle_driver --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap",
+        "execute_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C177626__NRS-484B-410__motor_vehicle_driver --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --run \"$RUN\" --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\"",
+        "accept_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange accept-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C177626__NRS-484B-410__motor_vehicle_driver --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --run \"$RUN\" --job \"$JOB_ID\" --attempt \"$ATTEMPT_ID\" --audit \"$DELIVERY_AUDIT\" --review-archive \"$REVIEW_ARCHIVE\"",
+        "capture_command": ".venv-cpu/bin/python runtime.py capture --manifest work/training__C177626__NRS-484B-410__motor_vehicle_driver/execution-manifest.json --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --output \"$ATTEMPT_DIR\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\" --python \"$CARLA_PYTHON\"",
+        "postprocessing_command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C177626__NRS-484B-410__motor_vehicle_driver/execution-manifest.json --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --attempt \"$ATTEMPT_DIR\" --output \"$PROCESSED_DIR\" --library runtime/library --validator \"$LEAN_VALIDATOR\" --owner-release-receipt \"$OWNER_RELEASE_RECEIPT\"",
+        "owner_release_command": "CASE_ID=training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap .venv-cpu/bin/python runtime.py owner-released --attempt \"$ATTEMPT_DIR\" --receipt \"$OWNER_RELEASE_RECEIPT\" --acknowledge-owner-released",
+        "additional_source_audit_command": ".venv-cpu/bin/python work/training__C177626__NRS-484B-410__motor_vehicle_driver/native/delivery_audit.py --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --attempt \"$ANALYSIS_DIR\" --analysis-report \"$ANALYSIS_REPORT\" --output \"$DELIVERY_AUDIT\"",
+        "candidate_commands": {
+          "fallback1": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C177626__NRS-484B-410__motor_vehicle_driver --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --candidate fallback1",
+          "fallback2": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C177626__NRS-484B-410__motor_vehicle_driver --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --candidate fallback2",
+          "fallback3": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C177626__NRS-484B-410__motor_vehicle_driver --case training__C177626__NRS-484B-410__motor_vehicle_driver__close_observed_gap --candidate fallback3"
+        }
+      }
+    }
+  ]
+}

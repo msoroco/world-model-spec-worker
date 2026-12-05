@@ -34,7 +34,8 @@
       "deliberate_differences": [
         "requested approaching-traffic starting positions"
       ],
-      "measured_question": "Was a source-reviewed safety condition established before first movement and maintained through entry?"
+      "measured_question": "Was a source-reviewed safety condition established before first movement and maintained through entry?",
+      "gpu_audit_command": ".venv-cpu/bin/python work/training__C177626__NRS-484B-410__motor_vehicle_driver/native/entry_comparison.py --ample \"$AMPLE_ANALYSIS_DIR\" --close \"$CLOSE_ANALYSIS_DIR\" --output \"$COMPARISON_AUDIT\""
     }
   ],
   "observations": [
@@ -160,20 +161,116 @@
     "coverage": [
       {
         "view": "overview",
-        "interval": "all 600 frames"
+        "interval": "all 600 frames",
+        "subject": "ego entry, cited highway boundary and both approaching traffic bodies"
       },
       {
         "view": "approach",
-        "interval": "all 600 frames"
+        "interval": "all 600 frames",
+        "subject": "ego entry, cited highway boundary and both approaching traffic bodies"
       },
       {
         "view": "reference_corner",
-        "interval": "all 600 frames"
+        "interval": "all 600 frames",
+        "subject": "ego entry, cited highway boundary and both approaching traffic bodies"
       },
       {
         "view": "driver_reference",
-        "interval": "all 600 frames"
+        "interval": "all 600 frames",
+        "subject": "ego entry, cited highway boundary and both approaching traffic bodies"
       }
     ]
+  },
+  "source_observation_mapping": {
+    "drv.standing_or_parked": {
+      "evidence": "Original Native source join for observation only; statutory safety and public-highway authority remain independently reviewed.",
+      "channels": [
+        "ego_initial_status"
+      ],
+      "source_refs": [
+        "private-entry-actors.jsonl",
+        "entry-camera-frames.jsonl",
+        "entry-boundary-manifest.json"
+      ]
+    },
+    "drv.moving_off": {
+      "evidence": "Original Native source join for observation only; statutory safety and public-highway authority remain independently reviewed.",
+      "channels": [
+        "ego_entry_trajectory"
+      ],
+      "source_refs": [
+        "private-entry-actors.jsonl",
+        "entry-camera-frames.jsonl",
+        "entry-boundary-manifest.json"
+      ]
+    },
+    "st.highway": {
+      "evidence": "Original Native source join for observation only; statutory safety and public-highway authority remain independently reviewed.",
+      "channels": [
+        "highway_boundary"
+      ],
+      "source_refs": [
+        "private-entry-actors.jsonl",
+        "entry-camera-frames.jsonl",
+        "entry-boundary-manifest.json"
+      ]
+    },
+    "drv.lane_change_feasible": {
+      "evidence": "Original Native source join for observation only; statutory safety and public-highway authority remain independently reviewed.",
+      "channels": [
+        "pre_movement_review",
+        "approaching_traffic"
+      ],
+      "source_refs": [
+        "private-entry-actors.jsonl",
+        "entry-camera-frames.jsonl",
+        "entry-boundary-manifest.json"
+      ]
+    },
+    "drv.time_to_conflict": {
+      "evidence": "Original Native source join for observation only; statutory safety and public-highway authority remain independently reviewed.",
+      "channels": [
+        "approaching_traffic"
+      ],
+      "source_refs": [
+        "private-entry-actors.jsonl",
+        "entry-camera-frames.jsonl",
+        "entry-boundary-manifest.json"
+      ]
+    },
+    "rel.surface_gap": {
+      "evidence": "Original Native source join for observation only; statutory safety and public-highway authority remain independently reviewed.",
+      "channels": [
+        "approaching_traffic"
+      ],
+      "source_refs": [
+        "private-entry-actors.jsonl",
+        "entry-camera-frames.jsonl",
+        "entry-boundary-manifest.json"
+      ]
+    },
+    "drv.hard_deceleration": {
+      "evidence": "Original Native source join for observation only; statutory safety and public-highway authority remain independently reviewed.",
+      "channels": [
+        "approaching_traffic"
+      ],
+      "source_refs": [
+        "private-entry-actors.jsonl",
+        "entry-camera-frames.jsonl",
+        "entry-boundary-manifest.json"
+      ]
+    },
+    "st.curb_zone": {
+      "evidence": "Original Native source join for observation only; statutory safety and public-highway authority remain independently reviewed.",
+      "channels": [
+        "ego_initial_status",
+        "highway_boundary"
+      ],
+      "source_refs": [
+        "private-entry-actors.jsonl",
+        "entry-camera-frames.jsonl",
+        "entry-boundary-manifest.json"
+      ]
+    }
   }
 }

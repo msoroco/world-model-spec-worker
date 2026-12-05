@@ -1,27 +1,81 @@
 {
   "assignment_id": "training__C177626__NRS-484B-410__motor_vehicle_driver",
   "input_sha256": "83e9776ca9ec4015c888457fcfa77d2b5db3f1040fed253a53cc32cd0a355f46",
-  "status": "partial",
-  "readiness_kind": "construction_draft",
-  "reason": "Eight exact candidates pass pinned offline, but selected measurement contract, saved finalizer, public compatibility, physical preparation, semantic stages, independent delivery audits and strict scoped acceptance remain unfinished.",
+  "status": "ready",
+  "readiness_kind": "delivery_prepared",
+  "reason": "CPU delivery preparation complete; original Native motion and independent legal safety review remain for local execution and acceptance.",
   "cases_planned": 2,
-  "cases_selected": 0,
+  "cases_selected": 2,
   "candidate_count": 8,
   "offline_candidates_passed": 8,
-  "public_compatibility_candidates_passed": 0,
+  "public_compatibility_candidates_passed": 8,
   "carla_executed": false,
-  "supplemental_binding_registered": false,
+  "supplemental_binding_registered": true,
   "tests": [
     {
-      "command": ".venv-cpu/bin/python -B prove-entry-construction.py",
+      "command": "prove-entry-construction.py",
       "exit_code": 0,
       "log": "entry-construction-proof.json",
-      "sha256": "59c28fbfb7d003a080a3e826d3b9db58562ca5ffea636ff6ccc858eff631e64b"
+      "sha256": "eb609ebcc542788c246f702c58a640b8e75595a0a35a211a0cb3cdc994010ec6"
+    },
+    {
+      "command": "semantic_delivery.validate",
+      "exit_code": 0,
+      "log": "semantic-proof.json",
+      "sha256": "fd2cf70479ca9c2148d3781ecea5afa2b3d6ca83dd3ac740e2a75eacea2a430b"
+    },
+    {
+      "command": "prove-entry-physical.py ample",
+      "exit_code": 0,
+      "log": "proofs/ample_observed_gap/physical-preparation.json",
+      "sha256": "92b8fc879a1b695e4a54a79632eaf7b6af37540b8ec60e862bf5162a4f20aaff"
+    },
+    {
+      "command": "prove-entry-physical.py close",
+      "exit_code": 0,
+      "log": "proofs/close_observed_gap/physical-preparation.json",
+      "sha256": "c6ae131cefddf92d5eeb47845cdccf0cc3d4caa268b18dc1c96963384f119b7e"
+    },
+    {
+      "command": "runtime.py process-saved ample",
+      "exit_code": 0,
+      "log": "proofs/ample_observed_gap/primary-saved.log",
+      "sha256": "edd9f316b058c66dfa38126bf4729cdb6458850634fdaa8fab638c865399ded9"
+    },
+    {
+      "command": "runtime.py process-saved close",
+      "exit_code": 0,
+      "log": "proofs/close_observed_gap/primary-saved.log",
+      "sha256": "fe93503875d87c99d927ebb60a7992f8442a70710a7867f6739e7f930cbe5512"
+    },
+    {
+      "command": "prove-entry-delivery.py ample",
+      "exit_code": 0,
+      "log": "proofs/ample_observed_gap/delivery-positive.log",
+      "sha256": "01a6883ac4de3b740d1da600133bd66fd8ff5d45cd120b1b35fc2b678e93a381"
+    },
+    {
+      "command": "prove-entry-delivery.py close",
+      "exit_code": 0,
+      "log": "proofs/close_observed_gap/delivery-positive.log",
+      "sha256": "0f78c5960f1118903a46ca840f0653cb0aa8722f8a67f49c6f8c33e48c338c29"
+    },
+    {
+      "command": "native/entry_comparison.py --ample public diagnostic --close public diagnostic",
+      "exit_code": 0,
+      "log": "entry-comparison-proof.json",
+      "sha256": "82af14c748ffc2b0c3860cfb2bf8073d839f1819e91e7bebe097a641550435e7"
     }
   ],
   "next_actions": [
-    "Implement source-bound selected measurement contract and saved finalizer with positive and missing-source negative diagnostic fixtures.",
-    "Run all eight pinned public compatibility checks, selected saved/physical/semantic/delivery proofs, then register reviewed additional_binding.",
-    "Run exact scoped strict gate and mark ready only if it exits 0."
-  ]
+    "Run exact GPU preparation and capture with reviewed Nevada public-highway boundary and safety sources.",
+    "Perform independent source audit and pair comparison on original saved analyses; only local acceptance may claim physical or legal results."
+  ],
+  "applied_update": 16,
+  "recorded_only_cases_passed": 2,
+  "physical_preparation_cases_passed": 2,
+  "delivery_audit_cases_passed": 2,
+  "semantic_stage_chain_passed": true,
+  "legal_or_physical_acceptance_claimed": false,
+  "first_gpu_delivery_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C177626__NRS-484B-410__motor_vehicle_driver --case training__C177626__NRS-484B-410__motor_vehicle_driver__ample_observed_gap --run \"$RUN\" --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\""
 }
