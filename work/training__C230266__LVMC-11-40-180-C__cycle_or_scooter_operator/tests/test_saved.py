@@ -50,6 +50,7 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
             struct.pack_into('<h',raw,sample*2,12000)
     pcm=root/'pedestrian-microphone.s16le';pcm.write_bytes(raw)
     metadata={'source_kind':'live_external_microphone','pcm_path':pcm.name,
+              'pedestrian_id':19,
               'sample_rate_hz':8000,'channels':1,'pcm_sha256':hashlib.sha256(raw).hexdigest(),
               'pcm_bytes':len(raw),'start_monotonic_ns':1_000_000_000,
               'first_chunk_monotonic_ns':1_600_000_000,
@@ -58,6 +59,21 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
 
 
 class SavedSidewalkSource(unittest.TestCase):
+    def test_original_microphone_participant_binding(self):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:
+            root=Path(temp)
+            write_fixture(root)
+            path=root/'pedestrian-microphone.json'
+            metadata=json.loads(path.read_text())
+            for changed in (dict(metadata, pedestrian_id=99),
+                            {key:value for key,value in metadata.items()
+                             if key!='pedestrian_id'}):
+                path.write_text(json.dumps(changed)+'\n')
+                with self.assertRaisesRegex(ValueError,
+                                            'microphone participant binding differs'):
+                    measure(root)
+
     def test_original_participant_motion_readback_rejects_nonfinite_rows(self):
         SCRATCH.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:

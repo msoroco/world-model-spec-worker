@@ -42,6 +42,9 @@ def measure(root, expected_frames=FRAMES):
     if rider_id==ped_id or any(r['pedestrian_id']!=ped_id or r['rider_id']!=rider_id
                               for r in actors):
         raise ValueError('Distinct original participant identities required')
+    if (metadata['source_kind'] == 'live_external_microphone' and
+            metadata.get('pedestrian_id') != ped_id):
+        raise ValueError('Original microphone participant binding differs')
     overlap=ahead=pause=None
     minimum_lateral_gap=math.inf
     previous_frame = None

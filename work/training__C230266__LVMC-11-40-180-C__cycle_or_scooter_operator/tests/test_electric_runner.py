@@ -13,6 +13,7 @@ PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE / 'native'))
 from electric_runner import (RiderPolicy, check, execute,
+                             mark_tick_microphone,
                              source_bound_blueprint, pedestrian_blueprint,
                              post_spawn_pedestrian_actor,
                              pre_capture_source_bound_actors,
@@ -23,6 +24,22 @@ from audio_source import LiveMicrophone
 
 
 class ElectricRunnerChecks(unittest.TestCase):
+    def test_microphone_clock_marked_at_native_tick(self):
+        marks = []
+
+        class Microphone:
+            def mark_frame(self, video_frame, native_frame):
+                marks.append((video_frame, native_frame))
+
+        snapshot = SimpleNamespace(frame=203,
+                                   timestamp=SimpleNamespace(elapsed_seconds=10.15))
+        microphone = Microphone()
+        self.assertEqual(mark_tick_microphone(microphone, snapshot, 203, 2), 10.15)
+        self.assertEqual(marks, [(2, 203)])
+        with self.assertRaisesRegex(RuntimeError, 'snapshot/frame mismatch'):
+            mark_tick_microphone(microphone, snapshot, 204, 3)
+        self.assertEqual(marks, [(2, 203)])
+
     def test_original_camera_profile_applied_and_sample_joined(self):
         config = json.loads((PACKAGE / 'config.json').read_text())
         specs = camera_specs(config)

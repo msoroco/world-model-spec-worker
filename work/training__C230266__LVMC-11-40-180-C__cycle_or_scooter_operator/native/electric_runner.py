@@ -371,6 +371,14 @@ def cleanup_native_attempt(microphone, capture, encoders, owned, changed,
         raise RuntimeError('Original electric attempt cleanup failed') from cleanup_error
 
 
+def mark_tick_microphone(microphone, snapshot, native_frame, video_frame):
+    """Join the live microphone clock at the tick, before camera I/O can delay it."""
+    if snapshot.frame != native_frame:
+        raise RuntimeError('Native snapshot/frame mismatch')
+    microphone.mark_frame(video_frame, native_frame)
+    return snapshot.timestamp.elapsed_seconds
+
+
 def execute(config, output_dir, host, port):
     check(config)
     capture_review_required(config)
@@ -504,8 +512,8 @@ def execute(config, output_dir, host, port):
                     raise RuntimeError('Original electric rider type, role or attachment changed during capture')
                 post_spawn_pedestrian_actor(pedestrian, pedestrian_bp)
                 snap=world.get_snapshot()
-                if snap.frame!=native_frame:
-                    raise RuntimeError('Native snapshot/frame mismatch')
+                elapsed_seconds = mark_tick_microphone(
+                    microphone, snap, native_frame, index)
                 if request['audible_signal_request']:
                     signal_rows.write(json.dumps({
                         'source_kind':'live_alsa_rider_signal_playback',
@@ -517,8 +525,8 @@ def execute(config, output_dir, host, port):
                         'ffmpeg_exit_code':0,
                         'playback_started_monotonic_ns':playback_started_ns,
                         'playback_finished_monotonic_ns':playback_finished_ns})+'\n')
-                if initial_time is None:initial_time=snap.timestamp.elapsed_seconds
-                time_s=snap.timestamp.elapsed_seconds-initial_time
+                if initial_time is None:initial_time=elapsed_seconds
+                time_s=elapsed_seconds-initial_time
                 image_frames={}
                 for name,q in camera_queues.items():
                     image=q.get(timeout=30)
@@ -530,7 +538,6 @@ def execute(config, output_dir, host, port):
                         'native_frame':native_frame,
                         'rgb_sha256':hashlib.sha256(pixels).hexdigest()})+'\n')
                 frame_map.append(native_frame,time_s,camera_native_frames=image_frames)
-                microphone.mark_frame(index,native_frame)
                 bt,pt=bicycle.get_transform(),pedestrian.get_transform()
                 bv,pv=bicycle.get_velocity(),pedestrian.get_velocity()
                 be,pe=bicycle.bounding_box.extent,pedestrian.bounding_box.extent
