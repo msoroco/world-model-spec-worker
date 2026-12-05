@@ -53,6 +53,8 @@ def validate_source(output, expected_frames=600):
         raise ValueError('Original microphone clock/frame source missing')
     if any(b['monotonic_ns'] <= a['monotonic_ns'] for a, b in zip(rows, rows[1:])):
         raise ValueError('Original microphone frame clock is not increasing')
+    if any(b['native_frame'] <= a['native_frame'] for a, b in zip(rows, rows[1:])):
+        raise ValueError('Original microphone Native frames are not increasing')
     if metadata['pcm_bytes'] == 0 or metadata.get('start_monotonic_ns', 0) >= rows[0]['monotonic_ns']:
         raise ValueError('Microphone did not record before Native frames')
     if not metadata['start_monotonic_ns'] < metadata.get('first_chunk_monotonic_ns', 0) < rows[0]['monotonic_ns']:

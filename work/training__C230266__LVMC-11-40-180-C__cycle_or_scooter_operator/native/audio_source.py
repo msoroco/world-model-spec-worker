@@ -53,6 +53,8 @@ def validate_source(output, expected_frames=600):
         raise ValueError('Original microphone clock/frame source missing')
     if any(b['monotonic_ns'] <= a['monotonic_ns'] for a, b in zip(rows, rows[1:])):
         raise ValueError('Original microphone frame clock is not increasing')
+    if any(b['native_frame'] <= a['native_frame'] for a, b in zip(rows, rows[1:])):
+        raise ValueError('Original microphone Native frames are not increasing')
     if metadata['pcm_bytes'] == 0 or metadata.get('start_monotonic_ns', 0) >= rows[0]['monotonic_ns']:
         raise ValueError('Microphone did not record before Native frames')
     if not metadata['start_monotonic_ns'] < metadata.get('first_chunk_monotonic_ns', 0) < rows[0]['monotonic_ns']:
@@ -133,6 +135,12 @@ class LiveMicrophone:
     def mark_frame(self, video_frame, native_frame):
         if self.process is None or self.process.poll() is not None:
             raise RuntimeError('Original microphone acquisition stopped')
+        if self.error or self.thread is None or not self.thread.is_alive():
+            raise RuntimeError('Original microphone PCM copy stopped')
+        if (type(video_frame) is not int or type(native_frame) is not int or
+                video_frame != len(self.frames) or native_frame <= 0 or
+                (self.frames and native_frame <= self.frames[-1]['native_frame'])):
+            raise ValueError('Original microphone Native frame join differs')
         self.frames.append({'video_frame': video_frame, 'native_frame': native_frame,
                             'monotonic_ns': time.monotonic_ns(),
                             'pedestrian_id': self.participant_id})

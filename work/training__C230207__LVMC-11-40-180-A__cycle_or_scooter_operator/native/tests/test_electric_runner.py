@@ -12,7 +12,8 @@ from electric_runner import (behavior_plan, selected_behavior_plan, selected_cas
                              execute,
                              electric_context, mounted_operator_plan,
                              spawn_mounted_operator, verify_spawned_operator,
-                             verify_capture_start, cleanup_native_attempt)
+                             verify_capture_start, verify_camera_image,
+                             cleanup_native_attempt)
 
 
 class Actor:
@@ -22,6 +23,16 @@ class Actor:
 
 
 class ElectricRunnerTests(unittest.TestCase):
+    def test_original_camera_sample_rejects_wrong_frame_shape_and_payload(self):
+        image = SimpleNamespace(frame=41, width=4, height=2,
+                                raw_data=bytes(4 * 2 * 4))
+        self.assertEqual(verify_camera_image(image, 41, 4, 2), image.raw_data)
+        for changes in ({'frame': 42}, {'width': 3}, {'height': 3},
+                        {'raw_data': bytes(31)}, {'raw_data': bytes(33)}):
+            with self.subTest(changes=changes), self.assertRaisesRegex(
+                    RuntimeError, 'frame dimensions or BGRA payload differ'):
+                verify_camera_image(SimpleNamespace(**{**vars(image), **changes}), 41, 4, 2)
+
     def test_cleanup_restores_world_after_capture_close_failure(self):
         events = []
 

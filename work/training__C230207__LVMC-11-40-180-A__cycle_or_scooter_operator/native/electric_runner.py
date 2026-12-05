@@ -167,6 +167,16 @@ def verify_capture_start(library, machine_class, review, source_root, spawned_bo
     return current
 
 
+def verify_camera_image(image, native_frame, width, height):
+    """Reject a malformed Native camera sample before feeding the FFV1 encoder."""
+    if (getattr(image, 'frame', None) != native_frame or
+            getattr(image, 'width', None) != width or
+            getattr(image, 'height', None) != height or
+            len(getattr(image, 'raw_data', b'')) != width * height * 4):
+        raise RuntimeError('Original camera frame dimensions or BGRA payload differ')
+    return image.raw_data
+
+
 def electric_context(machine_class, bound, bicycle, readback, behavior, operator, plan):
     if (bound.get('machine_class') != machine_class or
             bound.get('blueprint_id') != bicycle.type_id or
@@ -377,13 +387,12 @@ def execute(output_dir, host, port, behavior):
                 operator_transform = operator.get_transform() if operator is not None else None
                 operator_velocity = operator.get_velocity() if operator is not None else None
                 mapped = {}
-                for name in queues:
+                for name, width, height, *_ in CAMERAS:
                     image = queues[name].get(timeout=30)
                     while image.frame < native_frame:
                         image = queues[name].get(timeout=30)
-                    if image.frame != native_frame:
-                        raise RuntimeError(f'Original camera frame join failed: {name}')
-                    encoders[name].stdin.write(image.raw_data)
+                    pixels = verify_camera_image(image, native_frame, width, height)
+                    encoders[name].stdin.write(pixels)
                     mapped[name] = image.frame
                 frame_map.append(native_frame, relative_time, camera_native_frames=mapped)
                 poses.write(json.dumps({'video_frame': index, 'native_frame': native_frame,

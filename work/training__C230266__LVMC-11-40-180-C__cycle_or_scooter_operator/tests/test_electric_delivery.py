@@ -459,7 +459,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                 rows = [dict(row) for row in original]
                 rows[300][key] = value
                 path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
-                with self.assertRaisesRegex(ValueError, 'microphone frame participant or Native clock differs'):
+                with self.assertRaisesRegex(ValueError, 'microphone (frame participant or Native clock differs|Native frames are not increasing)'):
                     self.check()
 
     def test_rejects_short_but_rehashed_original_microphone(self):

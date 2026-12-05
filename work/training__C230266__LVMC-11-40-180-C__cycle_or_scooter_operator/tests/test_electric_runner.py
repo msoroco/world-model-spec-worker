@@ -14,11 +14,60 @@ sys.path.insert(0, str(PACKAGE / 'native'))
 from electric_runner import (RiderPolicy, check, execute,
                              source_bound_blueprint, pedestrian_blueprint,
                              post_spawn_pedestrian_actor,
-                             pre_capture_source_bound_actors)
+                             pre_capture_source_bound_actors,
+                             cleanup_native_attempt)
 from audio_source import LiveMicrophone
 
 
 class ElectricRunnerChecks(unittest.TestCase):
+    def test_failed_capture_cleanup_restores_world_after_close_error(self):
+        events = []
+
+        class Capture:
+            def close(self, confirmed):
+                events.append(('close', confirmed))
+                raise RuntimeError('close failed')
+
+        class Encoder:
+            def poll(self):
+                return None
+
+            def kill(self):
+                events.append('kill encoder')
+
+            def wait(self):
+                events.append('wait encoder')
+
+        class Actor:
+            def stop(self):
+                events.append('stop actor')
+
+            def destroy(self):
+                events.append('destroy actor')
+
+        def restore(client, saved):
+            events.append('restore world')
+            return {'restored': True}
+
+        def seal(*args, **kwargs):
+            events.append('seal')
+
+        def record(*args):
+            events.append('record exit')
+
+        with self.assertRaisesRegex(RuntimeError, 'attempt cleanup failed'):
+            cleanup_native_attempt(None, Capture(), {'overview': Encoder()},
+                                   [Actor()], True, object(), {}, {}, Path('/unused'),
+                                   'case', restore, seal, record)
+        self.assertEqual(events, [('close', False), 'kill encoder', 'wait encoder',
+                                  'stop actor', 'destroy actor', 'restore world'])
+        events.clear()
+        cleanup_native_attempt(None, None, {}, [], True, object(), {},
+                               {name: 0 for name in ('overview', 'approach',
+                                                      'reference_corner', 'driver_reference')},
+                               Path('/unused'), 'case', restore, seal, record)
+        self.assertEqual(events, ['restore world', 'seal', 'record exit'])
+
     def test_failed_capture_aborts_live_microphone_and_copy_thread(self):
         class RunningProcess:
             def __init__(self):
@@ -54,6 +103,36 @@ class ElectricRunnerChecks(unittest.TestCase):
         self.assertTrue(thread.joined)
         self.assertIsNone(microphone.process)
         microphone.abort()
+
+    def test_live_microphone_rejects_failed_copy_and_frame_join(self):
+        class Process:
+            def poll(self):
+                return None
+
+        class Thread:
+            def __init__(self):
+                self.running = True
+
+            def is_alive(self):
+                return self.running
+
+        microphone = LiveMicrophone(ROOT / '.runtime-work', 'live-device', 72)
+        microphone.process = Process()
+        microphone.thread = Thread()
+        microphone.mark_frame(0, 101)
+        with self.assertRaisesRegex(ValueError, 'Native frame join differs'):
+            microphone.mark_frame(1, 101)
+        with self.assertRaisesRegex(ValueError, 'Native frame join differs'):
+            microphone.mark_frame(2, 102)
+        microphone.mark_frame(1, 102)
+        microphone.error = 'PCM writer failed'
+        with self.assertRaisesRegex(RuntimeError, 'PCM copy stopped'):
+            microphone.mark_frame(2, 103)
+        microphone.error = None
+        microphone.thread.running = False
+        with self.assertRaisesRegex(RuntimeError, 'PCM copy stopped'):
+            microphone.mark_frame(2, 103)
+        self.assertEqual([row['native_frame'] for row in microphone.frames], [101, 102])
 
     def test_capture_start_rechecks_review_and_both_live_actors(self):
         blueprint = type('Blueprint', (), {'id': 'walker.pedestrian.0001'})()
