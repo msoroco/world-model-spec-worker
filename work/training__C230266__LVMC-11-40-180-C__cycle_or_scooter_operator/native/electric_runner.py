@@ -14,6 +14,12 @@ from audio_source import LiveMicrophone
 
 HERE = Path(__file__).resolve().parent
 CAMERAS = ('overview', 'approach', 'reference_corner', 'driver_reference')
+CANDIDATE_BEHAVIOR = {
+    'primary': (1.4, 0.8, -10),
+    'fallback1': (1.7, 0.8, -10),
+    'fallback2': (1.4, 0.65, -10),
+    'fallback3': (1.4, 0.8, -14),
+}
 ROAD = HERE / ('authored-road.xodr' if (HERE / 'authored-road.xodr').is_file()
                else 'road.xodr')
 
@@ -32,6 +38,14 @@ def check(config):
                                   'rider_start_x_m': -10}[name])
         if type(value) not in (int, float) or not math.isfinite(value) or not lower <= value <= upper:
             raise ValueError('Finite bounded ' + name + ' required')
+    candidate = config.get('candidate_id', 'primary')
+    actual = tuple(config.get(name, default) for name, default in (
+        ('rider_target_speed_mps', 1.4),
+        ('pedestrian_target_speed_mps', 0.8),
+        ('rider_start_x_m', -10)))
+    if (not isinstance(candidate, str) or candidate not in CANDIDATE_BEHAVIOR or
+            actual != CANDIDATE_BEHAVIOR[candidate]):
+        raise ValueError('Electric Native candidate behavior differs from authored fallback')
     if tuple(x['name'] for x in config['cameras']) != CAMERAS:
         raise ValueError('Four original source cameras required')
     if config.get('device_class') not in ('electric_bicycle', 'electric_scooter'):

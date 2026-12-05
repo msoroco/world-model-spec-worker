@@ -41,6 +41,17 @@ class ElectricRunnerChecks(unittest.TestCase):
                               **{prefix + '_sha256': hashlib.sha256(law.read_bytes()).hexdigest()
                                  for prefix in ('legal_class', 'device_type', 'motor_power')}}
                     self.assertEqual(check(config)['frames'], 600)
+                    for candidate_id, knobs in (
+                            ('fallback1', {'rider_target_speed_mps': 1.7}),
+                            ('fallback2', {'pedestrian_target_speed_mps': 0.65}),
+                            ('fallback3', {'rider_start_x_m': -14})):
+                        with self.subTest(candidate_id=candidate_id):
+                            self.assertEqual(check({**config, **knobs,
+                                                    'candidate_id': candidate_id})['frames'], 600)
+                            with self.assertRaisesRegex(ValueError, 'candidate behavior differs'):
+                                check({**config, 'candidate_id': candidate_id})
+                    with self.assertRaisesRegex(ValueError, 'candidate behavior differs'):
+                        check({**config, 'candidate_id': 'unreviewed_variant'})
                     self.assertEqual(RiderPolicy(config).request(120)['forward_speed_mps'], 1.4)
                     self.assertEqual(RiderPolicy({**config, 'rider_target_speed_mps': 1.7})
                                      .request(120)['forward_speed_mps'], 1.7)

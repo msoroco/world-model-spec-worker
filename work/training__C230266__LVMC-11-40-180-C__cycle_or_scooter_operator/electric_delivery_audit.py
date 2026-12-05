@@ -181,6 +181,9 @@ def check_original_playback(attempt, actors, planned, evidence, review):
             type(start) is not int or type(finish) is not int or
             not 0 < start < finish <= start + 10_000_000_000):
         raise ValueError('Original rider signal playback source differs')
+    if (review.get('rider_speaker_placement_reviewed') is not True or
+            review.get('rider_speaker_device_sha256') != row['speaker_device_sha256']):
+        raise ValueError('Independent rider speaker placement or device review differs')
     microphone_frames = [json.loads(line) for line in source(
         attempt, 'pedestrian-microphone-frames.jsonl').read_text().splitlines()]
     if len(microphone_frames) != 600:
@@ -195,11 +198,12 @@ def check_original_playback(attempt, actors, planned, evidence, review):
         raise ValueError('Original rider signal playback clock differs from Native microphone frames')
     return {'requested': True, 'playback_rows': 1, 'source_sha256': sha(path),
             'video_frame': 80, 'native_frame': actors[80]['native_frame'],
+            'speaker_device_sha256': row['speaker_device_sha256'],
             'microphone_frame_before_ns': before_ns,
             'microphone_frame_after_ns': after_ns}
 
 
-def check_original_microphone(attempt, result):
+def check_original_microphone(attempt, result, actors):
     """Bind the saved participant to original raw PCM and its Native clock map."""
     metadata = json.loads(source(attempt, 'pedestrian-microphone.json').read_text())
     if metadata.get('source_kind') != 'live_external_microphone' or not isinstance(
@@ -212,6 +216,14 @@ def check_original_microphone(attempt, result):
     if (metadata.get('pedestrian_id') != result.get('measured_values', {}).get('pedestrian_id') or
             metadata.get('pcm_encoding') not in (None, 'raw_s16le')):
         raise ValueError('Original electric microphone participant or encoding differs')
+    frames = [json.loads(line) for line in source(
+        attempt, 'pedestrian-microphone-frames.jsonl').read_text().splitlines()]
+    if (len(frames) != len(actors) or
+            any(type(row.get('pedestrian_id')) is not int or
+                row['pedestrian_id'] != metadata['pedestrian_id'] or
+                row.get('native_frame') != actor['native_frame']
+                for row, actor in zip(frames, actors))):
+        raise ValueError('Original electric microphone frame participant or Native clock differs')
     raw = load_pcm(attempt, metadata)
     samples = struct.unpack('<' + 'h' * (len(raw) // 2), raw)
     window = RATE // 20
@@ -225,8 +237,6 @@ def check_original_microphone(attempt, result):
     if first_window is None:
         pulse_frame = None
     else:
-        frames = [json.loads(line) for line in source(
-            attempt, 'pedestrian-microphone-frames.jsonl').read_text().splitlines()]
         copied_chunk_duration_ns = 8192 * 1_000_000_000 // (RATE * 2)
         pulse_time_ns = (metadata['first_chunk_monotonic_ns'] - copied_chunk_duration_ns +
                          first_window * window * 1_000_000_000 // RATE)
@@ -304,7 +314,7 @@ def validate(attempt, case, review_name):
         raise ValueError('Original electric no-yield contrast includes rider pause')
     observed_pulse = check_observed_signal(result, planned, overlap)
     playback = check_original_playback(attempt, actors, planned, evidence, review)
-    microphone = check_original_microphone(attempt, result)
+    microphone = check_original_microphone(attempt, result, actors)
     for index, row in enumerate(actors):
         speed = row.get('requested_speed_mps')
         pedestrian_speed = row.get('pedestrian_requested_speed_mps')

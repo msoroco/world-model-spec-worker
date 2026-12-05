@@ -79,6 +79,8 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                        'electric_type_reviewed': True,
                        'electric_motor_power_reviewed': True,
                        'rider_signal_playback_reviewed': True,
+                       'rider_speaker_placement_reviewed': True,
+                       'rider_speaker_device_sha256': '1' * 64,
                        'legal_verdict_claimed': False}
         write_json(self.root / 'pedestrian-microphone.json', {
             'source_kind': 'live_external_microphone',
@@ -384,6 +386,21 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'playback clock differs'):
                     self.check()
 
+    def test_rejects_rehashed_speaker_device_substitution(self):
+        path = self.root / 'rider-signal-playback.jsonl'
+        row = json.loads(path.read_text())
+        path.write_text(json.dumps({**row, 'speaker_device_sha256': '2' * 64}) + '\n')
+        self.review['rider_signal_playback_sha256'] = hashlib.sha256(
+            path.read_bytes()).hexdigest()
+        write_json(self.root / 'independent-sidewalk-review.json', self.review)
+        with self.assertRaisesRegex(ValueError, 'speaker placement or device review differs'):
+            self.check()
+        self.save()
+        self.review['rider_speaker_placement_reviewed'] = False
+        write_json(self.root / 'independent-sidewalk-review.json', self.review)
+        with self.assertRaisesRegex(ValueError, 'speaker placement or device review differs'):
+            self.check()
+
     def test_rejects_playback_in_no_signal_case(self):
         planned = PLAN['cases'][1]
         self.case = planned['case_id']
@@ -433,6 +450,17 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         write_json(metadata, changed)
         with self.assertRaisesRegex(ValueError, 'participant or encoding differs'):
             self.check()
+
+    def test_rejects_microphone_frame_actor_mismatch(self):
+        path = self.root / 'pedestrian-microphone-frames.jsonl'
+        original = [json.loads(line) for line in path.read_text().splitlines()]
+        for key, value in (('pedestrian_id', 999), ('native_frame', 999)):
+            with self.subTest(key=key):
+                rows = [dict(row) for row in original]
+                rows[300][key] = value
+                path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+                with self.assertRaisesRegex(ValueError, 'microphone frame participant or Native clock differs'):
+                    self.check()
 
     def test_rejects_short_but_rehashed_original_microphone(self):
         pcm = bytes(80000)
