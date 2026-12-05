@@ -1,0 +1,68 @@
+"""Reviewed electric pair requires two independently accepted original attempts."""
+import importlib.util
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+
+PACKAGE = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location(
+    'electric_comparison_reviewed', PACKAGE / 'electric-comparison-audit.py')
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+class ReviewedElectricComparisonTests(unittest.TestCase):
+    def pair(self, kind):
+        comparison = {'diagnostic_fixture': False,
+                      'fixed_reviewed_asset_blueprint_id': 'vehicle.reviewed.' + kind,
+                      'fixed_review_sha256': 'a' * 64}
+        cases = [PACKAGE.name + '__' + kind + '_' + behavior
+                 for behavior in ('walk_cycle', 'mounted_sidewalk')]
+        def receipt(case):
+            return {'passed': True, 'native_executed': True, 'case_id': case,
+                    'electric_asset_binding': {
+                        'blueprint_id': comparison['fixed_reviewed_asset_blueprint_id'],
+                        'review_sha256': comparison['fixed_review_sha256']},
+                    'candidate_source': {'candidate_id': 'primary'},
+                    'review_sha256': 'b' * 64,
+                    'video_decode': {row['name']: {'sha256': 'c' * 64}
+                                     for row in MODULE.CAMERAS}}
+        return comparison, [receipt(case) for case in cases]
+
+    def test_two_original_receipts_required(self):
+        for kind in ('electric_bicycle', 'electric_scooter'):
+            with self.subTest(kind=kind):
+                comparison, receipts = self.pair(kind)
+                with patch.object(MODULE, 'audit', return_value=comparison), patch.object(
+                        MODULE, 'electric_delivery_audit', side_effect=receipts) as individual:
+                    result = MODULE.audit_reviewed('walk', 'ride', kind)
+                self.assertTrue(result['passed'])
+                self.assertTrue(result['native_executed'])
+                self.assertEqual(result['case_ids'], [row['case_id'] for row in receipts])
+                self.assertEqual(individual.call_count, 2)
+                self.assertFalse(result['legal_verdict_claimed'])
+                with patch.object(MODULE, 'audit', return_value={
+                        **comparison, 'diagnostic_fixture': True}), patch.object(
+                        MODULE, 'electric_delivery_audit') as individual:
+                    with self.assertRaisesRegex(ValueError, 'original Native attempts'):
+                        MODULE.audit_reviewed('walk', 'ride', kind)
+                    individual.assert_not_called()
+                for altered in (
+                    {**receipts[1], 'native_executed': False},
+                    {**receipts[1], 'electric_asset_binding': {
+                        **receipts[1]['electric_asset_binding'], 'review_sha256': '0' * 64}},
+                ):
+                    with patch.object(MODULE, 'audit', return_value=comparison), patch.object(
+                            MODULE, 'electric_delivery_audit', side_effect=[receipts[0], altered]):
+                        with self.assertRaisesRegex(ValueError, 'individual delivery missing'):
+                            MODULE.audit_reviewed('walk', 'ride', kind)
+                changed_candidate = {**receipts[1], 'candidate_source': {'candidate_id': 'fallback1'}}
+                with patch.object(MODULE, 'audit', return_value=comparison), patch.object(
+                        MODULE, 'electric_delivery_audit', side_effect=[receipts[0], changed_candidate]):
+                    with self.assertRaisesRegex(ValueError, 'fixed candidate differs'):
+                        MODULE.audit_reviewed('walk', 'ride', kind)
+
+
+if __name__ == '__main__':
+    unittest.main()

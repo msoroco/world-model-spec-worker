@@ -108,7 +108,8 @@ def main():
         for candidate_id, (knob, value) in FALLBACK_KNOBS.items():
             ac, ahash = construction_config(manifest_path, first_case, candidate_id)
             bc, bhash = construction_config(manifest_path, second_case, candidate_id)
-            ma = {'first_full_ahead_frame': 400, 'first_rider_pause_frame': 80,
+            ma = {'first_footprint_overlap_frame': 350,
+                  'first_full_ahead_frame': 400, 'first_rider_pause_frame': 80,
                   'first_microphone_pulse_video_frame_approx': 80}
             mb = dict(ma)
             if changed == 'signal_frame':

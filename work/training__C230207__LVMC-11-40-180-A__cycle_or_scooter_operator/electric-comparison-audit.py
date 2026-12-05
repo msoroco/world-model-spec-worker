@@ -9,6 +9,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'native'))
 from electric_finalize import validate_electric_recording
+from electric_delivery_audit import audit as electric_delivery_audit
 
 CAMERAS = ({'name': 'overview', 'width': 1920, 'height': 1080},
            {'name': 'approach', 'width': 1280, 'height': 720},
@@ -92,11 +93,49 @@ def audit(walk_attempt, ride_attempt, machine_class):
             'legal_verdict_claimed': False}
 
 
+def audit_reviewed(walk_attempt, ride_attempt, machine_class):
+    """Require independent original delivery review on both compared attempts."""
+    comparison = audit(walk_attempt, ride_attempt, machine_class)
+    if comparison['diagnostic_fixture'] is not False:
+        raise ValueError('Reviewed electric comparison requires original Native attempts')
+    receipts = []
+    for attempt, behavior in ((walk_attempt, 'walk_cycle'),
+                              (ride_attempt, 'mounted_sidewalk')):
+        case = HERE.name + '__' + machine_class + '_' + behavior
+        receipt = electric_delivery_audit(attempt, case)
+        binding = receipt.get('electric_asset_binding', {})
+        if (receipt.get('passed') is not True or
+                receipt.get('native_executed') is not True or
+                receipt.get('case_id') != case or
+                binding.get('blueprint_id') != comparison['fixed_reviewed_asset_blueprint_id'] or
+                binding.get('review_sha256') != comparison['fixed_review_sha256']):
+            raise ValueError('Reviewed electric comparison individual delivery missing')
+        videos = receipt.get('video_decode', {})
+        if (set(videos) != {row['name'] for row in CAMERAS} or
+                any(not isinstance(videos[name].get('sha256'), str)
+                    for name in videos)):
+            raise ValueError('Reviewed electric comparison original videos missing')
+        receipts.append(receipt)
+    if receipts[0].get('candidate_source') != receipts[1].get('candidate_source'):
+        raise ValueError('Reviewed electric comparison fixed candidate differs')
+    return {'format': 'worker-c230207-reviewed-electric-comparison-v1',
+            'passed': True, 'native_executed': True,
+            'case_ids': [row['case_id'] for row in receipts],
+            'source_comparison': comparison,
+            'delivery_review_sha256': [row['review_sha256'] for row in receipts],
+            'original_video_sha256': [
+                {name: video['sha256'] for name, video in row['video_decode'].items()}
+                for row in receipts],
+            'legal_verdict_claimed': False}
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--walk-attempt', required=True)
     parser.add_argument('--ride-attempt', required=True)
     parser.add_argument('--machine-class', required=True)
+    parser.add_argument('--reviewed', action='store_true')
     args = parser.parse_args()
-    print(json.dumps(audit(args.walk_attempt, args.ride_attempt,
-                           args.machine_class), sort_keys=True))
+    checker = audit_reviewed if args.reviewed else audit
+    print(json.dumps(checker(args.walk_attempt, args.ride_attempt,
+                             args.machine_class), sort_keys=True))

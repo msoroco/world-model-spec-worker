@@ -29,7 +29,8 @@ class ElectricComparisonChecks(unittest.TestCase):
                 else:
                     cb['pause_window_frames'] = [0, 0]
                     cb['target_request'] = {'signal_requested': True, 'pause_requested': False}
-                ma = {'first_full_ahead_frame': 400, 'first_rider_pause_frame': 80,
+                ma = {'first_footprint_overlap_frame': 350,
+                      'first_full_ahead_frame': 400, 'first_rider_pause_frame': 80,
                       'first_microphone_pulse_video_frame_approx': 80}
                 mb = dict(ma)
                 if changed == 'signal_frame':
@@ -48,6 +49,15 @@ class ElectricComparisonChecks(unittest.TestCase):
                             'electric_evidence_sha256': 'electric'}
                 a, b = item(ca, ma), item(cb, mb)
                 self.assertTrue(compare(pair, a, b)['passed'])
+                late = {**ma, 'first_microphone_pulse_video_frame_approx': 340}
+                with self.assertRaisesRegex(ValueError, 'pulse did not precede overlap'):
+                    compare(pair, {**a, 'result': {'measured_values': late}}, b)
+                missing_overlap = {**ma, 'first_footprint_overlap_frame': None}
+                with self.assertRaisesRegex(ValueError, 'pass or overlap incomplete'):
+                    compare(pair, {**a, 'result': {'measured_values': missing_overlap}}, b)
+                late_pause = {**ma, 'first_rider_pause_frame': 350}
+                with self.assertRaisesRegex(ValueError, 'requested yield pause timing differs'):
+                    compare(pair, {**a, 'result': {'measured_values': late_pause}}, b)
                 with self.assertRaisesRegex(ValueError, 'fixed source context'):
                     compare(pair, a, {**b, 'road_sha256': 'different'})
                 with self.assertRaisesRegex(ValueError, 'fixed source context'):

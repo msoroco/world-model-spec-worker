@@ -58,6 +58,15 @@ def main():
                                'comparison observed posture contrast differs')
     policy = module.audit_pair_policy(walk[0].parent, ride[0].parent)
     assert policy['fixed_capture_policy_checked'] and not policy['physical_acceptance_claimed']
+    walk_road, ride_road = (walk[0].parent / 'road.xodr', ride[0].parent / 'road.xodr')
+    walk_road.write_text('<OpenDRIVE name="walk"/>\n')
+    ride_road.write_text('<OpenDRIVE name="ride"/>\n')
+    changed_road = reject(module.audit_pair_policy, walk[0].parent, ride[0].parent,
+                          'fixed saved road differs')
+    ride_road.unlink()
+    missing_paired_road = reject(module.audit_pair_policy, walk[0].parent, ride[0].parent,
+                                 'paired saved road source missing')
+    walk_road.unlink()
     ride_config_path = ride[0].parent / 'config.json'
     ride_config = json.loads(ride_config_path.read_text())
     ride_config['duration_s'] = 31
@@ -103,6 +112,8 @@ def main():
             'pair_policy': policy,
             'negative_changed_duration': changed_duration,
             'negative_changed_native_sign': changed_native_sign,
+            'negative_changed_saved_road': changed_road,
+            'negative_missing_paired_road': missing_paired_road,
             'negative_missing_original_delivery': missing_original_delivery}
 
 

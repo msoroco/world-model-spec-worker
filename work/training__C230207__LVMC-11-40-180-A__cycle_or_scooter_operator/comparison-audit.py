@@ -1,5 +1,6 @@
 """Independent source-bound comparison pre-audit for the two exact cases."""
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -83,6 +84,13 @@ def audit_pair_policy(walk_root, ride_root):
             raise ValueError('comparison selected bicycle and original actor differ')
     if any(configs[0].get(key) != configs[1].get(key) for key in CAPTURE_FIXED):
         raise ValueError('comparison fixed capture policy differs')
+    roads = [root / 'road.xodr' for root in roots]
+    if any(path.exists() for path in roads):
+        if not all(path.is_file() for path in roads):
+            raise ValueError('comparison paired saved road source missing')
+        if (hashlib.sha256(roads[0].read_bytes()).digest() !=
+                hashlib.sha256(roads[1].read_bytes()).digest()):
+            raise ValueError('comparison fixed saved road differs')
     for key in ('native_sign_survey', 'native_sidewalk_survey',
                 'sign_orientation', 'sign_x_m'):
         if (contexts[0].get(key) is None or contexts[1].get(key) is None or
@@ -93,6 +101,7 @@ def audit_pair_policy(walk_root, ride_root):
     source_check = audit(*paths)
     return {'source_comparison': source_check,
             'fixed_capture_policy_checked': True,
+            'fixed_saved_road_checked': all(path.is_file() for path in roads),
             'fixed_native_survey_checked': True,
             'physical_acceptance_claimed': False}
 

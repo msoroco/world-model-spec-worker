@@ -124,8 +124,23 @@ def compare(pair, a, b):
         raise ValueError('Electric comparison changed fixed source context')
     geometry = fixed_original_geometry(a, b)
     am, bm = a['result']['measured_values'], b['result']['measured_values']
-    if any(m.get('first_full_ahead_frame') is None for m in (am, bm)):
-        raise ValueError('Original electric pass incomplete')
+    for measured in (am, bm):
+        overlap = measured.get('first_footprint_overlap_frame')
+        ahead = measured.get('first_full_ahead_frame')
+        if (type(overlap) is not int or type(ahead) is not int or
+                not 0 <= overlap < ahead < 600):
+            raise ValueError('Original electric pass or overlap incomplete')
+        pulse = measured.get('first_microphone_pulse_video_frame_approx')
+        if pulse is not None and (type(pulse) is not int or
+                                  not 0 <= pulse or pulse + 20 >= overlap):
+            raise ValueError('Original electric pulse did not precede overlap')
+    for config, measured in ((ac, am), (bc, bm)):
+        pause = measured.get('first_rider_pause_frame')
+        if config['target_request']['pause_requested']:
+            if type(pause) is not int or not 80 <= pause < 110 or pause >= measured['first_footprint_overlap_frame']:
+                raise ValueError('Original electric requested yield pause timing differs')
+        elif pause is not None:
+            raise ValueError('Original electric no-yield attempt includes rider pause')
     if changed == 'signal_frame':
         if (am.get('first_microphone_pulse_video_frame_approx') is None or
                 bm.get('first_microphone_pulse_video_frame_approx') is not None or

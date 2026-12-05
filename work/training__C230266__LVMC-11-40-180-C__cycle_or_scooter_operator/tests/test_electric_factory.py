@@ -74,7 +74,8 @@ class ConditionalFactoryChecks(unittest.TestCase):
                 cb = configs[PACKAGE.name + '__' + second]
                 self.assertEqual(ca['rider_speaker_alsa_device_env'],
                                  cb['rider_speaker_alsa_device_env'])
-                ma = {'first_full_ahead_frame': 400, 'first_rider_pause_frame': 80,
+                ma = {'first_footprint_overlap_frame': 350,
+                      'first_full_ahead_frame': 400, 'first_rider_pause_frame': 80,
                       'first_microphone_pulse_video_frame_approx': 80}
                 mb = dict(ma)
                 if changed == 'signal_frame':
