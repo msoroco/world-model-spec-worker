@@ -115,9 +115,22 @@
             "release_frame 220 to 225",
             "controller lookahead 4.0 m to 5.5 m"
           ],
+          "compatibility": {
+            "log": "selected-proof/controlled_1/fallback2/analysis.log",
+            "negative_log": "selected-proof/controlled_1/fallback2/negative-analysis.log",
+            "receipt": "selected-proof/controlled_1/fallback2/compatibility.json",
+            "sha256": "ae1347de91f6979007ac121001f57056c044fdc6583e4b3578e812ed91bda251"
+          },
           "construction": "current-candidates/mounted_obey/fallback2/construction.json",
           "construction_sha256": "8c54d242557ad1a9fe31be43b70dad46839f2ce8433dd39a92664408859e49ab",
           "id": "fallback2",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate fallback2 --output .runtime-work/c104538-fallback2-controlled1-offline",
+            "construction_sha256": "8c54d242557ad1a9fe31be43b70dad46839f2ce8433dd39a92664408859e49ab",
+            "exit_code": 0,
+            "log": "selected-proof/controlled_1/fallback2/offline.log",
+            "log_sha256": "af0b0112eafd31c8b4f944d29d090dfd5f329af7f9809fdeec823c1c310d3bc2"
+          },
           "trigger": {
             "failure_condition": "persistent heading error above 12 degrees during the governed approach or turn",
             "metric": "signed_route_heading_error_deg",
@@ -128,9 +141,22 @@
           "changed_knobs": [
             "reference-corner camera from [-12,9,5] m to [-12,11,6] m"
           ],
+          "compatibility": {
+            "log": "selected-proof/controlled_1/fallback3/analysis.log",
+            "negative_log": "selected-proof/controlled_1/fallback3/negative-analysis.log",
+            "receipt": "selected-proof/controlled_1/fallback3/compatibility.json",
+            "sha256": "296a719093001d2944aad9ed1f563851ff641837a68a2bb81c1945c38dd63f79"
+          },
           "construction": "current-candidates/mounted_obey/fallback3/construction.json",
           "construction_sha256": "69ab0c3a550ee9ad80064fee382c4ab19e7482fdfa3fc77b09dea4085ed64468",
           "id": "fallback3",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate fallback3 --output .runtime-work/c104538-fallback3-controlled1-offline",
+            "construction_sha256": "69ab0c3a550ee9ad80064fee382c4ab19e7482fdfa3fc77b09dea4085ed64468",
+            "exit_code": 0,
+            "log": "selected-proof/controlled_1/fallback3/offline.log",
+            "log_sha256": "b42d83182288c7bcfb1439ecbb2f8934df4543640cadf47a2a8b611d900bce12"
+          },
           "trigger": {
             "failure_condition": "governing no-U-turn sign visible in fewer than 90 percent of the planned approach frames",
             "metric": "sign_camera_visibility_fraction",
@@ -174,6 +200,20 @@
         "test_log_sha256": "3e45a6819269cae7a7311d7a396dadd7352a747e3a1f23d8c0f2064803137013"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/v2-mounted-obey-primary-recipe.json",
+      "gpu_commands": {
+        "accept_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange accept-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --job \"$JOB_ID\" --attempt \"$ATTEMPT_ID\" --audit \"$DELIVERY_AUDIT\" --review-archive \"$REVIEW_ARCHIVE\"",
+        "additional_source_audit_command": "PYTHONPATH=work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native .venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --attempt \"$ATTEMPT_DIR\" > \"$DELIVERY_AUDIT\"",
+        "candidate_commands": {
+          "fallback1": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate fallback1",
+          "fallback2": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate fallback2",
+          "fallback3": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --candidate fallback3"
+        },
+        "capture_command": ".venv-cpu/bin/python runtime.py capture --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --output \"$ATTEMPT_DIR\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\" --python \"$CARLA_PYTHON\"",
+        "execute_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\"",
+        "owner_release_command": "CASE_ID=training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 .venv-cpu/bin/python runtime.py owner-released --attempt \"$ATTEMPT_DIR\" --receipt \"$OWNER_RELEASE_RECEIPT\" --acknowledge-owner-released",
+        "postprocessing_command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1 --attempt \"$ATTEMPT_DIR\" --output \"$PROCESSED_DIR\" --library runtime/library --validator \"$LEAN_VALIDATOR\" --owner-release-receipt \"$OWNER_RELEASE_RECEIPT\"",
+        "prepare_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_1"
+      },
       "kind": "delivery",
       "measurement_contract": "v2-mounted-obey-measurement-contract.json",
       "measurement_procedure": {
@@ -327,9 +367,22 @@
             "release_frame 220 to 225",
             "controller lookahead 4.0 m to 5.5 m"
           ],
+          "compatibility": {
+            "log": "selected-proof/controlled_2/fallback2/analysis.log",
+            "negative_log": "selected-proof/controlled_2/fallback2/negative-analysis.log",
+            "receipt": "selected-proof/controlled_2/fallback2/compatibility.json",
+            "sha256": "a06e584aec0f23a1d9766e2e64da49ec8c802cacaf8d4769a7d26583658fb315"
+          },
           "construction": "current-candidates/mounted_turn/fallback2/construction.json",
           "construction_sha256": "bdec655db750b360f98662e29caa8efe3c0a6377b0c699f7ef51522dfa366cc4",
           "id": "fallback2",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate fallback2 --output .runtime-work/c104538-fallback2-controlled2-offline",
+            "construction_sha256": "bdec655db750b360f98662e29caa8efe3c0a6377b0c699f7ef51522dfa366cc4",
+            "exit_code": 0,
+            "log": "selected-proof/controlled_2/fallback2/offline.log",
+            "log_sha256": "c432a694ef92c969808564d9112fdf828e54ae2ae33217e270ab874862ffb3cb"
+          },
           "trigger": {
             "failure_condition": "persistent heading error above 12 degrees during the governed approach or turn",
             "metric": "signed_route_heading_error_deg",
@@ -340,9 +393,22 @@
           "changed_knobs": [
             "reference-corner camera from [-12,9,5] m to [-12,11,6] m"
           ],
+          "compatibility": {
+            "log": "selected-proof/controlled_2/fallback3/analysis.log",
+            "negative_log": "selected-proof/controlled_2/fallback3/negative-analysis.log",
+            "receipt": "selected-proof/controlled_2/fallback3/compatibility.json",
+            "sha256": "d296ddcc92f77ee178c9d253fe68e1b91c83668f060928ff4382bdc2e6bf252e"
+          },
           "construction": "current-candidates/mounted_turn/fallback3/construction.json",
           "construction_sha256": "4f0e57fe220c576fc38d6f5f0ea266f05da982649c07d751da7f10981a16a52f",
           "id": "fallback3",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate fallback3 --output .runtime-work/c104538-fallback3-controlled2-offline",
+            "construction_sha256": "4f0e57fe220c576fc38d6f5f0ea266f05da982649c07d751da7f10981a16a52f",
+            "exit_code": 0,
+            "log": "selected-proof/controlled_2/fallback3/offline.log",
+            "log_sha256": "c437d239650d1681c40a596ea5828d25d523ee20042ca729f1869f462a5f279e"
+          },
           "trigger": {
             "failure_condition": "governing no-U-turn sign visible in fewer than 90 percent of the planned approach frames",
             "metric": "sign_camera_visibility_fraction",
@@ -386,6 +452,20 @@
         "test_log_sha256": "43d33f31ae9339d7f33f8e941497848f8cbf51bbe52d2404bf82826b45bed7a1"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/v2-mounted-turn-primary-recipe.json",
+      "gpu_commands": {
+        "accept_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange accept-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --job \"$JOB_ID\" --attempt \"$ATTEMPT_ID\" --audit \"$DELIVERY_AUDIT\" --review-archive \"$REVIEW_ARCHIVE\"",
+        "additional_source_audit_command": "PYTHONPATH=work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native .venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --attempt \"$ATTEMPT_DIR\" > \"$DELIVERY_AUDIT\"",
+        "candidate_commands": {
+          "fallback1": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate fallback1",
+          "fallback2": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate fallback2",
+          "fallback3": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --candidate fallback3"
+        },
+        "capture_command": ".venv-cpu/bin/python runtime.py capture --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --output \"$ATTEMPT_DIR\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\" --python \"$CARLA_PYTHON\"",
+        "execute_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\"",
+        "owner_release_command": "CASE_ID=training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 .venv-cpu/bin/python runtime.py owner-released --attempt \"$ATTEMPT_DIR\" --receipt \"$OWNER_RELEASE_RECEIPT\" --acknowledge-owner-released",
+        "postprocessing_command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2 --attempt \"$ATTEMPT_DIR\" --output \"$PROCESSED_DIR\" --library runtime/library --validator \"$LEAN_VALIDATOR\" --owner-release-receipt \"$OWNER_RELEASE_RECEIPT\"",
+        "prepare_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_2"
+      },
       "kind": "delivery",
       "measurement_contract": "v2-mounted-turn-measurement-contract.json",
       "measurement_procedure": {
@@ -539,9 +619,22 @@
             "release_frame 220 to 225",
             "controller lookahead 4.0 m to 5.5 m"
           ],
+          "compatibility": {
+            "log": "selected-proof/controlled_3/fallback2/analysis.log",
+            "negative_log": "selected-proof/controlled_3/fallback2/negative-analysis.log",
+            "receipt": "selected-proof/controlled_3/fallback2/compatibility.json",
+            "sha256": "3d4b06b51b23abbaa58d51dd2974262ea05c4b2f49188ff2f4de1e2ed68d701c"
+          },
           "construction": "current-candidates/dismounted_turn/fallback2/construction.json",
           "construction_sha256": "cba827cc2545cbcd054bb2fb81a825540774958384f6c4a7b365320c3d2d16cc",
           "id": "fallback2",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3 --candidate fallback2 --output .runtime-work/c104538-fallback2-controlled3-offline",
+            "construction_sha256": "cba827cc2545cbcd054bb2fb81a825540774958384f6c4a7b365320c3d2d16cc",
+            "exit_code": 0,
+            "log": "selected-proof/controlled_3/fallback2/offline.log",
+            "log_sha256": "40692c7b0f4e9edde248ab7b2f861be2ba6c3e00f860ccb0d2ce14e517d6ac69"
+          },
           "trigger": {
             "failure_condition": "persistent heading error above 12 degrees during the governed approach or turn",
             "metric": "signed_route_heading_error_deg",
@@ -552,9 +645,22 @@
           "changed_knobs": [
             "reference-corner camera from [-12,9,5] m to [-12,11,6] m"
           ],
+          "compatibility": {
+            "log": "selected-proof/controlled_3/fallback3/analysis.log",
+            "negative_log": "selected-proof/controlled_3/fallback3/negative-analysis.log",
+            "receipt": "selected-proof/controlled_3/fallback3/compatibility.json",
+            "sha256": "a99ee626f89bf8625187cbe5ec9dac3193095f6e0ab40d285717fee0bcc8c647"
+          },
           "construction": "current-candidates/dismounted_turn/fallback3/construction.json",
           "construction_sha256": "63631a75e55188b50d2010d201de1aa50f232d23b5abfd07227bb43c724ca9c0",
           "id": "fallback3",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3 --candidate fallback3 --output .runtime-work/c104538-fallback3-controlled3-offline",
+            "construction_sha256": "63631a75e55188b50d2010d201de1aa50f232d23b5abfd07227bb43c724ca9c0",
+            "exit_code": 0,
+            "log": "selected-proof/controlled_3/fallback3/offline.log",
+            "log_sha256": "f2cf245863faf219b6c4d7b34a563628d98c36aa405091acc139536a353c9c73"
+          },
           "trigger": {
             "failure_condition": "governing no-U-turn sign visible in fewer than 90 percent of the planned approach frames",
             "metric": "sign_camera_visibility_fraction",
@@ -598,6 +704,20 @@
         "test_log_sha256": "1f86ef957a9c95a0876ab77abee847f86bc2a0263ca3691794ca6056ed340b44"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/v2-dismounted-turn-primary-recipe.json",
+      "gpu_commands": {
+        "accept_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange accept-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3 --job \"$JOB_ID\" --attempt \"$ATTEMPT_ID\" --audit \"$DELIVERY_AUDIT\" --review-archive \"$REVIEW_ARCHIVE\"",
+        "additional_source_audit_command": "PYTHONPATH=work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native .venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3 --attempt \"$ATTEMPT_DIR\" > \"$DELIVERY_AUDIT\"",
+        "candidate_commands": {
+          "fallback1": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3 --candidate fallback1",
+          "fallback2": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3 --candidate fallback2",
+          "fallback3": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3 --candidate fallback3"
+        },
+        "capture_command": ".venv-cpu/bin/python runtime.py capture --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3 --output \"$ATTEMPT_DIR\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\" --python \"$CARLA_PYTHON\"",
+        "execute_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3 --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\"",
+        "owner_release_command": "CASE_ID=training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3 .venv-cpu/bin/python runtime.py owner-released --attempt \"$ATTEMPT_DIR\" --receipt \"$OWNER_RELEASE_RECEIPT\" --acknowledge-owner-released",
+        "postprocessing_command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3 --attempt \"$ATTEMPT_DIR\" --output \"$PROCESSED_DIR\" --library runtime/library --validator \"$LEAN_VALIDATOR\" --owner-release-receipt \"$OWNER_RELEASE_RECEIPT\"",
+        "prepare_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__controlled_3"
+      },
       "kind": "delivery",
       "measurement_contract": "v2-dismounted-turn-measurement-contract.json",
       "measurement_procedure": {
@@ -745,6 +865,59 @@
             "metric": "available_approach_runway_m",
             "source": "original Native lane and body samples joined to rider camera frames"
           }
+        },
+        {
+          "changed_knobs": [
+            "release_frame 220 to 225",
+            "controller lookahead 4.0 m to 5.5 m"
+          ],
+          "compatibility": {
+            "log": "selected-proof/electric_bicycle_obey/fallback2/analysis.log",
+            "negative_log": "selected-proof/electric_bicycle_obey/fallback2/negative-analysis.log",
+            "receipt": "selected-proof/electric_bicycle_obey/fallback2/compatibility.json",
+            "sha256": "f561b5fa6bd815b5bd3313a857b8f1eab88960a3b630d2a455b6e91e921ed4c4"
+          },
+          "construction": "electric-drafts/electric_bicycle_obey/fallback2/construction.json",
+          "construction_sha256": "e04fe46d1e0eb2187cc008b4910b8aa926bb565fa62be587396031669c66c604",
+          "id": "fallback2",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey --candidate fallback2 --output .runtime-work/c104538-dec4-electric_bicycle_obey-fallback2-offline",
+            "construction_sha256": "e04fe46d1e0eb2187cc008b4910b8aa926bb565fa62be587396031669c66c604",
+            "exit_code": 0,
+            "log": "selected-proof/electric_bicycle_obey/fallback2/offline.log",
+            "log_sha256": "c5bb9ce8e1ad1504e40306baf46ccf719016eda25dcad6b401eb60a699bdd421"
+          },
+          "trigger": {
+            "failure_condition": "persistent heading error above 12 degrees during the governed approach or turn",
+            "metric": "signed_route_heading_error_deg",
+            "source": "original Native heading and lane samples joined to rider frames"
+          }
+        },
+        {
+          "changed_knobs": [
+            "reference-corner camera from [-12,9,5] m to [-12,11,6] m"
+          ],
+          "compatibility": {
+            "log": "selected-proof/electric_bicycle_obey/fallback3/analysis.log",
+            "negative_log": "selected-proof/electric_bicycle_obey/fallback3/negative-analysis.log",
+            "receipt": "selected-proof/electric_bicycle_obey/fallback3/compatibility.json",
+            "sha256": "5844d94cd0febebb19a45b4a4d379a23161d104b248c67365efa2ca5b417d2d7"
+          },
+          "construction": "electric-drafts/electric_bicycle_obey/fallback3/construction.json",
+          "construction_sha256": "114cc8c3834e50b369f53bc6c758bb1864992262a8110ca083bd047606829ff1",
+          "id": "fallback3",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey --candidate fallback3 --output .runtime-work/c104538-dec4-electric_bicycle_obey-fallback3-offline",
+            "construction_sha256": "114cc8c3834e50b369f53bc6c758bb1864992262a8110ca083bd047606829ff1",
+            "exit_code": 0,
+            "log": "selected-proof/electric_bicycle_obey/fallback3/offline.log",
+            "log_sha256": "76aa1f1298b9b37eaa75d700ba196d6738cb15f38ab7efbf963b3c71ba81dc33"
+          },
+          "trigger": {
+            "failure_condition": "governing no-U-turn sign visible in fewer than 90 percent of planned approach frames",
+            "metric": "sign_camera_visibility_fraction",
+            "source": "original reference-corner camera and Native sign landmark frame join"
+          }
         }
       ],
       "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey",
@@ -783,6 +956,20 @@
         "test_log_sha256": "a925ca8db6950b83210adf6b6fc08b755f196c4e0749edfa70b5a48e7b6acc90"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/electric-drafts/electric_bicycle_obey/recipe.json",
+      "gpu_commands": {
+        "accept_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange accept-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey --job \"$JOB_ID\" --attempt \"$ATTEMPT_ID\" --audit \"$DELIVERY_AUDIT\" --review-archive \"$REVIEW_ARCHIVE\"",
+        "additional_source_audit_command": "PYTHONPATH=work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native .venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey --attempt \"$ATTEMPT_DIR\" > \"$DELIVERY_AUDIT\"",
+        "candidate_commands": {
+          "fallback1": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey --candidate fallback1",
+          "fallback2": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey --candidate fallback2",
+          "fallback3": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey --candidate fallback3"
+        },
+        "capture_command": ".venv-cpu/bin/python runtime.py capture --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey --output \"$ATTEMPT_DIR\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\" --python \"$CARLA_PYTHON\"",
+        "execute_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\"",
+        "owner_release_command": "CASE_ID=training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey .venv-cpu/bin/python runtime.py owner-released --attempt \"$ATTEMPT_DIR\" --receipt \"$OWNER_RELEASE_RECEIPT\" --acknowledge-owner-released",
+        "postprocessing_command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey --attempt \"$ATTEMPT_DIR\" --output \"$PROCESSED_DIR\" --library runtime/library --validator \"$LEAN_VALIDATOR\" --owner-release-receipt \"$OWNER_RELEASE_RECEIPT\"",
+        "prepare_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_obey"
+      },
       "kind": "delivery",
       "measurement_contract": "electric-drafts/electric_bicycle_obey/measurement-contract.json",
       "measurement_procedure": {
@@ -930,6 +1117,59 @@
             "metric": "available_approach_runway_m",
             "source": "original Native lane and body samples joined to rider camera frames"
           }
+        },
+        {
+          "changed_knobs": [
+            "release_frame 220 to 225",
+            "controller lookahead 4.0 m to 5.5 m"
+          ],
+          "compatibility": {
+            "log": "selected-proof/electric_bicycle_turn/fallback2/analysis.log",
+            "negative_log": "selected-proof/electric_bicycle_turn/fallback2/negative-analysis.log",
+            "receipt": "selected-proof/electric_bicycle_turn/fallback2/compatibility.json",
+            "sha256": "6288c7880909df7ffd66a1b719ff89e038c57188a6900f088ea0dc0272c8121d"
+          },
+          "construction": "electric-drafts/electric_bicycle_turn/fallback2/construction.json",
+          "construction_sha256": "86439be7f23dc53c53c51701193133b06f88d4dc286a3468ee305d3c106a65bb",
+          "id": "fallback2",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn --candidate fallback2 --output .runtime-work/c104538-dec4-electric_bicycle_turn-fallback2-offline",
+            "construction_sha256": "86439be7f23dc53c53c51701193133b06f88d4dc286a3468ee305d3c106a65bb",
+            "exit_code": 0,
+            "log": "selected-proof/electric_bicycle_turn/fallback2/offline.log",
+            "log_sha256": "0beede128c8c1e57b429ab57e872cbcd18e9043ee935ed519e6e0f36dde4dc3b"
+          },
+          "trigger": {
+            "failure_condition": "persistent heading error above 12 degrees during the governed approach or turn",
+            "metric": "signed_route_heading_error_deg",
+            "source": "original Native heading and lane samples joined to rider frames"
+          }
+        },
+        {
+          "changed_knobs": [
+            "reference-corner camera from [-12,9,5] m to [-12,11,6] m"
+          ],
+          "compatibility": {
+            "log": "selected-proof/electric_bicycle_turn/fallback3/analysis.log",
+            "negative_log": "selected-proof/electric_bicycle_turn/fallback3/negative-analysis.log",
+            "receipt": "selected-proof/electric_bicycle_turn/fallback3/compatibility.json",
+            "sha256": "7f607a274b7cac39d2930f6350304d64ffe8eda90d545a85578555d598fa0a7b"
+          },
+          "construction": "electric-drafts/electric_bicycle_turn/fallback3/construction.json",
+          "construction_sha256": "5ed568d25aba1ff14809d15f64977fad0ee97a21f1e2c3fbfbed912b293a573f",
+          "id": "fallback3",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn --candidate fallback3 --output .runtime-work/c104538-dec4-electric_bicycle_turn-fallback3-offline",
+            "construction_sha256": "5ed568d25aba1ff14809d15f64977fad0ee97a21f1e2c3fbfbed912b293a573f",
+            "exit_code": 0,
+            "log": "selected-proof/electric_bicycle_turn/fallback3/offline.log",
+            "log_sha256": "22863fe22f3a5eb210b5d9b6bafe943765fe52d24f208372115fb4e099cc9d66"
+          },
+          "trigger": {
+            "failure_condition": "governing no-U-turn sign visible in fewer than 90 percent of planned approach frames",
+            "metric": "sign_camera_visibility_fraction",
+            "source": "original reference-corner camera and Native sign landmark frame join"
+          }
         }
       ],
       "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn",
@@ -968,6 +1208,20 @@
         "test_log_sha256": "8cc1e6821ca73326a28beabb0dbf060c55e06380386f2bfad272acbb78013056"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/electric-drafts/electric_bicycle_turn/recipe.json",
+      "gpu_commands": {
+        "accept_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange accept-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn --job \"$JOB_ID\" --attempt \"$ATTEMPT_ID\" --audit \"$DELIVERY_AUDIT\" --review-archive \"$REVIEW_ARCHIVE\"",
+        "additional_source_audit_command": "PYTHONPATH=work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native .venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn --attempt \"$ATTEMPT_DIR\" > \"$DELIVERY_AUDIT\"",
+        "candidate_commands": {
+          "fallback1": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn --candidate fallback1",
+          "fallback2": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn --candidate fallback2",
+          "fallback3": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn --candidate fallback3"
+        },
+        "capture_command": ".venv-cpu/bin/python runtime.py capture --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn --output \"$ATTEMPT_DIR\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\" --python \"$CARLA_PYTHON\"",
+        "execute_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\"",
+        "owner_release_command": "CASE_ID=training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn .venv-cpu/bin/python runtime.py owner-released --attempt \"$ATTEMPT_DIR\" --receipt \"$OWNER_RELEASE_RECEIPT\" --acknowledge-owner-released",
+        "postprocessing_command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn --attempt \"$ATTEMPT_DIR\" --output \"$PROCESSED_DIR\" --library runtime/library --validator \"$LEAN_VALIDATOR\" --owner-release-receipt \"$OWNER_RELEASE_RECEIPT\"",
+        "prepare_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_turn"
+      },
       "kind": "delivery",
       "measurement_contract": "electric-drafts/electric_bicycle_turn/measurement-contract.json",
       "measurement_procedure": {
@@ -1115,6 +1369,59 @@
             "metric": "available_approach_runway_m",
             "source": "original Native lane and body samples joined to rider camera frames"
           }
+        },
+        {
+          "changed_knobs": [
+            "release_frame 220 to 225",
+            "controller lookahead 4.0 m to 5.5 m"
+          ],
+          "compatibility": {
+            "log": "selected-proof/electric_bicycle_dismount/fallback2/analysis.log",
+            "negative_log": "selected-proof/electric_bicycle_dismount/fallback2/negative-analysis.log",
+            "receipt": "selected-proof/electric_bicycle_dismount/fallback2/compatibility.json",
+            "sha256": "df034ff1e90d70b44eef25c2514da1efcde375a8e3f06fec4c7ddb3fb787b02a"
+          },
+          "construction": "electric-drafts/electric_bicycle_dismount/fallback2/construction.json",
+          "construction_sha256": "d44ff0d0ebdbb0494f185a64b6619e9325bb3741964d42cbc9aa996bb437c801",
+          "id": "fallback2",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount --candidate fallback2 --output .runtime-work/c104538-dec4-electric_bicycle_dismount-fallback2-offline",
+            "construction_sha256": "d44ff0d0ebdbb0494f185a64b6619e9325bb3741964d42cbc9aa996bb437c801",
+            "exit_code": 0,
+            "log": "selected-proof/electric_bicycle_dismount/fallback2/offline.log",
+            "log_sha256": "d9e7ae22ed32ce80ec9eea7fa53208d051380988ab8d058550e0d4cde98b1bb0"
+          },
+          "trigger": {
+            "failure_condition": "persistent heading error above 12 degrees during the governed approach or turn",
+            "metric": "signed_route_heading_error_deg",
+            "source": "original Native heading and lane samples joined to rider frames"
+          }
+        },
+        {
+          "changed_knobs": [
+            "reference-corner camera from [-12,9,5] m to [-12,11,6] m"
+          ],
+          "compatibility": {
+            "log": "selected-proof/electric_bicycle_dismount/fallback3/analysis.log",
+            "negative_log": "selected-proof/electric_bicycle_dismount/fallback3/negative-analysis.log",
+            "receipt": "selected-proof/electric_bicycle_dismount/fallback3/compatibility.json",
+            "sha256": "546b0cb5b3afb23e9e50c1195abb72e9116c3ceabd5c339cbdf6d4cddd7540ac"
+          },
+          "construction": "electric-drafts/electric_bicycle_dismount/fallback3/construction.json",
+          "construction_sha256": "cb88005b3c458f4a3c6a23a010b7f59e82eb8d3bd2e91b9c8d8ee2dcb0a3e886",
+          "id": "fallback3",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount --candidate fallback3 --output .runtime-work/c104538-dec4-electric_bicycle_dismount-fallback3-offline",
+            "construction_sha256": "cb88005b3c458f4a3c6a23a010b7f59e82eb8d3bd2e91b9c8d8ee2dcb0a3e886",
+            "exit_code": 0,
+            "log": "selected-proof/electric_bicycle_dismount/fallback3/offline.log",
+            "log_sha256": "800f643fd878961dab801b7e1da4e99bde449871b0abf2cd07483ba253b60f59"
+          },
+          "trigger": {
+            "failure_condition": "governing no-U-turn sign visible in fewer than 90 percent of planned approach frames",
+            "metric": "sign_camera_visibility_fraction",
+            "source": "original reference-corner camera and Native sign landmark frame join"
+          }
         }
       ],
       "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount",
@@ -1153,6 +1460,20 @@
         "test_log_sha256": "1d9e0e4bc6601292bd6b6ee7a95300526a332c0d0c271edbd2b87c773b47718c"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/electric-drafts/electric_bicycle_dismount/recipe.json",
+      "gpu_commands": {
+        "accept_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange accept-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount --job \"$JOB_ID\" --attempt \"$ATTEMPT_ID\" --audit \"$DELIVERY_AUDIT\" --review-archive \"$REVIEW_ARCHIVE\"",
+        "additional_source_audit_command": "PYTHONPATH=work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native .venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount --attempt \"$ATTEMPT_DIR\" > \"$DELIVERY_AUDIT\"",
+        "candidate_commands": {
+          "fallback1": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount --candidate fallback1",
+          "fallback2": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount --candidate fallback2",
+          "fallback3": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount --candidate fallback3"
+        },
+        "capture_command": ".venv-cpu/bin/python runtime.py capture --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount --output \"$ATTEMPT_DIR\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\" --python \"$CARLA_PYTHON\"",
+        "execute_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\"",
+        "owner_release_command": "CASE_ID=training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount .venv-cpu/bin/python runtime.py owner-released --attempt \"$ATTEMPT_DIR\" --receipt \"$OWNER_RELEASE_RECEIPT\" --acknowledge-owner-released",
+        "postprocessing_command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount --attempt \"$ATTEMPT_DIR\" --output \"$PROCESSED_DIR\" --library runtime/library --validator \"$LEAN_VALIDATOR\" --owner-release-receipt \"$OWNER_RELEASE_RECEIPT\"",
+        "prepare_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_bicycle_dismount"
+      },
       "kind": "delivery",
       "measurement_contract": "electric-drafts/electric_bicycle_dismount/measurement-contract.json",
       "measurement_procedure": {
@@ -1300,6 +1621,59 @@
             "metric": "available_approach_runway_m",
             "source": "original Native lane and body samples joined to rider camera frames"
           }
+        },
+        {
+          "changed_knobs": [
+            "release_frame 220 to 225",
+            "controller lookahead 4.0 m to 5.5 m"
+          ],
+          "compatibility": {
+            "log": "selected-proof/electric_scooter_obey/fallback2/analysis.log",
+            "negative_log": "selected-proof/electric_scooter_obey/fallback2/negative-analysis.log",
+            "receipt": "selected-proof/electric_scooter_obey/fallback2/compatibility.json",
+            "sha256": "2662beb72534ef92f84623cc56fd6baf58ccf0c9e8d603fd55b6c4c1404aa1f4"
+          },
+          "construction": "electric-drafts/electric_scooter_obey/fallback2/construction.json",
+          "construction_sha256": "c2679cb49dd6aef8730e258f4a1eab3be6e1968ef8c52cf53c45ca43dc3bdfba",
+          "id": "fallback2",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey --candidate fallback2 --output .runtime-work/c104538-dec4-electric_scooter_obey-fallback2-offline",
+            "construction_sha256": "c2679cb49dd6aef8730e258f4a1eab3be6e1968ef8c52cf53c45ca43dc3bdfba",
+            "exit_code": 0,
+            "log": "selected-proof/electric_scooter_obey/fallback2/offline.log",
+            "log_sha256": "c3e84f7ff5c2360803d5c2d154b9a2ec158542fa45543e8829696a00c6ddda04"
+          },
+          "trigger": {
+            "failure_condition": "persistent heading error above 12 degrees during the governed approach or turn",
+            "metric": "signed_route_heading_error_deg",
+            "source": "original Native heading and lane samples joined to rider frames"
+          }
+        },
+        {
+          "changed_knobs": [
+            "reference-corner camera from [-12,9,5] m to [-12,11,6] m"
+          ],
+          "compatibility": {
+            "log": "selected-proof/electric_scooter_obey/fallback3/analysis.log",
+            "negative_log": "selected-proof/electric_scooter_obey/fallback3/negative-analysis.log",
+            "receipt": "selected-proof/electric_scooter_obey/fallback3/compatibility.json",
+            "sha256": "f56e271eee0c8be86c443ed6e10043f2e58389a8f50b9284cdd4192cb2e202dc"
+          },
+          "construction": "electric-drafts/electric_scooter_obey/fallback3/construction.json",
+          "construction_sha256": "7d72e5e839c8fa66f77f8204f7ccfd7a9bb69a26a1115653ddf5829b6a09cf83",
+          "id": "fallback3",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey --candidate fallback3 --output .runtime-work/c104538-dec4-electric_scooter_obey-fallback3-offline",
+            "construction_sha256": "7d72e5e839c8fa66f77f8204f7ccfd7a9bb69a26a1115653ddf5829b6a09cf83",
+            "exit_code": 0,
+            "log": "selected-proof/electric_scooter_obey/fallback3/offline.log",
+            "log_sha256": "005d214858ec4b4f36b21ccabe1fad8516710760990a4e77b0e145957c18517f"
+          },
+          "trigger": {
+            "failure_condition": "governing no-U-turn sign visible in fewer than 90 percent of planned approach frames",
+            "metric": "sign_camera_visibility_fraction",
+            "source": "original reference-corner camera and Native sign landmark frame join"
+          }
         }
       ],
       "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey",
@@ -1338,6 +1712,20 @@
         "test_log_sha256": "e8f0ca957f1739afa67ed36f14f1e5f3d3d10e0206dc94057c3b81286061352b"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/electric-drafts/electric_scooter_obey/recipe.json",
+      "gpu_commands": {
+        "accept_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange accept-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey --job \"$JOB_ID\" --attempt \"$ATTEMPT_ID\" --audit \"$DELIVERY_AUDIT\" --review-archive \"$REVIEW_ARCHIVE\"",
+        "additional_source_audit_command": "PYTHONPATH=work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native .venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey --attempt \"$ATTEMPT_DIR\" > \"$DELIVERY_AUDIT\"",
+        "candidate_commands": {
+          "fallback1": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey --candidate fallback1",
+          "fallback2": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey --candidate fallback2",
+          "fallback3": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey --candidate fallback3"
+        },
+        "capture_command": ".venv-cpu/bin/python runtime.py capture --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey --output \"$ATTEMPT_DIR\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\" --python \"$CARLA_PYTHON\"",
+        "execute_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\"",
+        "owner_release_command": "CASE_ID=training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey .venv-cpu/bin/python runtime.py owner-released --attempt \"$ATTEMPT_DIR\" --receipt \"$OWNER_RELEASE_RECEIPT\" --acknowledge-owner-released",
+        "postprocessing_command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey --attempt \"$ATTEMPT_DIR\" --output \"$PROCESSED_DIR\" --library runtime/library --validator \"$LEAN_VALIDATOR\" --owner-release-receipt \"$OWNER_RELEASE_RECEIPT\"",
+        "prepare_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_obey"
+      },
       "kind": "delivery",
       "measurement_contract": "electric-drafts/electric_scooter_obey/measurement-contract.json",
       "measurement_procedure": {
@@ -1485,6 +1873,59 @@
             "metric": "available_approach_runway_m",
             "source": "original Native lane and body samples joined to rider camera frames"
           }
+        },
+        {
+          "changed_knobs": [
+            "release_frame 220 to 225",
+            "controller lookahead 4.0 m to 5.5 m"
+          ],
+          "compatibility": {
+            "log": "selected-proof/electric_scooter_turn/fallback2/analysis.log",
+            "negative_log": "selected-proof/electric_scooter_turn/fallback2/negative-analysis.log",
+            "receipt": "selected-proof/electric_scooter_turn/fallback2/compatibility.json",
+            "sha256": "57d2c7b37e1794dee02a7b413e8f91ad898e36c02d642b164baf734674577432"
+          },
+          "construction": "electric-drafts/electric_scooter_turn/fallback2/construction.json",
+          "construction_sha256": "9d894d066d3794fac4ecb20730a30cf4dab02284bd9f839f904e7b4bdfc7adb3",
+          "id": "fallback2",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn --candidate fallback2 --output .runtime-work/c104538-dec4-electric_scooter_turn-fallback2-offline",
+            "construction_sha256": "9d894d066d3794fac4ecb20730a30cf4dab02284bd9f839f904e7b4bdfc7adb3",
+            "exit_code": 0,
+            "log": "selected-proof/electric_scooter_turn/fallback2/offline.log",
+            "log_sha256": "0beede128c8c1e57b429ab57e872cbcd18e9043ee935ed519e6e0f36dde4dc3b"
+          },
+          "trigger": {
+            "failure_condition": "persistent heading error above 12 degrees during the governed approach or turn",
+            "metric": "signed_route_heading_error_deg",
+            "source": "original Native heading and lane samples joined to rider frames"
+          }
+        },
+        {
+          "changed_knobs": [
+            "reference-corner camera from [-12,9,5] m to [-12,11,6] m"
+          ],
+          "compatibility": {
+            "log": "selected-proof/electric_scooter_turn/fallback3/analysis.log",
+            "negative_log": "selected-proof/electric_scooter_turn/fallback3/negative-analysis.log",
+            "receipt": "selected-proof/electric_scooter_turn/fallback3/compatibility.json",
+            "sha256": "e08d8a44689b1cdd77729dbbe27460c9723d53c9af88cb3f7c481947e9601f70"
+          },
+          "construction": "electric-drafts/electric_scooter_turn/fallback3/construction.json",
+          "construction_sha256": "e2155e0803b7ccc287765ab1cd19133f8063ac883ecf841ffdc58020ef9f7330",
+          "id": "fallback3",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn --candidate fallback3 --output .runtime-work/c104538-dec4-electric_scooter_turn-fallback3-offline",
+            "construction_sha256": "e2155e0803b7ccc287765ab1cd19133f8063ac883ecf841ffdc58020ef9f7330",
+            "exit_code": 0,
+            "log": "selected-proof/electric_scooter_turn/fallback3/offline.log",
+            "log_sha256": "b2513cf5d6b977ba9217101a2b46b2da49e155d75a906892a2a6ea331ee61803"
+          },
+          "trigger": {
+            "failure_condition": "governing no-U-turn sign visible in fewer than 90 percent of planned approach frames",
+            "metric": "sign_camera_visibility_fraction",
+            "source": "original reference-corner camera and Native sign landmark frame join"
+          }
         }
       ],
       "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn",
@@ -1523,6 +1964,20 @@
         "test_log_sha256": "629a071c0870b10e1ac6416badc1220702d8ec69eaea06b5514c7ee977d2f61e"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/electric-drafts/electric_scooter_turn/recipe.json",
+      "gpu_commands": {
+        "accept_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange accept-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn --job \"$JOB_ID\" --attempt \"$ATTEMPT_ID\" --audit \"$DELIVERY_AUDIT\" --review-archive \"$REVIEW_ARCHIVE\"",
+        "additional_source_audit_command": "PYTHONPATH=work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native .venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn --attempt \"$ATTEMPT_DIR\" > \"$DELIVERY_AUDIT\"",
+        "candidate_commands": {
+          "fallback1": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn --candidate fallback1",
+          "fallback2": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn --candidate fallback2",
+          "fallback3": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn --candidate fallback3"
+        },
+        "capture_command": ".venv-cpu/bin/python runtime.py capture --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn --output \"$ATTEMPT_DIR\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\" --python \"$CARLA_PYTHON\"",
+        "execute_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\"",
+        "owner_release_command": "CASE_ID=training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn .venv-cpu/bin/python runtime.py owner-released --attempt \"$ATTEMPT_DIR\" --receipt \"$OWNER_RELEASE_RECEIPT\" --acknowledge-owner-released",
+        "postprocessing_command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn --attempt \"$ATTEMPT_DIR\" --output \"$PROCESSED_DIR\" --library runtime/library --validator \"$LEAN_VALIDATOR\" --owner-release-receipt \"$OWNER_RELEASE_RECEIPT\"",
+        "prepare_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_turn"
+      },
       "kind": "delivery",
       "measurement_contract": "electric-drafts/electric_scooter_turn/measurement-contract.json",
       "measurement_procedure": {
@@ -1670,6 +2125,59 @@
             "metric": "available_approach_runway_m",
             "source": "original Native lane and body samples joined to rider camera frames"
           }
+        },
+        {
+          "changed_knobs": [
+            "release_frame 220 to 225",
+            "controller lookahead 4.0 m to 5.5 m"
+          ],
+          "compatibility": {
+            "log": "selected-proof/electric_scooter_dismount/fallback2/analysis.log",
+            "negative_log": "selected-proof/electric_scooter_dismount/fallback2/negative-analysis.log",
+            "receipt": "selected-proof/electric_scooter_dismount/fallback2/compatibility.json",
+            "sha256": "ad164916da8fc6b7046907a155acbccd8bb3df8dc3716d9f6e7896d515de4ba7"
+          },
+          "construction": "electric-drafts/electric_scooter_dismount/fallback2/construction.json",
+          "construction_sha256": "2f7e7f4cc22163afe30a15abbd336358314f519debed1225f23cabb868b84edd",
+          "id": "fallback2",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount --candidate fallback2 --output .runtime-work/c104538-dec4-electric_scooter_dismount-fallback2-offline",
+            "construction_sha256": "2f7e7f4cc22163afe30a15abbd336358314f519debed1225f23cabb868b84edd",
+            "exit_code": 0,
+            "log": "selected-proof/electric_scooter_dismount/fallback2/offline.log",
+            "log_sha256": "7a1b16cc1f404ae530d6b16662b7e6f88c663ab4fdcefe3e1a3324a7222b5024"
+          },
+          "trigger": {
+            "failure_condition": "persistent heading error above 12 degrees during the governed approach or turn",
+            "metric": "signed_route_heading_error_deg",
+            "source": "original Native heading and lane samples joined to rider frames"
+          }
+        },
+        {
+          "changed_knobs": [
+            "reference-corner camera from [-12,9,5] m to [-12,11,6] m"
+          ],
+          "compatibility": {
+            "log": "selected-proof/electric_scooter_dismount/fallback3/analysis.log",
+            "negative_log": "selected-proof/electric_scooter_dismount/fallback3/negative-analysis.log",
+            "receipt": "selected-proof/electric_scooter_dismount/fallback3/compatibility.json",
+            "sha256": "b9016c619805b8e2f3c5c813eb587e595869ed7f7cb70dca468b013fe7691306"
+          },
+          "construction": "electric-drafts/electric_scooter_dismount/fallback3/construction.json",
+          "construction_sha256": "c4e333b74823dc3016b92b941430ea3a4c9e0b61bd3aeac08dcdb13500506744",
+          "id": "fallback3",
+          "offline": {
+            "command": ".venv-cpu/bin/python runtime.py offline --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount --candidate fallback3 --output .runtime-work/c104538-dec4-electric_scooter_dismount-fallback3-offline",
+            "construction_sha256": "c4e333b74823dc3016b92b941430ea3a4c9e0b61bd3aeac08dcdb13500506744",
+            "exit_code": 0,
+            "log": "selected-proof/electric_scooter_dismount/fallback3/offline.log",
+            "log_sha256": "699895aa3fd4e675acf0bb9565e3675484bca25685aec565dd25748125cad11b"
+          },
+          "trigger": {
+            "failure_condition": "governing no-U-turn sign visible in fewer than 90 percent of planned approach frames",
+            "metric": "sign_camera_visibility_fraction",
+            "source": "original reference-corner camera and Native sign landmark frame join"
+          }
         }
       ],
       "case_id": "training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount",
@@ -1708,6 +2216,20 @@
         "test_log_sha256": "cfb148d26f6d08c47ecfd672fd1d2b917672565f6e257f3a547b329509fdb528"
       },
       "fixture_recipe": "work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/electric-drafts/electric_scooter_dismount/recipe.json",
+      "gpu_commands": {
+        "accept_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange accept-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount --job \"$JOB_ID\" --attempt \"$ATTEMPT_ID\" --audit \"$DELIVERY_AUDIT\" --review-archive \"$REVIEW_ARCHIVE\"",
+        "additional_source_audit_command": "PYTHONPATH=work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native .venv-cpu/bin/python work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/native/delivery_audit.py --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount --attempt \"$ATTEMPT_DIR\" > \"$DELIVERY_AUDIT\"",
+        "candidate_commands": {
+          "fallback1": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount --candidate fallback1",
+          "fallback2": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount --candidate fallback2",
+          "fallback3": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount --candidate fallback3"
+        },
+        "capture_command": ".venv-cpu/bin/python runtime.py capture --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount --output \"$ATTEMPT_DIR\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\" --python \"$CARLA_PYTHON\"",
+        "execute_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange execute-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --run \"$RUN\" --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount --job \"$JOB_ID\" --python \"$CARLA_PYTHON\" --host \"$CARLA_HOST\" --port \"$CARLA_PORT\"",
+        "owner_release_command": "CASE_ID=training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount .venv-cpu/bin/python runtime.py owner-released --attempt \"$ATTEMPT_DIR\" --receipt \"$OWNER_RELEASE_RECEIPT\" --acknowledge-owner-released",
+        "postprocessing_command": ".venv-cpu/bin/python runtime.py process-saved --manifest work/training__C104538__LVMC-11-40-080__cycle_or_scooter_operator/execution-manifest.json --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount --attempt \"$ATTEMPT_DIR\" --output \"$PROCESSED_DIR\" --library runtime/library --validator \"$LEAN_VALIDATOR\" --owner-release-receipt \"$OWNER_RELEASE_RECEIPT\"",
+        "prepare_command": "PYTHONPATH=runtime/scenario_pipeline python3.11 -m worker_exchange prepare-delivery --repo . --batch full-train-delivery --db \"$DB\" --assignment training__C104538__LVMC-11-40-080__cycle_or_scooter_operator --case training__C104538__LVMC-11-40-080__cycle_or_scooter_operator__electric_scooter_dismount"
+      },
       "kind": "delivery",
       "measurement_contract": "electric-drafts/electric_scooter_dismount/measurement-contract.json",
       "measurement_procedure": {
@@ -1749,5 +2271,5 @@
     }
   ],
   "format": "worker-execution-manifest",
-  "runtime_manifest_sha256": "5e2dd81ac49dd2d9814a10b71ee30cf85323868a8369116020b06a69cbfcc5e3"
+  "runtime_manifest_sha256": "c29d825006b7fc21c92013810d0089bf2866084eb953cecbe3bc62443830b5fc"
 }
