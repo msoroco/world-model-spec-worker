@@ -2,9 +2,14 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
+import sys
 
 from delivery_audit import check_result, check_source_rows, check_review
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'native'))
+from measure_sidewalk import measure
 
 PAIRS = {'signal': ('probe_a', 'probe_b', 'signal_frame', 'pause_window_frames'),
          'yield': ('probe_a', 'probe_c', 'pause_window_frames', 'signal_frame')}
@@ -14,6 +19,46 @@ AID = ROOT.name
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def verify_measured_values(attempt, reported):
+    observed = measure(attempt)
+    if reported != observed:
+        raise ValueError('Original comparison result measurements differ from saved sources')
+    return observed
+
+
+def fixed_original_geometry(a, b):
+    """Keep starts, the pedestrian path and the shared approach comparable."""
+    left, right = a.get('actors'), b.get('actors')
+    if not isinstance(left, list) or not isinstance(right, list) or len(left) != 600 or len(right) != 600:
+        raise ValueError('Comparison original actor paths incomplete')
+    maxima = {'rider_start_m': 0.0, 'pedestrian_start_m': 0.0,
+              'pedestrian_path_m': 0.0, 'rider_approach_m': 0.0}
+    for frame, (first, second) in enumerate(zip(left, right)):
+        if first.get('video_frame') != frame or second.get('video_frame') != frame:
+            raise ValueError('Comparison original actor frame order differs')
+        distances = {}
+        for actor in ('rider', 'pedestrian'):
+            key = actor + '_xyz_m'
+            x, y = first.get(key), second.get(key)
+            if (not isinstance(x, list) or not isinstance(y, list) or len(x) != 3 or len(y) != 3 or
+                    any(type(v) not in (int, float) or not math.isfinite(v) for v in x + y)):
+                raise ValueError('Comparison original actor coordinates invalid')
+            distances[actor] = math.dist(x, y)
+        if frame == 0:
+            maxima['rider_start_m'] = distances['rider']
+            maxima['pedestrian_start_m'] = distances['pedestrian']
+        maxima['pedestrian_path_m'] = max(maxima['pedestrian_path_m'], distances['pedestrian'])
+        if frame < 80:
+            maxima['rider_approach_m'] = max(maxima['rider_approach_m'], distances['rider'])
+    if maxima['rider_start_m'] > 0.25 or maxima['pedestrian_start_m'] > 0.25:
+        raise ValueError('Comparison original actor start geometry differs')
+    if maxima['pedestrian_path_m'] > 0.5:
+        raise ValueError('Comparison original pedestrian path differs')
+    if maxima['rider_approach_m'] > 0.5:
+        raise ValueError('Comparison original shared rider approach differs')
+    return maxima
 
 
 def load(attempt, review_path, receipt_path, case):
@@ -48,6 +93,7 @@ def load(attempt, review_path, receipt_path, case):
     actors = rows(paths['actors'])
     check_source_rows(actors, rows(paths['cameras']), rows(paths['video_frames']),
                       rows(paths['microphone_frames']))
+    verify_measured_values(attempt, result['measured_values'])
     config = json.loads((attempt / 'config.json').read_text())
     if config.get('case_id') != case:
         raise ValueError('Comparison config belongs to another case')
@@ -60,6 +106,20 @@ def load(attempt, review_path, receipt_path, case):
 
 def compare(pair, a, b):
     suffix_a, suffix_b, changed, fixed = PAIRS[pair]
+    expected = {suffix_a: (True, True), suffix_b: (False, True) if pair == 'signal' else (True, False)}
+    for item, suffix in ((a, suffix_a), (b, suffix_b)):
+        config = item['config']
+        signal = config.get('signal_frame') is not None
+        window = config.get('pause_window_frames')
+        if not isinstance(window, list) or len(window) != 2 or any(
+                isinstance(value, bool) or not isinstance(value, int) for value in window):
+            raise ValueError('Comparison pause request invalid')
+        pause = window[0] < window[1]
+        if (config.get('case_id') != AID + '__' + suffix or
+                (signal, pause) != expected[suffix] or
+                config.get('target_request') != {
+                    'signal_requested': signal, 'pause_requested': pause}):
+            raise ValueError('Comparison original attempt differs from selected probe branch')
     if a['config'][changed] == b['config'][changed]:
         raise ValueError('Comparison lacks requested variable difference')
     if a['config'][fixed] != b['config'][fixed]:
@@ -70,6 +130,7 @@ def compare(pair, a, b):
             {key: value for key, value in b['config'].items() if key not in excluded} or
             a['road_sha256'] != b['road_sha256'] or a['map'] != b['map']):
         raise ValueError('Comparison changed fixed sidewalk context')
+    geometry = fixed_original_geometry(a, b)
     for key in ('device_class_reviewed', 'sidewalk_context_reviewed',
                 'pedestrian_identity_reviewed', 'microphone_placement_reviewed'):
         if not a['review'].get(key) or not b['review'].get(key):
@@ -77,6 +138,9 @@ def compare(pair, a, b):
     am, bm = a['result']['measured_values'], b['result']['measured_values']
     if any(m.get('first_full_ahead_frame') is None for m in (am, bm)):
         raise ValueError('Comparison lacks original completed pass')
+    if (am.get('pulse_precedes_overlap_with_engineering_margin') is not True or
+            bm.get('pulse_precedes_overlap_with_engineering_margin') is not (pair == 'yield')):
+        raise ValueError('Original audible signal timing contrast missing')
     if pair == 'signal':
         if (am.get('first_rider_pause_frame') is None or
                 bm.get('first_rider_pause_frame') is None or
@@ -97,6 +161,7 @@ def compare(pair, a, b):
             'delivery_receipt_sha256': [a['delivery_receipt_sha256'],
                                         b['delivery_receipt_sha256']],
             'requested_difference': changed,
+            'original_fixed_geometry_max_difference_m': geometry,
             'observed_measurements': {suffix_a: am, suffix_b: bm},
             'legal_verdict_claimed': False}
 
@@ -112,11 +177,17 @@ def selftest(pair, negative):
         cb['signal_frame'] = None
     else:
         cb['pause_window_frames'] = [0, 0]
+    for config in (ca, cb):
+        config['target_request'] = {
+            'signal_requested': config['signal_frame'] is not None,
+            'pause_requested': config['pause_window_frames'][0] < config['pause_window_frames'][1]}
     measured_a = {'first_full_ahead_frame': 400, 'first_rider_pause_frame': 200,
-                  'first_microphone_pulse_video_frame_approx': 100}
+                  'first_microphone_pulse_video_frame_approx': 100,
+                  'pulse_precedes_overlap_with_engineering_margin': True}
     measured_b = dict(measured_a)
     if pair == 'signal':
         measured_b['first_microphone_pulse_video_frame_approx'] = None
+        measured_b['pulse_precedes_overlap_with_engineering_margin'] = False
     else:
         measured_b['first_rider_pause_frame'] = None
     review = {key: True for key in ('device_class_reviewed',
@@ -125,6 +196,10 @@ def selftest(pair, negative):
     def item(config, measured):
         return {'config': config, 'result': {'measured_values': measured},
                 'review': review, 'road_sha256': 'same-road', 'map': {'lane_id': -2},
+                'actors': [{'video_frame': frame,
+                            'rider_xyz_m': [float(frame), 0.0, 0.0],
+                            'pedestrian_xyz_m': [100.0, 0.0, 0.0]}
+                           for frame in range(600)],
                 'source_result_sha256': 'source', 'delivery_receipt_sha256': 'receipt'}
     a, b = item(ca, measured_a), item(cb, measured_b)
     if negative:

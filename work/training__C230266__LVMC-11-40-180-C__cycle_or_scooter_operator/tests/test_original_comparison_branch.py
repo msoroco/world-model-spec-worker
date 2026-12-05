@@ -1,0 +1,97 @@
+"""Original comparisons reject a swapped case or contradictory request."""
+import copy
+from pathlib import Path
+import tempfile
+import unittest
+
+from original_comparison_audit import AID, compare, verify_measured_values
+from measure_sidewalk import measure
+from test_saved import write_fixture
+
+
+def attempt(suffix, signal, pause):
+    config = {
+        'case_id': AID + '__' + suffix,
+        'signal_frame': 100 if signal else None,
+        'pause_window_frames': [200, 250] if pause else [0, 0],
+        'target_request': {'signal_requested': signal, 'pause_requested': pause},
+    }
+    measured = {
+        'first_full_ahead_frame': 400,
+        'first_rider_pause_frame': 200 if pause else None,
+        'first_microphone_pulse_video_frame_approx': 100 if signal else None,
+        'pulse_precedes_overlap_with_engineering_margin': signal,
+    }
+    return {
+        'config': config,
+        'result': {'measured_values': measured},
+        'review': {key: True for key in (
+            'device_class_reviewed', 'sidewalk_context_reviewed',
+            'pedestrian_identity_reviewed', 'microphone_placement_reviewed')},
+        'road_sha256': 'road', 'map': {'lane_id': -2},
+        'actors': [{'video_frame': frame,
+                    'rider_xyz_m': [float(frame), 0.0, 0.0],
+                    'pedestrian_xyz_m': [100.0, 0.0, 0.0]}
+                   for frame in range(600)],
+        'source_result_sha256': suffix, 'delivery_receipt_sha256': suffix,
+    }
+
+
+class OriginalComparisonBranchTests(unittest.TestCase):
+    def test_reported_measurements_are_recomputed_from_sources(self):
+        scratch = Path(__file__).resolve().parents[3] / '.runtime-work'
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            root = Path(folder)
+            write_fixture(root)
+            reported = measure(root)
+            self.assertEqual(verify_measured_values(root, reported), reported)
+            changed = copy.deepcopy(reported)
+            changed['pulse_precedes_overlap_with_engineering_margin'] = not changed[
+                'pulse_precedes_overlap_with_engineering_margin']
+            with self.assertRaisesRegex(ValueError, 'differ from saved sources'):
+                verify_measured_values(root, changed)
+
+    def test_signal_pair_and_wrong_binding(self):
+        a, b = attempt('probe_a', True, True), attempt('probe_b', False, True)
+        self.assertTrue(compare('signal', a, b)['passed'])
+        for key, value in (('case_id', AID + '__probe_c'),
+                           ('target_request', {'signal_requested': True,
+                                               'pause_requested': True})):
+            bad = copy.deepcopy(b)
+            bad['config'][key] = value
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'selected probe branch'):
+                compare('signal', a, bad)
+
+    def test_yield_pair_and_wrong_branch(self):
+        a, c = attempt('probe_a', True, True), attempt('probe_c', True, False)
+        self.assertTrue(compare('yield', a, c)['passed'])
+        bad = copy.deepcopy(c)
+        bad['config']['pause_window_frames'] = [200, 250]
+        with self.assertRaisesRegex(ValueError, 'selected probe branch'):
+            compare('yield', a, bad)
+
+    def test_changed_original_actor_geometry(self):
+        a, b = attempt('probe_a', True, True), attempt('probe_b', False, True)
+        for frame, actor, expected in ((0, 'rider_xyz_m', 'start geometry'),
+                                       (0, 'pedestrian_xyz_m', 'start geometry'),
+                                       (300, 'pedestrian_xyz_m', 'pedestrian path'),
+                                       (40, 'rider_xyz_m', 'shared rider approach')):
+            bad = copy.deepcopy(b)
+            bad['actors'][frame][actor][0] += 2.0
+            with self.subTest(frame=frame, actor=actor), self.assertRaisesRegex(ValueError, expected):
+                compare('signal', a, bad)
+
+    def test_pulse_must_precede_pass_with_margin(self):
+        a, b = attempt('probe_a', True, True), attempt('probe_b', False, True)
+        a['result']['measured_values']['pulse_precedes_overlap_with_engineering_margin'] = False
+        with self.assertRaisesRegex(ValueError, 'audible signal timing contrast'):
+            compare('signal', a, b)
+        a, c = attempt('probe_a', True, True), attempt('probe_c', True, False)
+        c['result']['measured_values']['pulse_precedes_overlap_with_engineering_margin'] = False
+        with self.assertRaisesRegex(ValueError, 'audible signal timing contrast'):
+            compare('yield', a, c)
+
+
+if __name__ == '__main__':
+    unittest.main()

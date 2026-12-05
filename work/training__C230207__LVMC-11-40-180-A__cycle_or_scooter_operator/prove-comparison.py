@@ -40,6 +40,14 @@ def main():
         paths[1].write_text(json.dumps(context) + '\n')
     passed = audit(walk, ride)
     assert passed['passed'] and not passed['physical_acceptance_claimed']
+    displaced_rows = [json.loads(line) for line in ride[0].read_text().splitlines()]
+    for row in displaced_rows:
+        row['rider_xy_m'][0] += 2.0
+        row['operator_xy_m'][0] += 2.0
+    displaced_pose = ride[0].parent / 'displaced-original-path.jsonl'
+    displaced_pose.write_text('\n'.join(json.dumps(row) for row in displaced_rows) + '\n')
+    displaced_start = reject(audit, walk, (displaced_pose, ride[1], ride[2]),
+                             'comparison original bicycle start geometry differs')
     ride_rows = ride[0].read_text().splitlines()
     altered = json.loads(ride_rows[100])
     altered['mounted_posture'] = 'unverified'
@@ -89,6 +97,7 @@ def main():
     return {'passed': True, 'fixture_kind': 'synthetic_native_sample',
             'source_pre_audit': passed, 'negative_wrong_sign': wrong_sign,
             'negative_unverified_posture': unverified_posture,
+            'negative_displaced_original_start': displaced_start,
             'negative_wrong_behavior': wrong_behavior,
             'negative_missing_operator': missing_operator,
             'pair_policy': policy,

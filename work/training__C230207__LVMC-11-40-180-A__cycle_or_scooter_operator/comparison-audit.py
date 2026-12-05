@@ -1,6 +1,7 @@
 """Independent source-bound comparison pre-audit for the two exact cases."""
 import argparse
 import json
+import math
 from pathlib import Path
 import sys
 
@@ -30,6 +31,12 @@ def audit(walk_sources, ride_sources):
         raise ValueError('comparison deliberate behavior source missing')
     outputs = [measure(*sources) for sources in (walk_sources, ride_sources)]
     walk, ride = outputs
+    first_poses = [json.loads(Path(sources[0]).read_text().splitlines()[0])
+                   for sources in (walk_sources, ride_sources)]
+    start_separation_m = math.dist(first_poses[0]['rider_xy_m'],
+                                   first_poses[1]['rider_xy_m'])
+    if start_separation_m > 0.25:
+        raise ValueError('comparison original bicycle start geometry differs')
     if walk['frames'] != ride['frames'] or walk['frames'] != 600:
         raise ValueError('comparison capture duration differs')
     if not walk['operator_cycle_association_source_complete']:
@@ -48,6 +55,7 @@ def audit(walk_sources, ride_sources):
             'walk_mounted_moving_sidewalk_frames': walk['mounted_moving_sidewalk_frames'],
             'ride_mounted_moving_sidewalk_frames': ride['mounted_moving_sidewalk_frames'],
             'walk_operator_cycle_max_separation_m': walk['operator_cycle_separation_max_m'],
+            'original_bicycle_start_separation_m': start_separation_m,
             'physical_review_required': True,
             'visual_posture_source_required': True,
             'geographic_identity_source_required': True}
