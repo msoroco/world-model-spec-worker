@@ -32,8 +32,8 @@ def write(path, value):
     path.write_text(json.dumps(value, indent=2) + '\n')
 
 
-def prove(case):
-    manifest = json.loads((HERE / 'execution-manifest.json').read_text())
+def prove(case, manifest_name='execution-manifest.json', output_tag=''):
+    manifest = json.loads((HERE / manifest_name).read_text())
     entry = next((e for e in manifest['cases'] if e['case_id'] == case), None)
     if entry is None:
         raise ValueError('Unknown exact selected case')
@@ -41,11 +41,12 @@ def prove(case):
     config = json.loads(next(f['content'] for f in construction['files']
                              if f['path'] == 'config.json'))
     slug = case.rsplit('__', 1)[1]
-    scratch = REPO / '.runtime-work' / 'owner150142' / 'physical' / slug
+    scratch = REPO / '.runtime-work' / 'owner150142' / ('physical' + output_tag) / slug
     command = ('PYTHONDONTWRITEBYTECODE=1 TMPDIR=$PWD/.runtime-work '
                'SCENARIO_PIPELINE_OUTPUT_ROOT=$PWD/.runtime-work/owner150142/physical '
                '.venv-cpu/bin/python '
-               + str(Path(__file__).relative_to(REPO)) + ' --case ' + case)
+               + str(Path(__file__).relative_to(REPO)) + ' --case ' + case
+               + ' --manifest ' + manifest_name + ' --output-tag ' + output_tag)
     fixtures = []
     log_lines = []
     for kind in ('complete_motion', 'incomplete_motion', 'missing_evidence'):
@@ -82,19 +83,19 @@ def prove(case):
                       'sample_count': 4}} if expected == 'met' else {},
                   'provenance_kind': 'synthetic_fixture', 'diagnostic_fixture': True,
                   'original_native_observed': False, 'legal_verdict_claimed': False}
-        path = HERE / 'physical-fixtures' / slug / (kind + '.json')
+        path = HERE / ('physical-fixtures' + output_tag) / slug / (kind + '.json')
         write(path, result)
         fixtures.append({'kind': kind, 'command': command,
-                         'log': 'physical-fixtures/' + slug + '/proof.log',
+                         'log': 'physical-fixtures' + output_tag + '/' + slug + '/proof.log',
                          'exit_code': 0, 'result': str(path.relative_to(HERE)),
                          'result_sha256': sha(path)})
         log_lines.append(kind + ': ' + status)
     if EVENTS != ['capture_finished', 'encoders_closed', 'restoration_verified',
                   'native_exit', 'owner_released', 'saved_processing_started']:
         raise ValueError('Capture lifecycle ordering changed')
-    life_path = HERE / 'physical-fixtures' / slug / 'lifecycle.json'
+    life_path = HERE / ('physical-fixtures' + output_tag) / slug / 'lifecycle.json'
     write(life_path, {'events': EVENTS, 'case_id': case, 'synthetic_fixture': True})
-    log = HERE / 'physical-fixtures' / slug / 'proof.log'
+    log = HERE / ('physical-fixtures' + output_tag) / slug / 'proof.log'
     log.write_text('\n'.join(log_lines + ['lifecycle: ' + ','.join(EVENTS)]) + '\n')
     for item in fixtures:
         item['log_sha256'] = sha(log)
@@ -107,7 +108,7 @@ def prove(case):
                'diagnostic_fixture': True, 'original_native_observed': False,
                'physical_acceptance_claimed': False, 'fixtures': fixtures,
                'lifecycle': life}
-    receipt_path = HERE / 'physical-preparation' / (slug + '.json')
+    receipt_path = HERE / ('physical-preparation' + output_tag) / (slug + '.json')
     write(receipt_path, receipt)
     draft = dict(entry, physical_preparation={
         'receipt': str(receipt_path.relative_to(HERE)), 'sha256': sha(receipt_path)})
@@ -119,10 +120,12 @@ def prove(case):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--case')
+    parser.add_argument('--manifest', default='execution-manifest.json')
+    parser.add_argument('--output-tag', default='')
     args = parser.parse_args()
     cases = [args.case] if args.case else [e['case_id'] for e in
-             json.loads((HERE / 'execution-manifest.json').read_text())['cases']]
-    results = [prove(case) for case in cases]
+             json.loads((HERE / args.manifest).read_text())['cases']]
+    results = [prove(case, args.manifest, args.output_tag) for case in cases]
     if args.case:
         print(json.dumps(results[0], sort_keys=True))
     else:
