@@ -5,13 +5,38 @@ from electric_delivery_audit import (ASSIGNMENT, case_identity,
                                      check_candidate_source,
                                      check_mounted_pose_geometry,
                                      check_original_device_footprint,
+                                     check_original_sidewalk_source,
                                      check_operator_association,
                                      check_saved_motion_continuity,
                                      check_saved_vertical_continuity,
                                      review_original)
+from geometry import open_drive
 
 
 class ElectricDeliveryAuditTests(unittest.TestCase):
+    def test_original_sidewalk_polygon_is_bound_to_recorded_road(self):
+        polygon = [[-60, -6.5], [60, -6.5], [60, -3.5], [-60, -3.5]]
+        context = {'sidewalk_xy_m': polygon}
+        self.assertEqual(check_original_sidewalk_source(context, open_drive())
+                         ['sidewalk_lane_id'], -2)
+        with self.assertRaises(ValueError):
+            check_original_sidewalk_source(
+                {'sidewalk_xy_m': [[x, y + .25] for x, y in polygon]}, open_drive())
+        with self.assertRaises(ValueError):
+            check_original_sidewalk_source(context,
+                                           open_drive().replace('a="3.0"', 'a="2.5"'))
+        with self.assertRaises(ValueError):
+            check_original_sidewalk_source(context,
+                                           open_drive().replace('a="3.0" b="0"',
+                                                                'a="3.0" b=".1"'))
+        with self.assertRaises(ValueError):
+            check_original_sidewalk_source(context,
+                                           open_drive().replace('laneOffset s="0" a="0"',
+                                                                'laneOffset s="0" a=".2"'))
+        with self.assertRaises(ValueError):
+            check_original_sidewalk_source(context,
+                                           open_drive().replace('Fremont Street', 'Other Street'))
+
     def test_original_rotated_device_footprint_requires_full_sidewalk_occupancy(self):
         context = {'sidewalk_xy_m': [[-2, -1], [2, -1], [2, 1], [-2, 1]]}
         row = {'rider_xy_m': [0, 0], 'velocity_xy_mps': [1, 0],

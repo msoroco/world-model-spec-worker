@@ -3,6 +3,7 @@ import argparse
 import json
 import math
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 from delivery_audit import (VIEWS, SOURCES, check_sealed_sources, decode,
                             require, sha, source)
@@ -18,6 +19,45 @@ CANDIDATES = {
     'fallback2': (2.7, -65),
     'fallback3': (2.3, -58),
 }
+
+
+def check_original_sidewalk_source(context, road_text):
+    """Join the measured sidewalk polygon to the sealed Native road source."""
+    try:
+        root = ET.fromstring(road_text)
+        roads = root.findall('road')
+        require(len(roads) == 1, 'Original electric sidewalk road source differs')
+        road = roads[0]
+        geometry = road.find('planView/geometry')
+        lane_offset = road.find('lanes/laneOffset')
+        sections = road.findall('lanes/laneSection')
+        lanes = road.findall('lanes/laneSection/right/lane')
+        require(road.get('id') == '1' and road.get('name') == 'Fremont Street' and
+                float(road.get('length')) == 160 and geometry is not None and
+                geometry.find('line') is not None and
+                all(float(geometry.get(key)) == value for key, value in
+                    (('s', 0), ('x', -80), ('y', 0), ('hdg', 0), ('length', 160))) and
+                len(sections) == 1 and float(sections[0].get('s')) == 0 and
+                lane_offset is not None and
+                all(float(lane_offset.get(key)) == 0 for key in ('s', 'a', 'b', 'c', 'd')) and
+                [(lane.get('id'), lane.get('type')) for lane in lanes] ==
+                [('-1', 'driving'), ('-2', 'sidewalk')] and
+                [float(lane.find('width').get('a')) for lane in lanes] == [3.5, 3.0] and
+                all(float(lane.find('width').get(key)) == 0
+                    for lane in lanes for key in ('sOffset', 'b', 'c', 'd')),
+                'Original electric sidewalk road source differs')
+        polygon = context.get('sidewalk_xy_m')
+        require(valid_polygon(polygon) and len(polygon) == 4 and
+                all(len(point) == 2 and all(type(value) in (int, float) and
+                        math.isfinite(value) and abs(value - expected) < 1e-6
+                        for value, expected in zip(point, target))
+                    for point, target in zip(polygon,
+                        ((-60, -6.5), (60, -6.5), (60, -3.5), (-60, -3.5)))),
+                'Original electric sidewalk polygon differs from road source')
+    except (ET.ParseError, TypeError, AttributeError, ValueError) as error:
+        raise ValueError('Original electric sidewalk road or polygon source invalid') from error
+    return {'road_id': 1, 'sidewalk_lane_id': -2, 'sidewalk_width_m': 3.0,
+            'survey_polygon_xy_m': polygon}
 
 
 def check_original_device_footprint(poses, context):
@@ -263,6 +303,7 @@ def audit(attempt, case):
     require(binding['machine_class'] == kind, 'Exact electric case class differs')
     paths = {name: source(root, name) for name in SOURCES}
     context = json.loads(paths['restriction-context.json'].read_text())
+    sidewalk_source = check_original_sidewalk_source(context, paths['road.xodr'].read_text())
     require(context.get('controlled_behavior') == behavior,
             'Original electric controlled behavior differs')
     observed = measure(paths['bicycle-poses.jsonl'], paths['restriction-context.json'],
@@ -305,7 +346,7 @@ def audit(attempt, case):
             'checks': ['native_source', 'all_participants', 'device_footprint', 'time_join',
                        'full_video_decode', 'actual_pixels', 'physical_completion'],
             'electric_asset_binding': binding, 'source_sha256': source_hashes,
-            'device_footprint': footprint,
+            'device_footprint': footprint, 'sidewalk_source': sidewalk_source,
             'candidate_source': candidate_source,
             'video_decode': videos, 'review_sha256': sha(review_path),
             'legal_verdict_claimed': False}

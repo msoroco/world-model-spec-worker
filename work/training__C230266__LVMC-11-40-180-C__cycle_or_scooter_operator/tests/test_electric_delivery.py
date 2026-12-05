@@ -32,6 +32,8 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                 'operator_mount_source_sha256': self.mount_sha,
                 'operator_xyz_m': [-10 + rider_progress * .07, -4.5, 2.0],
                 'operator_bbox_extent_xyz_m': [.25, .2, .9],
+                'operator_bbox_center_xyz_m': [0, 0, 0],
+                'operator_yaw_deg': 0.0,
                 'operator_velocity_xyz_mps': [0 if stopped else 1.4, 0, 0],
                 'rider_xyz_m': [-10 + rider_progress * .07, -4.5, 1.0],
                 'rider_yaw_deg': 0.0,
@@ -204,6 +206,21 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'rider footprint leaves authored sidewalk'):
             check_original_sidewalk_footprints(rows, self.root)
 
+    def test_original_mounted_operator_footprint_stays_on_sidewalk(self):
+        rows = [self.actor_row(i) for i in range(600)]
+        check_original_sidewalk_footprints(rows, self.root)
+        rows[100]['operator_bbox_center_xyz_m'] = [0, 1.0, 0]
+        with self.assertRaisesRegex(ValueError, 'operator footprint leaves authored sidewalk'):
+            check_original_sidewalk_footprints(rows, self.root)
+        rows[100]['operator_bbox_center_xyz_m'] = [0, 0, 0]
+        rows[100]['operator_yaw_deg'] = 90.0
+        rows[100]['operator_bbox_extent_xyz_m'][0] = 1.1
+        with self.assertRaisesRegex(ValueError, 'operator footprint leaves authored sidewalk'):
+            check_original_sidewalk_footprints(rows, self.root)
+        rows[100].pop('operator_bbox_center_xyz_m')
+        with self.assertRaisesRegex(ValueError, 'footprint source missing: operator'):
+            check_original_sidewalk_footprints(rows, self.root)
+
     def test_rejects_missing_original_sidewalk_heading(self):
         path = self.root / 'sidewalk-actors.jsonl'
         rows = [json.loads(line) for line in path.read_text().splitlines()]
@@ -225,6 +242,23 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Native sidewalk lane readback differs'):
             self.check()
 
+    def test_rejects_changed_original_road_identity_and_station(self):
+        road = self.root / 'road.xodr'
+        authored = road.read_text()
+        for old, new in (
+                ('name="C230266_road"', 'name="other_road"'),
+                ('road id="1"', 'road id="2"'),
+                ('road id="1" name="C230266_road" length="70"',
+                 'road id="1" name="C230266_road" length="80"'),
+                ('geometry s="0"', 'geometry s="1"'),
+                ('laneOffset s="0"', 'laneOffset s="1"'),
+                ('laneSection s="0"', 'laneSection s="1"')):
+            with self.subTest(change=old):
+                self.assertIn(old, authored)
+                road.write_text(authored.replace(old, new, 1))
+                with self.assertRaisesRegex(ValueError, 'road source invalid'):
+                    self.check()
+
     def test_rejects_missing_or_detached_mounted_operator(self):
         self.evidence.pop('operator_actor_id')
         self.save()
@@ -244,7 +278,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         rows = [json.loads(line) for line in path.read_text().splitlines()]
         rows[90]['operator_bbox_extent_xyz_m'][0] = 0
         path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
-        with self.assertRaisesRegex(ValueError, 'mounted operator geometry missing'):
+        with self.assertRaisesRegex(ValueError, 'footprint source missing: operator'):
             self.check()
         rows[90]['operator_bbox_extent_xyz_m'][0] = .25
         rows[90]['operator_xyz_m'][0] += 2

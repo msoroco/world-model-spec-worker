@@ -157,14 +157,24 @@ def original_sidewalk_bounds(attempt):
 
     def geometry(path):
         try:
-            road = ET.parse(path).getroot().find('.//road[@id="1"]')
+            roads = ET.parse(path).getroot().findall('road')
+            if len(roads) != 1 or roads[0].get('id') != '1':
+                raise ValueError('Original electric road identity differs')
+            road = roads[0]
             section = road.find('./lanes/laneSection')
             line = road.find('./planView/geometry')
             lane_offset = road.find('./lanes/laneOffset')
             drive = section.find('./right/lane[@id="-1"]')
             sidewalk = section.find('./right/lane[@id="-2"]')
-            if (len(road.findall('./planView/geometry')) != 1 or
+            if (road.get('name') != 'C230266_road' or
+                    float(road.get('length', 'nan')) != 70 or
+                    road.get('junction') != '-1' or
+                    len(road.findall('./planView/geometry')) != 1 or
                     len(road.findall('./lanes/laneSection')) != 1 or
+                    len(road.findall('./lanes/laneOffset')) != 1 or
+                    float(line.get('s', 'nan')) != 0 or
+                    float(section.get('s', 'nan')) != 0 or
+                    float(lane_offset.get('s', 'nan')) != 0 or
                     line.find('./line') is None or
                     drive.get('type') != 'driving' or
                     sidewalk.get('type') != 'sidewalk' or
@@ -201,7 +211,7 @@ def original_sidewalk_bounds(attempt):
 
 
 def check_original_sidewalk_footprints(rows, attempt):
-    """Require both original actor footprints to remain in authored lane -2.
+    """Require original device, operator and pedestrian footprints in lane -2.
 
     The authored straight road has a 3.5 m right driving lane and a 3.0 m
     sidewalk to its right. Original bounding-box center offsets are recorded,
@@ -209,7 +219,7 @@ def check_original_sidewalk_footprints(rows, attempt):
     """
     road_start_x, road_end_x, sidewalk_far_y, sidewalk_near_y = original_sidewalk_bounds(attempt)
     for index, row in enumerate(rows):
-        for actor in ('rider', 'pedestrian'):
+        for actor in ('rider', 'operator', 'pedestrian'):
             position = row.get(actor + '_xyz_m')
             extent = row.get(actor + '_bbox_extent_xyz_m')
             offset = row.get(actor + '_bbox_center_xyz_m')

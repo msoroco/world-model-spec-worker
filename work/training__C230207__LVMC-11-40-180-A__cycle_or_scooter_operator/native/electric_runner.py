@@ -102,12 +102,12 @@ def operator_extent_readback(operator):
     return actor_extent_readback(operator, 'operator')
 
 
-def device_bbox_center_readback(device):
+def device_bbox_center_readback(device, label='device'):
     center = device.bounding_box.location
     values = [center.x, center.y, center.z]
     if any(type(value) not in (int, float) or not math.isfinite(value)
            for value in values):
-        raise ValueError('Original electric device bounding box center invalid')
+        raise ValueError(f'Original electric {label} bounding box center invalid')
     return values
 
 
@@ -478,6 +478,7 @@ def execute(output_dir, host, port, behavior):
                 operator_transform = operator.get_transform() if operator is not None else None
                 operator_velocity = operator.get_velocity() if operator is not None else None
                 operator_extent = operator_extent_readback(operator)
+                operator_bbox_center = device_bbox_center_readback(operator, 'operator')
                 device_extent = actor_extent_readback(bicycle, 'device')
                 device_bbox_center = device_bbox_center_readback(bicycle)
                 mapped = {}
@@ -520,7 +521,9 @@ def execute(output_dir, host, port, behavior):
                     if operator_velocity is not None else None,
                     'operator_velocity_xy_mps': [operator_velocity.x, operator_velocity.y]
                     if operator_velocity is not None else None,
-                    'operator_bbox_extent_xyz_m': operator_extent}) + '\n')
+                    'operator_bbox_extent_xyz_m': operator_extent,
+                    'operator_bbox_center_xyz_m': operator_bbox_center,
+                    'operator_yaw_deg': operator_transform.rotation.yaw}) + '\n')
                 capture.capture(native_frame, relative_time, extra={
                     'c230207_sidewalk': {'cycle_actor_id': bicycle.id,
                                          'operator_actor_id': operator.id if operator else None,

@@ -682,8 +682,8 @@ def execute(config, output_dir, host, port):
                 bv,ov,pv=bicycle.get_velocity(),operator.get_velocity(),pedestrian.get_velocity()
                 be,oe,pe=(actor_extent_readback(actor) for actor in
                           (bicycle,operator,pedestrian))
-                bc,pc=(actor_bbox_center_readback(actor) for actor in
-                       (bicycle,pedestrian))
+                bc,oc,pc=(actor_bbox_center_readback(actor) for actor in
+                          (bicycle,operator,pedestrian))
                 actors.write(json.dumps({'video_frame':index,'native_frame':native_frame,
                     'time_s':time_s,'rider_id':bicycle.id,'pedestrian_id':pedestrian.id,
                     'operator_actor_id':operator.id,
@@ -692,6 +692,8 @@ def execute(config, output_dir, host, port):
                     'operator_parent_actor_id':getattr(getattr(operator,'parent',None),'id',None),
                     'operator_xyz_m':[ot.location.x,ot.location.y,ot.location.z],
                     'operator_bbox_extent_xyz_m':oe,
+                    'operator_bbox_center_xyz_m':oc,
+                    'operator_yaw_deg':ot.rotation.yaw,
                     'operator_velocity_xyz_mps':[ov.x,ov.y,ov.z],
                     'operator_mount_source_sha256':mount['source_sha256'],
                     'rider_device_blueprint':bicycle.type_id,
