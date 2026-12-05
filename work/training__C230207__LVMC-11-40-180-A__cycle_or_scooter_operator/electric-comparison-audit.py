@@ -110,7 +110,8 @@ def audit_reviewed(walk_attempt, ride_attempt, machine_class):
                 receipt.get('native_executed') is not True or
                 receipt.get('case_id') != case or
                 binding.get('blueprint_id') != comparison['fixed_reviewed_asset_blueprint_id'] or
-                binding.get('review_sha256') != comparison['fixed_review_sha256']):
+                binding.get('review_sha256') != comparison['fixed_review_sha256'] or
+                binding.get('review_source_sha256') != comparison['fixed_review_source_sha256']):
             raise ValueError('Reviewed electric comparison individual delivery missing')
         videos = receipt.get('video_decode', {})
         sources = receipt.get('source_sha256', {})

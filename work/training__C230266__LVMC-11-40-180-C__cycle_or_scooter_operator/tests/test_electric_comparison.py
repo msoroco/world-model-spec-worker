@@ -39,6 +39,9 @@ class ElectricComparisonChecks(unittest.TestCase):
                     mb['first_rider_pause_frame'] = None
                 def item(config, measured):
                     return {'config': config, 'result': {'measured_values': measured},
+                            'microphone_contract': {'device': 'hw:cpu-test',
+                                'sample_rate_hz': 8000, 'channels': 1,
+                                'pcm_path': 'pedestrian-microphone.s16le'},
                             'road_sha256': 'road', 'map': {'lane_id': -2},
                             'actors': [{'video_frame': frame,
                                         'rider_xyz_m': [float(frame), 0.0, 0.0],
@@ -60,6 +63,9 @@ class ElectricComparisonChecks(unittest.TestCase):
                     compare(pair, {**a, 'result': {'measured_values': late_pause}}, b)
                 with self.assertRaisesRegex(ValueError, 'fixed source context'):
                     compare(pair, a, {**b, 'road_sha256': 'different'})
+                with self.assertRaisesRegex(ValueError, 'fixed microphone acquisition'):
+                    compare(pair, a, {**b, 'microphone_contract': {
+                        **b['microphone_contract'], 'device': 'hw:different'}})
                 with self.assertRaisesRegex(ValueError, 'fixed source context'):
                     compare(pair, a, {**b, 'config': {**cb, 'source_bound_blueprint_id': 'vehicle.other'}})
                 with self.assertRaisesRegex(ValueError, 'exact plan'):
@@ -107,9 +113,15 @@ class ElectricComparisonChecks(unittest.TestCase):
                       'electric_type_reviewed': True,
                       'electric_motor_power_reviewed': True,
                       'electric_device_evidence_sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+            playback_path = attempt / 'rider-signal-playback.jsonl'
+            playback_path.write_text('{"source_kind":"synthetic_cpu_playback"}\n')
+            playback_sha = hashlib.sha256(playback_path.read_bytes()).hexdigest()
+            review['rider_signal_playback_sha256'] = playback_sha
             review_path = attempt / 'review.json'
             review_path.write_text(json.dumps(review))
-            microphone = {'pedestrian_id': 9, 'pcm_sha256': 'e' * 64}
+            microphone = {'pedestrian_id': 9, 'pcm_sha256': 'e' * 64,
+                          'device': 'hw:cpu-test', 'sample_rate_hz': 8000,
+                          'channels': 1, 'pcm_path': 'pedestrian-microphone.s16le'}
             (attempt / 'pedestrian-microphone.json').write_text(json.dumps(microphone))
             receipt = {'auditor_sha256': hashlib.sha256(
                            (PACKAGE / 'electric_delivery_audit.py').read_bytes()).hexdigest(),
@@ -125,7 +137,9 @@ class ElectricComparisonChecks(unittest.TestCase):
                            'original_full_ahead_frame': 400,
                            'observed_microphone_pulse_frame': 80,
                            'pedestrian_actor_id': 9,
-                           'original_microphone_pcm_sha256': 'e' * 64}}
+                           'original_microphone_pcm_sha256': 'e' * 64,
+                           'original_rider_signal_playback': {
+                               'source_sha256': playback_sha}}}
             measured = {'rider_id': 7, 'pedestrian_id': 9,
                         'first_footprint_overlap_frame': 350,
                         'first_full_ahead_frame': 400,
@@ -157,6 +171,15 @@ class ElectricComparisonChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'delivery receipt'):
                 bind_electric(attempt, {**item, 'delivery_receipt': {
                     **receipt, 'human_review_sha256': '0' * 64}})
+            with self.assertRaisesRegex(ValueError, 'delivery receipt'):
+                bind_electric(attempt, {**item, 'delivery_receipt': {
+                    **receipt, 'electric_source_binding': {
+                        **receipt['electric_source_binding'],
+                        'original_rider_signal_playback': {'source_sha256': '0' * 64}}}})
+            playback_path.write_text('{"source_kind":"changed_cpu_playback"}\n')
+            with self.assertRaisesRegex(ValueError, 'playback review source differs'):
+                bind_electric(attempt, item)
+            playback_path.write_text('{"source_kind":"synthetic_cpu_playback"}\n')
             for key in ('case_id', 'device_class',
                         'original_footprint_overlap_frame', 'original_full_ahead_frame',
                         'observed_microphone_pulse_frame', 'pedestrian_actor_id',

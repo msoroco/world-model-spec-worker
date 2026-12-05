@@ -86,6 +86,13 @@ def bind_electric(attempt, item):
     receipt = item.get('delivery_receipt')
     measured = item['result']['measured_values']
     microphone = json.loads((Path(attempt) / 'pedestrian-microphone.json').read_text())
+    item['microphone_contract'] = {
+        key: microphone.get(key) for key in
+        ('device', 'sample_rate_hz', 'channels', 'pcm_path')}
+    playback_path = Path(attempt) / 'rider-signal-playback.jsonl'
+    if (not playback_path.is_file() or
+            item['review'].get('rider_signal_playback_sha256') != sha(playback_path)):
+        raise ValueError('Original electric rider signal playback review source differs')
     if (not isinstance(receipt, dict) or
             receipt.get('auditor_sha256') != sha(ROOT / 'electric_delivery_audit.py') or
             receipt.get('electric_source_reviewed') is not True or
@@ -104,7 +111,10 @@ def bind_electric(attempt, item):
             receipt.get('electric_source_binding', {}).get('pedestrian_actor_id') !=
             measured.get('pedestrian_id') or
             receipt.get('electric_source_binding', {}).get('original_microphone_pcm_sha256') !=
-            microphone.get('pcm_sha256')):
+            microphone.get('pcm_sha256') or
+            receipt.get('electric_source_binding', {}).get(
+                'original_rider_signal_playback', {}).get('source_sha256') !=
+            sha(playback_path)):
         raise ValueError('Individual electric delivery receipt lacks original source binding')
     return sha(path)
 
@@ -117,6 +127,15 @@ def compare(pair, a, b):
     if ac.get('device_class') != bc.get('device_class') or ac.get('device_class') != (
             'electric_bicycle' if pair.startswith('ebike_') else 'electric_scooter'):
         raise ValueError('Electric comparison device class differs')
+    microphone_a, microphone_b = a.get('microphone_contract'), b.get('microphone_contract')
+    if (not isinstance(microphone_a, dict) or
+            not isinstance(microphone_a.get('device'), str) or
+            not microphone_a['device'] or
+            microphone_a.get('sample_rate_hz') != 8000 or
+            microphone_a.get('channels') != 1 or
+            microphone_a.get('pcm_path') != 'pedestrian-microphone.s16le' or
+            microphone_a != microphone_b):
+        raise ValueError('Electric comparison fixed microphone acquisition differs')
     plan = json.loads((ROOT / 'electric-alternative-plan.json').read_text())
     planned = {row['case_id']: row for row in plan['cases']}
     for config in (ac, bc):

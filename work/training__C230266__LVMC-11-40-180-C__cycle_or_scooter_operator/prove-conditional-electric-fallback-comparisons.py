@@ -29,6 +29,9 @@ def synthetic_item(config, measured):
     return {
         'config': config,
         'result': {'measured_values': measured},
+        'microphone_contract': {'device': 'hw:cpu-test',
+            'sample_rate_hz': 8000, 'channels': 1,
+            'pcm_path': 'pedestrian-microphone.s16le'},
         'road_sha256': 'synthetic-road',
         'map': {'lane_id': -2},
         'actors': [

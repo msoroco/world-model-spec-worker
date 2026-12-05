@@ -121,6 +121,9 @@ class ConditionalFactoryChecks(unittest.TestCase):
                                'pedestrian_xyz_m': [frame * .04, -5.7, 1.0]}
                               for frame in range(600)]
                     return {'config': config, 'result': {'measured_values': measured},
+                            'microphone_contract': {'device': 'hw:cpu-test',
+                                'sample_rate_hz': 8000, 'channels': 1,
+                                'pcm_path': 'pedestrian-microphone.s16le'},
                             'actors': actors,
                             'road_sha256': 'same-road', 'map': {'lane_id': -2},
                             'source_result_sha256': 'synthetic-result',

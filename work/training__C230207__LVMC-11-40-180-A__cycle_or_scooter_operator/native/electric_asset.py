@@ -115,6 +115,7 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
             registry.get('format') != 'worker-c230207-native-blueprint-registration-v1' or
             registry.get('source_kind') != 'original_native_registry_export' or
             registry.get('fixture_only') is True or
+            registry.get('machine_class') != machine_class or
             registry.get('blueprint_id') != blueprint_id or
             registry.get('loadable_asset_sha256') != asset_ref['sha256']):
         raise ValueError('Native blueprint registration does not bind exact asset bytes')

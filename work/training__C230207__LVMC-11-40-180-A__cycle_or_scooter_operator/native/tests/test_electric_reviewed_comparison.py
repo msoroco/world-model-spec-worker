@@ -16,14 +16,16 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
     def pair(self, kind):
         comparison = {'diagnostic_fixture': False,
                       'fixed_reviewed_asset_blueprint_id': 'vehicle.reviewed.' + kind,
-                      'fixed_review_sha256': 'a' * 64}
+                      'fixed_review_sha256': 'a' * 64,
+                      'fixed_review_source_sha256': {'asset.uasset': 'f' * 64}}
         cases = [PACKAGE.name + '__' + kind + '_' + behavior
                  for behavior in ('walk_cycle', 'mounted_sidewalk')]
         def receipt(case):
             return {'passed': True, 'native_executed': True, 'case_id': case,
                     'electric_asset_binding': {
                         'blueprint_id': comparison['fixed_reviewed_asset_blueprint_id'],
-                        'review_sha256': comparison['fixed_review_sha256']},
+                        'review_sha256': comparison['fixed_review_sha256'],
+                        'review_source_sha256': comparison['fixed_review_source_sha256']},
                     'candidate_source': {'candidate_id': 'primary'},
                     'review_sha256': 'b' * 64,
                     'source_sha256': {name: 'd' * 64 for name in MODULE.SOURCES},
@@ -57,6 +59,9 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                     {**receipts[1], 'native_executed': False},
                     {**receipts[1], 'electric_asset_binding': {
                         **receipts[1]['electric_asset_binding'], 'review_sha256': '0' * 64}},
+                    {**receipts[1], 'electric_asset_binding': {
+                        **receipts[1]['electric_asset_binding'],
+                        'review_source_sha256': {'asset.uasset': '0' * 64}}},
                 ):
                     with patch.object(MODULE, 'audit', return_value=comparison), patch.object(
                             MODULE, 'electric_delivery_audit', side_effect=[receipts[0], altered]):

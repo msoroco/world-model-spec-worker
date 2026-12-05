@@ -37,6 +37,7 @@ class ElectricCasePlanTests(unittest.TestCase):
             registration.write_text(json.dumps({
                 'format': 'worker-c230207-native-blueprint-registration-v1',
                 'source_kind': 'original_native_registry_export',
+                'machine_class': kind,
                 'blueprint_id': blueprint_id,
                 'loadable_asset_sha256': asset_ref['sha256']}) + '\n')
             registration_ref = {'path': registration.name,

@@ -197,6 +197,7 @@ class ElectricFinalizeTests(unittest.TestCase):
         registration.write_text(json.dumps({
             'format': 'worker-c230207-native-blueprint-registration-v1',
             'source_kind': 'original_native_registry_export',
+            'machine_class': 'electric_scooter',
             'blueprint_id': 'vehicle.reviewed.escooter',
             'loadable_asset_sha256': asset_ref['sha256']}) + '\n')
         registration_ref = {'path': registration.name,

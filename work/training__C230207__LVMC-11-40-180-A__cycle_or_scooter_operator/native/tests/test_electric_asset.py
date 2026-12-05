@@ -94,6 +94,7 @@ class ElectricAssetTests(unittest.TestCase):
         registration.write_text(json.dumps({
             'format': 'worker-c230207-native-blueprint-registration-v1',
             'source_kind': 'original_native_registry_export',
+            'machine_class': 'electric_bicycle',
             'blueprint_id': 'vehicle.reviewed.ebike',
             'loadable_asset_sha256': asset_ref['sha256']}) + '\n')
         registration_ref = {'path': registration.name,
@@ -157,6 +158,7 @@ class ElectricAssetTests(unittest.TestCase):
         source = self.root / registration_ref['path']
         original = json.loads(source.read_text())
         for replacement in ({'blueprint_id': 'vehicle.other'},
+                            {'machine_class': 'electric_scooter'},
                             {'loadable_asset_sha256': '0' * 64},
                             {'fixture_only': True},
                             {'source_kind': 'self_declared_placeholder'}):
@@ -332,6 +334,7 @@ class ElectricAssetTests(unittest.TestCase):
         scooter_registration.write_text(json.dumps({
             'format': 'worker-c230207-native-blueprint-registration-v1',
             'source_kind': 'original_native_registry_export',
+            'machine_class': 'electric_scooter',
             'blueprint_id': 'vehicle.reviewed.escooter',
             'loadable_asset_sha256': scooter_asset_ref['sha256']}) + '\n')
         scooter_registration_ref = {'path': scooter_registration.name,
@@ -373,6 +376,7 @@ class ElectricAssetTests(unittest.TestCase):
         scooter_registration.write_text(json.dumps({
             'format': 'worker-c230207-native-blueprint-registration-v1',
             'source_kind': 'original_native_registry_export',
+            'machine_class': 'electric_scooter',
             'blueprint_id': scooter['blueprint_id'],
             'loadable_asset_sha256': scooter_asset_ref['sha256']}) + '\n')
         scooter_registration_ref['sha256'] = hashlib.sha256(
