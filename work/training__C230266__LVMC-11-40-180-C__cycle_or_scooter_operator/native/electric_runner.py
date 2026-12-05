@@ -62,6 +62,15 @@ def verify_camera_image(image, native_frame, spec):
     return image.raw_data
 
 
+def actor_extent_readback(actor):
+    extent = actor.bounding_box.extent
+    values = [extent.x, extent.y, extent.z]
+    if any(type(value) not in (int, float) or not math.isfinite(value) or value <= 0
+           for value in values):
+        raise RuntimeError('Original electric actor bounding box extent invalid')
+    return values
+
+
 def verify_encoded_camera(path, spec, frames=600):
     """Inspect each encoded original camera before confirming the capture."""
     probe = subprocess.run([
@@ -662,7 +671,8 @@ def execute(config, output_dir, host, port):
                 frame_map.append(native_frame,time_s,camera_native_frames=image_frames)
                 bt,ot,pt=bicycle.get_transform(),operator.get_transform(),pedestrian.get_transform()
                 bv,ov,pv=bicycle.get_velocity(),operator.get_velocity(),pedestrian.get_velocity()
-                be,oe,pe=bicycle.bounding_box.extent,operator.bounding_box.extent,pedestrian.bounding_box.extent
+                be,oe,pe=(actor_extent_readback(actor) for actor in
+                          (bicycle,operator,pedestrian))
                 actors.write(json.dumps({'video_frame':index,'native_frame':native_frame,
                     'time_s':time_s,'rider_id':bicycle.id,'pedestrian_id':pedestrian.id,
                     'operator_actor_id':operator.id,
@@ -670,7 +680,7 @@ def execute(config, output_dir, host, port):
                     'operator_role_name':operator.attributes.get('role_name'),
                     'operator_parent_actor_id':getattr(getattr(operator,'parent',None),'id',None),
                     'operator_xyz_m':[ot.location.x,ot.location.y,ot.location.z],
-                    'operator_bbox_extent_xyz_m':[oe.x,oe.y,oe.z],
+                    'operator_bbox_extent_xyz_m':oe,
                     'operator_velocity_xyz_mps':[ov.x,ov.y,ov.z],
                     'operator_mount_source_sha256':mount['source_sha256'],
                     'rider_device_blueprint':bicycle.type_id,
@@ -681,8 +691,8 @@ def execute(config, output_dir, host, port):
                     'pedestrian_parent_actor_id':getattr(getattr(pedestrian,'parent',None),'id',None),
                     'rider_xyz_m':[bt.location.x,bt.location.y,bt.location.z],
                     'pedestrian_xyz_m':[pt.location.x,pt.location.y,pt.location.z],
-                    'rider_bbox_extent_xyz_m':[be.x,be.y,be.z],
-                    'pedestrian_bbox_extent_xyz_m':[pe.x,pe.y,pe.z],
+                    'rider_bbox_extent_xyz_m':be,
+                    'pedestrian_bbox_extent_xyz_m':pe,
                     'rider_yaw_deg':bt.rotation.yaw,'pedestrian_yaw_deg':pt.rotation.yaw,
                     'rider_velocity_xyz_mps':[bv.x,bv.y,bv.z],
                     'pedestrian_velocity_xyz_mps':[pv.x,pv.y,pv.z],

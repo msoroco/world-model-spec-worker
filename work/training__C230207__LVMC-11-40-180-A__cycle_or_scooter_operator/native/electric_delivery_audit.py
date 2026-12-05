@@ -151,18 +151,35 @@ def check_saved_motion_continuity(poses):
 
 
 def check_saved_vertical_continuity(poses):
-    """Reject missing heights and abrupt vertical jumps in saved actor readbacks."""
+    """Join original vertical displacement to Native velocity readbacks."""
     require(len(poses) == 600, 'Original electric vertical motion source incomplete')
-    for actor, key in (('device', 'rider_z_m'), ('operator', 'operator_z_m')):
+    for actor, key, velocity_key in (
+            ('device', 'rider_z_m', 'rider_velocity_z_mps'),
+            ('operator', 'operator_z_m', 'operator_velocity_z_mps')):
         previous = None
         for row in poses:
             height = row.get(key)
+            velocity = row.get(velocity_key)
             require(type(height) in (int, float) and math.isfinite(height),
                     f'Original electric {actor} height source missing')
+            require(type(velocity) in (int, float) and math.isfinite(velocity),
+                    f'Original electric {actor} vertical velocity source missing')
             if previous is not None:
                 require(abs(height - previous) <= 0.5,
                         f'Original electric {actor} vertical position jumps')
-            previous = height
+                dt = row['time_s'] - prior['time_s']
+                require(0.045 <= dt <= 0.055 and
+                        abs(height - previous) <= max(abs(velocity), abs(prior[velocity_key])) * dt + 0.5,
+                        f'Original electric {actor} vertical displacement differs from velocity')
+            previous, prior = height, row
+        for start in range(len(poses) - 20):
+            stop = start + 20
+            expected = sum(0.5 * (poses[i][velocity_key] + poses[i + 1][velocity_key]) *
+                           (poses[i + 1]['time_s'] - poses[i]['time_s'])
+                           for i in range(start, stop))
+            observed = poses[stop][key] - poses[start][key]
+            require(abs(observed - expected) <= 0.5,
+                    f'Original electric {actor} one-second vertical motion differs from saved velocity')
 
 
 def check_candidate_source(config, poses, behavior):

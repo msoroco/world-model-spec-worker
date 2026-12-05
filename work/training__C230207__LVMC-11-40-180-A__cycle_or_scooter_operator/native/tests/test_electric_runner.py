@@ -18,6 +18,7 @@ from electric_runner import (CAMERAS, behavior_plan, selected_behavior_plan, sel
                              verify_camera_image,
                              verify_encoded_camera,
                              cleanup_native_attempt)
+from electric_runner import operator_extent_readback
 
 
 class Actor:
@@ -27,6 +28,16 @@ class Actor:
 
 
 class ElectricRunnerTests(unittest.TestCase):
+    def test_original_operator_extent_readback_rejects_degenerate_actor(self):
+        actor = SimpleNamespace(bounding_box=SimpleNamespace(
+            extent=SimpleNamespace(x=0.3, y=0.25, z=0.9)))
+        self.assertEqual(operator_extent_readback(actor), [0.3, 0.25, 0.9])
+        for value in (0, -1, float('nan'), float('inf'), True):
+            with self.subTest(value=value):
+                actor.bounding_box.extent.x = value
+                with self.assertRaisesRegex(ValueError, 'operator bounding box extent invalid'):
+                    operator_extent_readback(actor)
+
     def test_encoded_original_camera_requires_complete_ffv1_profile(self):
         root = Path(__file__).resolve().parents[4] / '.runtime-work'
         with tempfile.TemporaryDirectory(dir=root) as folder:

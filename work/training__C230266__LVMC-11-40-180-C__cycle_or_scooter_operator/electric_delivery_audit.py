@@ -128,6 +128,40 @@ def check_original_pass(rows, measured):
     return overlap, ahead
 
 
+def check_original_sidewalk_footprints(rows):
+    """Require both original actor footprints to remain in authored lane -2.
+
+    The authored straight road has a 3.5 m right driving lane and a 3.0 m
+    sidewalk to its right. The 0.25 m allowance covers actor bounding-box
+    origins and waypoint discretization; it is not a legal clearance rule.
+    """
+    sidewalk_near_y, sidewalk_far_y = -3.5, -6.5
+    road_start_x, road_end_x = -15.0, 55.0
+    tolerance = 0.25
+    for index, row in enumerate(rows):
+        for actor in ('rider', 'pedestrian'):
+            position = row.get(actor + '_xyz_m')
+            extent = row.get(actor + '_bbox_extent_xyz_m')
+            yaw = row.get(actor + '_yaw_deg')
+            if (not isinstance(position, list) or len(position) != 3 or
+                    not isinstance(extent, list) or len(extent) != 3 or
+                    type(yaw) not in (int, float) or not math.isfinite(yaw) or
+                    any(type(v) not in (int, float) or not math.isfinite(v)
+                        for v in position) or
+                    any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0
+                        for v in extent)):
+                raise ValueError('Original electric sidewalk footprint source missing: ' + actor)
+            angle = math.radians(yaw)
+            half_x = abs(math.cos(angle)) * extent[0] + abs(math.sin(angle)) * extent[1]
+            half_y = abs(math.sin(angle)) * extent[0] + abs(math.cos(angle)) * extent[1]
+            if (position[0] - half_x < road_start_x - tolerance or
+                    position[0] + half_x > road_end_x + tolerance or
+                    position[1] - half_y < sidewalk_far_y - tolerance or
+                    position[1] + half_y > sidewalk_near_y + tolerance):
+                raise ValueError('Original electric ' + actor +
+                                 ' footprint leaves authored sidewalk at ' + str(index))
+
+
 def reviewed_mount_offset(config, evidence):
     """Read the mount offset from the pinned independent electric source review."""
     documents = {}
@@ -436,6 +470,7 @@ def validate(attempt, case, review_name):
         raise ValueError('Original electric pedestrian start differs from authored sidewalk')
     observed_pause = check_original_motion(actors)
     overlap, full_ahead = check_original_pass(actors, measured)
+    check_original_sidewalk_footprints(actors)
     saved_pause = measured.get('first_rider_pause_frame')
     if saved_pause != observed_pause:
         raise ValueError('Saved electric pause differs from original Native motion')

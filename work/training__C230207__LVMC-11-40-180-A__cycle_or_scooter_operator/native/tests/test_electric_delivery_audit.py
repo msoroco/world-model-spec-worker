@@ -197,7 +197,9 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
                                               [{**rows[300], **changed}] + rows[301:])
 
     def test_original_device_and_operator_heights_reject_vertical_jumps(self):
-        rows = [{'rider_z_m': 1.0, 'operator_z_m': 2.0} for _ in range(600)]
+        rows = [{'time_s': i / 20, 'rider_z_m': 1.0, 'operator_z_m': 2.0,
+                 'rider_velocity_z_mps': 0.0, 'operator_velocity_z_mps': 0.0}
+                for i in range(600)]
         self.assertIsNone(check_saved_vertical_continuity(rows))
         for actor, key in (('device', 'rider_z_m'), ('operator', 'operator_z_m')):
             for value, message in ((float('nan'), 'height source missing'),
@@ -206,6 +208,10 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
                         ValueError, f'{actor} {message}'):
                     check_saved_vertical_continuity(
                         rows[:300] + [{**rows[300], key: value}] + rows[301:])
+        rising = [{**row, 'rider_z_m': 1.0 + i * 0.04,
+                   'operator_z_m': 2.0 + i * 0.04} for i, row in enumerate(rows)]
+        with self.assertRaisesRegex(ValueError, 'one-second vertical motion differs'):
+            check_saved_vertical_continuity(rising)
 
     def test_original_velocity_cannot_report_sustained_travel_without_displacement(self):
         rows = [{'time_s': i / 20, 'rider_xy_m': [i * 0.1, 0.0],

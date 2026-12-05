@@ -14,6 +14,7 @@ PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE / 'native'))
 from electric_runner import (RiderPolicy, check, execute,
+                             actor_extent_readback,
                              mark_tick_microphone,
                              source_bound_blueprint, pedestrian_blueprint,
                              post_spawn_pedestrian_actor,
@@ -29,6 +30,16 @@ from audio_source import LiveMicrophone
 
 
 class ElectricRunnerChecks(unittest.TestCase):
+    def test_original_actor_extent_readback_rejects_degenerate_footprint(self):
+        actor = SimpleNamespace(bounding_box=SimpleNamespace(
+            extent=SimpleNamespace(x=0.25, y=0.2, z=0.9)))
+        self.assertEqual(actor_extent_readback(actor), [0.25, 0.2, 0.9])
+        for value in (0, -0.1, float('nan'), float('inf'), True):
+            with self.subTest(value=value):
+                actor.bounding_box.extent.x = value
+                with self.assertRaisesRegex(RuntimeError, 'bounding box extent invalid'):
+                    actor_extent_readback(actor)
+
     def test_encoded_camera_requires_full_ffv1_profile(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
             video = Path(folder) / 'source.mkv'

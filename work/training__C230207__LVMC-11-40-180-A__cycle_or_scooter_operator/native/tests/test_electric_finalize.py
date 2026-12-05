@@ -244,7 +244,10 @@ class ElectricFinalizeTests(unittest.TestCase):
                         operator_attachment_verified=True,
                         operator_xy_m=[0, 0],
                         operator_z_m=1.0,
-                        operator_velocity_xy_mps=[0, 0])
+                        rider_velocity_z_mps=0.0,
+                        operator_velocity_z_mps=0.0,
+                        operator_velocity_xy_mps=[0, 0],
+                        operator_bbox_extent_xyz_m=[0.3, 0.25, 0.9])
         self.write_sources()
         result = validate_electric_recording(self.root)
         self.assertEqual(result['operator_actor_id'], 43)
@@ -286,7 +289,12 @@ class ElectricFinalizeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'operator pose and actor join'):
             validate_electric_recording(self.root)
         for field, value in (('operator_z_m', float('nan')),
-                             ('operator_velocity_xy_mps', [float('inf'), 0])):
+                             ('rider_velocity_z_mps', float('nan')),
+                             ('operator_velocity_z_mps', float('inf')),
+                             ('operator_velocity_xy_mps', [float('inf'), 0]),
+                             ('operator_bbox_extent_xyz_m', [0, 0.25, 0.9]),
+                             ('operator_bbox_extent_xyz_m', [float('nan'), 0.25, 0.9]),
+                             ('operator_bbox_extent_xyz_m', [0.3, 0.25])):
             with self.subTest(field=field):
                 self.write_sources()
                 poses = self.root / 'bicycle-poses.jsonl'

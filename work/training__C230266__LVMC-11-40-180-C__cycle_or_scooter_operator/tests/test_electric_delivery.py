@@ -34,6 +34,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                 'operator_velocity_xyz_mps': [0 if stopped else 1.4, 0, 0],
                 'rider_xyz_m': [-10 + rider_progress * .07, -4.5, 1.0],
                 'rider_yaw_deg': 0.0,
+                'pedestrian_yaw_deg': 0.0,
                 'pedestrian_xyz_m': [i * .04, -5.7, 1.0],
                 'rider_bbox_extent_xyz_m': [.45, .3, .5],
                 'pedestrian_bbox_extent_xyz_m': [.35, .3, .9],
@@ -171,6 +172,29 @@ class ElectricDeliverySourceTest(unittest.TestCase):
     def test_exact_source_binding(self):
         self.assertEqual(self.check()['device_class'], 'electric_bicycle')
         self.assertEqual(self.check()['blueprint_id'], 'vehicle.source.ebike')
+
+    def test_rejects_original_actor_leaving_sidewalk(self):
+        path = self.root / 'sidewalk-actors.jsonl'
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        rows[100]['rider_bbox_extent_xyz_m'][1] = 1.6
+        path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        with self.assertRaisesRegex(ValueError, 'rider footprint leaves authored sidewalk'):
+            self.check()
+        self.save()
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        rows[100]['pedestrian_yaw_deg'] = 90.0
+        rows[100]['pedestrian_bbox_extent_xyz_m'][0] = 1.5
+        path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        with self.assertRaisesRegex(ValueError, 'pedestrian footprint leaves authored sidewalk'):
+            self.check()
+
+    def test_rejects_missing_original_sidewalk_heading(self):
+        path = self.root / 'sidewalk-actors.jsonl'
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        rows[100].pop('pedestrian_yaw_deg')
+        path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        with self.assertRaisesRegex(ValueError, 'sidewalk footprint source missing'):
+            self.check()
 
     def test_rejects_missing_or_detached_mounted_operator(self):
         self.evidence.pop('operator_actor_id')

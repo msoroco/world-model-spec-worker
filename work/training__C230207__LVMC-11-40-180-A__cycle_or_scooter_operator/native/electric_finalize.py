@@ -161,10 +161,18 @@ def validate_electric_recording(attempt):
                     not math.isfinite(x) for x in row['operator_xy_m']) or
                 type(row.get('operator_z_m')) not in (int, float) or
                 not math.isfinite(row['operator_z_m']) or
+                type(row.get('rider_velocity_z_mps')) not in (int, float) or
+                not math.isfinite(row['rider_velocity_z_mps']) or
+                type(row.get('operator_velocity_z_mps')) not in (int, float) or
+                not math.isfinite(row['operator_velocity_z_mps']) or
                 not isinstance(row.get('operator_velocity_xy_mps'), list) or
                 len(row['operator_velocity_xy_mps']) != 2 or
                 any(type(x) not in (int, float) or not math.isfinite(x)
-                    for x in row['operator_velocity_xy_mps'])):
+                    for x in row['operator_velocity_xy_mps']) or
+                not isinstance(row.get('operator_bbox_extent_xyz_m'), list) or
+                len(row['operator_bbox_extent_xyz_m']) != 3 or
+                any(type(x) not in (int, float) or not math.isfinite(x) or x <= 0
+                    for x in row['operator_bbox_extent_xyz_m'])):
             raise ValueError('Original electric operator pose and actor join failed')
         if provenance.get('diagnostic_fixture') is False and behavior == 'mounted_sidewalk' and (
                 row.get('operator_actor_id') == row.get('rider_actor_id') or

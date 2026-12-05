@@ -89,6 +89,15 @@ def check():
             'physical_acceptance_claimed': False}
 
 
+def operator_extent_readback(operator):
+    extent = operator.bounding_box.extent
+    values = [extent.x, extent.y, extent.z]
+    if any(type(value) not in (int, float) or not math.isfinite(value) or value <= 0
+           for value in values):
+        raise ValueError('Original electric operator bounding box extent invalid')
+    return values
+
+
 def electric_config(config):
     machine_class = config.get('machine_class')
     review = config.get('electric_asset_review')
@@ -455,6 +464,7 @@ def execute(output_dir, host, port, behavior):
                 velocity = bicycle.get_velocity()
                 operator_transform = operator.get_transform() if operator is not None else None
                 operator_velocity = operator.get_velocity() if operator is not None else None
+                operator_extent = operator_extent_readback(operator)
                 mapped = {}
                 for name, width, height, *_ in CAMERAS:
                     image = queues[name].get(timeout=30)
@@ -468,6 +478,7 @@ def execute(output_dir, host, port, behavior):
                     'time_s': relative_time, 'native_elapsed_seconds': absolute_time,
                     'rider_xy_m': [transform.location.x, transform.location.y],
                     'rider_z_m': transform.location.z,
+                    'rider_velocity_z_mps': velocity.z,
                     'rider_yaw_deg': transform.rotation.yaw,
                     'velocity_xy_mps': [velocity.x, velocity.y],
                     'device_requested_speed_mps': plan['target_speed_mps'],
@@ -488,8 +499,11 @@ def execute(output_dir, host, port, behavior):
                     if operator_transform is not None else None,
                     'operator_z_m': operator_transform.location.z
                     if operator_transform is not None else None,
+                    'operator_velocity_z_mps': operator_velocity.z
+                    if operator_velocity is not None else None,
                     'operator_velocity_xy_mps': [operator_velocity.x, operator_velocity.y]
-                    if operator_velocity is not None else None}) + '\n')
+                    if operator_velocity is not None else None,
+                    'operator_bbox_extent_xyz_m': operator_extent}) + '\n')
                 capture.capture(native_frame, relative_time, extra={
                     'c230207_sidewalk': {'cycle_actor_id': bicycle.id,
                                          'operator_actor_id': operator.id if operator else None,
