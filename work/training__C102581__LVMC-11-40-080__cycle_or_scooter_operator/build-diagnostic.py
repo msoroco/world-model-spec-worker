@@ -115,6 +115,14 @@ def build(number):
           "approach_road_id": 1, "approach_lane_id": -1,
           "landmark_station_m": 56.0, "native_map_sha256": sha(road),
           "official_authorization_verified": False})
+    write(folder / "scenario_geometry.json", {
+          "source": "synthetic diagnostic map projection",
+          "physical_verification": {"status": "synthetic_diagnostic"},
+          "directed_roadways": [], "direction_sign_objects": []})
+    write_rows(folder / "scenario_rule_evidence.jsonl", [
+          {"frame": row["native_frame"], "time_s": row["time_s"],
+           "value": {"devices": []},
+           "review_status": "synthetic_diagnostic"} for row in native])
     write(folder / "capture/manifest.json", {"frames": 600,
           "extraction_confirmed": True, "acquisition": "synthetic_diagnostic",
           "synthetic_diagnostic": True,
