@@ -11,7 +11,7 @@ from electric_runner import (behavior_plan, selected_behavior_plan, selected_cas
                              check, electric_config,
                              execute,
                              electric_context, mounted_operator_plan,
-                             spawn_mounted_operator)
+                             spawn_mounted_operator, verify_spawned_operator)
 
 
 class Actor:
@@ -21,6 +21,30 @@ class Actor:
 
 
 class ElectricRunnerTests(unittest.TestCase):
+    def test_spawned_operator_type_role_and_attachment_readback(self):
+        machine = Actor(17, 'vehicle.reviewed.escooter')
+        for behavior, role, parent in (
+                ('mounted_sidewalk', 'c230207_mounted_operator', machine),
+                ('walk_cycle', 'c230207_dismounted_operator', None)):
+            with self.subTest(behavior=behavior):
+                operator = Actor(18, 'walker.pedestrian.0001')
+                operator.attributes = {'role_name': role}
+                operator.parent = parent
+                self.assertIs(verify_spawned_operator(operator, role, behavior, machine), operator)
+                for changed in ('type', 'role', 'parent'):
+                    candidate = Actor(18, operator.type_id)
+                    candidate.attributes = dict(operator.attributes)
+                    candidate.parent = operator.parent
+                    if changed == 'type':
+                        candidate.type_id = 'walker.pedestrian.0002'
+                    elif changed == 'role':
+                        candidate.attributes['role_name'] = 'wrong'
+                    else:
+                        candidate.parent = machine if parent is None else None
+                    with self.subTest(changed=changed), self.assertRaisesRegex(
+                            RuntimeError, 'operator type, role or attachment'):
+                        verify_spawned_operator(candidate, role, behavior, machine)
+
     def test_exact_case_identity_bound_before_native_world_access(self):
         base = {'law_id': 'LVMC-11-40-180-A', 'cell_id': 'C230207',
                 'actor': 'cycle_or_scooter_operator'}
@@ -178,9 +202,16 @@ class ElectricRunnerTests(unittest.TestCase):
 
     def test_mounted_operator_is_spawned_rigidly_on_reviewed_device(self):
         class World:
+            def __init__(self, parent_id=17):
+                self.parent_id = parent_id
+
             def spawn_actor(self, blueprint, transform, **kwargs):
                 self.call = blueprint, transform, kwargs
-                return Actor(19, 'walker.pedestrian.0001')
+                actor = Actor(19, 'walker.pedestrian.0001')
+                actor.parent = Actor(self.parent_id, 'vehicle.reviewed.escooter')
+                actor.destroy = lambda: setattr(actor, 'destroyed', True)
+                self.actor = actor
+                return actor
 
         carla = SimpleNamespace(
             Location=lambda **kw: kw, Rotation=lambda **kw: kw,
@@ -196,3 +227,7 @@ class ElectricRunnerTests(unittest.TestCase):
         self.assertEqual(world.call[1], ({'x': 0.1, 'y': 0.0, 'z': 1.2}, {'yaw': 5}))
         self.assertIs(world.call[2]['attach_to'], machine)
         self.assertEqual(world.call[2]['attachment_type'], 'rigid')
+        wrong_world = World(parent_id=99)
+        with self.assertRaisesRegex(RuntimeError, 'attachment readback failed'):
+            spawn_mounted_operator(wrong_world, carla, walker, machine, mount)
+        self.assertTrue(wrong_world.actor.destroyed)

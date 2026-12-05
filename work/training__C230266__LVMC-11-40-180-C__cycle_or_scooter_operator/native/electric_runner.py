@@ -107,7 +107,8 @@ def check(config):
         declaration = json.loads(registration_source.read_text())
         if (declaration.get('blueprint_id') != config['device_blueprint_filter'] or
                 declaration.get('native_asset_sha256') != config['native_asset_sha256'] or
-                declaration.get('source_kind') != 'original_native_registry_export'):
+                declaration.get('source_kind') != 'original_native_registry_export' or
+                declaration.get('fixture_only') is True):
             raise ValueError('Reviewed electric Native registration binding differs')
     if config['pedestrian_microphone']['location'] != 'pedestrian_actor':
         raise ValueError('Audio must be measured at pedestrian location')
@@ -220,6 +221,7 @@ def capture_review_required(config):
         if (not isinstance(declaration, dict) or
                 declaration.get('format') != 'c230266-native-blueprint-registration-v1' or
                 declaration.get('source_kind') != 'original_native_registry_export' or
+                declaration.get('fixture_only') is True or
                 declaration.get('blueprint_id') != asset['blueprint_id'] or
                 declaration.get('native_asset_sha256') != asset['native_asset_sha256']):
             raise ValueError('Original electric Native registration declaration differs')
@@ -240,6 +242,15 @@ def pre_spawn_source_bound_blueprint(library, config):
     check(config)
     capture_review_required(config)
     return source_bound_blueprint(library, config)
+
+
+def post_spawn_source_bound_actor(actor, config):
+    """Reject a changed source or actor binding after the Native spawn call."""
+    if (actor is None or actor.type_id != config['source_bound_blueprint_id'] or
+            actor.attributes.get('role_name') != 'c230266_rider'):
+        raise RuntimeError('Original electric actor type or role readback differs')
+    check(config)
+    capture_review_required(config)
 
 
 class RiderPolicy:
@@ -316,8 +327,7 @@ def execute(config, output_dir, host, port):
         bicycle = world.spawn_actor(bicycle_bp, carla.Transform(
             carla.Location(x=config.get('rider_start_x_m', -10),y=-4.5,z=1.0),carla.Rotation(yaw=0)))
         owned.append(bicycle)
-        if bicycle.type_id != config['source_bound_blueprint_id']:
-            raise RuntimeError('Original electric blueprint type readback differs')
+        post_spawn_source_bound_actor(bicycle, config)
         (output/'electric-device-evidence.json').write_text(json.dumps({
             'source_kind':'original_native_electric_device_binding',
             'device_class_requested':config['device_class'],

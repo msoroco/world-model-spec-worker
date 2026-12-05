@@ -133,10 +133,20 @@ def spawn_mounted_operator(world, carla, walker_bp, bicycle, mount):
         carla.Location(x=xyz[0], y=xyz[1], z=xyz[2]),
         carla.Rotation(yaw=mount['yaw_deg'])), attach_to=bicycle,
         attachment_type=carla.AttachmentType.Rigid)
-    if actor is None or not actor.type_id.startswith('walker.pedestrian.'):
+    if (actor is None or not actor.type_id.startswith('walker.pedestrian.') or
+            getattr(getattr(actor, 'parent', None), 'id', None) != bicycle.id):
         if actor is not None:
             actor.destroy()
-        raise RuntimeError('Reviewed electric mounted operator spawn failed')
+        raise RuntimeError('Reviewed electric mounted operator attachment readback failed')
+    return actor
+
+
+def verify_spawned_operator(actor, role_name, behavior, bicycle):
+    expected_parent = bicycle.id if behavior == 'mounted_sidewalk' else None
+    if (actor is None or actor.type_id != 'walker.pedestrian.0001' or
+            getattr(actor, 'attributes', {}).get('role_name') != role_name or
+            getattr(getattr(actor, 'parent', None), 'id', None) != expected_parent):
+        raise RuntimeError('Original electric operator type, role or attachment readback differs')
     return actor
 
 
@@ -253,9 +263,10 @@ def execute(output_dir, host, port, behavior):
         operator = None
         if behavior in {'walk_cycle', 'mounted_sidewalk'}:
             walker_bp = blueprints.find('walker.pedestrian.0001')
-            walker_bp.set_attribute('role_name', 'c230207_' +
-                                    ('mounted' if behavior == 'mounted_sidewalk' else 'dismounted') +
-                                    '_operator')
+            role_name = ('c230207_' +
+                         ('mounted' if behavior == 'mounted_sidewalk' else 'dismounted') +
+                         '_operator')
+            walker_bp.set_attribute('role_name', role_name)
             if behavior == 'mounted_sidewalk':
                 mount = plan['operator_mount_review']
                 operator = spawn_mounted_operator(world, carla, walker_bp, bicycle, mount)
@@ -266,6 +277,7 @@ def execute(output_dir, host, port, behavior):
             if operator is None:
                 raise RuntimeError('Original electric operator spawn failed')
             owned.append(operator)
+            verify_spawned_operator(operator, role_name, behavior, bicycle)
         context = electric_context(machine_class, spawned_bound, bicycle,
                                    readback, behavior, operator, plan)
         (output / 'restriction-context.json').write_text(json.dumps(context, indent=2) + '\n')

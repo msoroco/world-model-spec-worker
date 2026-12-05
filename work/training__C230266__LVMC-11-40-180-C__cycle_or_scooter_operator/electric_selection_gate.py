@@ -34,7 +34,8 @@ def registration_binding(path, blueprint_id, asset_sha256):
             declaration.get('format') == 'c230266-native-blueprint-registration-v1' and
             declaration.get('blueprint_id') == blueprint_id and
             declaration.get('native_asset_sha256') == asset_sha256 and
-            declaration.get('source_kind') == 'original_native_registry_export',
+            declaration.get('source_kind') == 'original_native_registry_export' and
+            declaration.get('fixture_only') is not True,
             'Original Native blueprint registration does not bind asset bytes')
     return declaration
 

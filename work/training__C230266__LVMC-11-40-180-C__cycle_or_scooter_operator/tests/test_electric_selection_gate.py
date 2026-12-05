@@ -77,7 +77,9 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             self.assertTrue(check()['source_review_passed'])
             bundled = build(inventory, review_path)
             from electric_runner import check as check_electric_runner
-            from electric_runner import capture_review_required, pre_spawn_source_bound_blueprint
+            from electric_runner import (capture_review_required,
+                                         pre_spawn_source_bound_blueprint,
+                                         post_spawn_source_bound_actor)
             self.assertTrue(bundled['source_review_passed'])
             self.assertEqual(len(bundled['cases']), 6)
             self.assertTrue(all(case['config']['electric_source_review_sha256'] ==
@@ -89,6 +91,23 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                              str(inventory.resolve()))
             check_electric_runner(reviewed_config)
             capture_review_required(reviewed_config)
+            registry_path = Path(rows[0]['native_blueprint_registration']['source'])
+            original_registry = registry_path.read_bytes()
+            registry_path.write_text(json.dumps({
+                **json.loads(original_registry), 'fixture_only': True}))
+            fixture_row = {**rows[0], 'native_blueprint_registration': {
+                **rows[0]['native_blueprint_registration'], 'sha256': sha(registry_path)}}
+            fixture_review = {**review, 'classes': [fixture_row, rows[1]]}
+            with self.assertRaisesRegex(ValueError, 'registration does not bind asset bytes'):
+                check(fixture_review)
+            fixture_config = {**reviewed_config,
+                              'electric_source_review_sha256': sha(review_path)}
+            with self.assertRaisesRegex(ValueError, 'registration binding differs'):
+                check_electric_runner(fixture_config)
+            with self.assertRaisesRegex(ValueError, 'registration declaration differs'):
+                capture_review_required(fixture_config)
+            registry_path.write_bytes(original_registry)
+            check()
             class BlueprintLibrary:
                 def filter(self, pattern):
                     return [type('Blueprint', (), {'id': pattern})()]
@@ -96,11 +115,25 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             library = BlueprintLibrary()
             self.assertEqual(pre_spawn_source_bound_blueprint(library, reviewed_config).id,
                              reviewed_config['source_bound_blueprint_id'])
+            actor = type('Actor', (), {
+                'type_id': reviewed_config['source_bound_blueprint_id'],
+                'attributes': {'role_name': 'c230266_rider'}})()
+            post_spawn_source_bound_actor(actor, reviewed_config)
+            with self.assertRaisesRegex(RuntimeError, 'actor type or role readback differs'):
+                post_spawn_source_bound_actor(type('Actor', (), {
+                    'type_id': actor.type_id, 'attributes': {'role_name': 'wrong'}})(),
+                    reviewed_config)
+            with self.assertRaisesRegex(RuntimeError, 'actor type or role readback differs'):
+                post_spawn_source_bound_actor(type('Actor', (), {
+                    'type_id': 'vehicle.other', 'attributes': actor.attributes})(),
+                    reviewed_config)
             second_class_source = Path(assets[1]['motor_power_source'])
             second_class_bytes = second_class_source.read_bytes()
             second_class_source.write_bytes(second_class_bytes + b'changed after world creation\n')
             with self.assertRaisesRegex(ValueError, 'source changed'):
                 pre_spawn_source_bound_blueprint(library, reviewed_config)
+            with self.assertRaisesRegex(ValueError, 'source changed'):
+                post_spawn_source_bound_actor(actor, reviewed_config)
             second_class_source.write_bytes(second_class_bytes)
             review_path.write_bytes(review_path.read_bytes() + b'changed after world creation')
             with self.assertRaisesRegex(ValueError, 'source inventory/review changed'):
