@@ -251,6 +251,8 @@ def execute(config, output_dir, host, port):
                         '-f','alsa',speaker_device],
                         check=True,timeout=10)
                 native_frame=world.tick()
+                verify_spawned_actor(operator, operator_bp, 'mounted operator',
+                    'c230266_mounted_operator', expected_parent=bicycle)
                 snap=world.get_snapshot()
                 if snap.frame!=native_frame:
                     raise RuntimeError('Native snapshot/frame mismatch')
@@ -278,6 +280,7 @@ def execute(config, output_dir, host, port):
                     'rider_device_blueprint':bicycle.type_id,
                     'mounted_operator_id':operator.id,
                     'mounted_operator_blueprint':operator.type_id,
+                    'mounted_operator_parent_actor_id':bicycle.id,
                     'mounted_operator_xyz_m':[ot.location.x,ot.location.y,ot.location.z],
                     'mounted_operator_attachment_verified':True,
                     'mounted_operator_mount_reviewed':False,

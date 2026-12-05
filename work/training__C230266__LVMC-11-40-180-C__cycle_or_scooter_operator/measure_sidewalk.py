@@ -18,6 +18,28 @@ def read_rows(root, name):
     return [json.loads(line) for line in path.read_text().splitlines()]
 
 
+def verify_mounted_operator_source(actors):
+    first = actors[0]
+    rider_id = first['rider_id']
+    pedestrian_id = first['pedestrian_id']
+    operator_id = first.get('mounted_operator_id')
+    blueprint = first.get('mounted_operator_blueprint')
+    if (not operator_id or operator_id in (rider_id, pedestrian_id) or
+            blueprint != 'walker.pedestrian.0001'):
+        raise ValueError('Original mounted operator identity source missing')
+    for row in actors:
+        xyz = row.get('mounted_operator_xyz_m')
+        if (row.get('mounted_operator_id') != operator_id or
+                row.get('mounted_operator_blueprint') != blueprint or
+                row.get('mounted_operator_parent_actor_id') != rider_id or
+                row.get('mounted_operator_attachment_verified') is not True or
+                not isinstance(xyz, list) or len(xyz) != 3 or
+                not all(isinstance(value, (int, float)) and math.isfinite(value)
+                        for value in xyz)):
+            raise ValueError('Original mounted operator attachment source missing')
+    return operator_id
+
+
 def measure(root, expected_frames=FRAMES):
     root=Path(root)
     audio=validate_source(root,expected_frames)
@@ -35,6 +57,7 @@ def measure(root, expected_frames=FRAMES):
     if rider_id==ped_id or any(r['pedestrian_id']!=ped_id or r['rider_id']!=rider_id
                               for r in actors):
         raise ValueError('Distinct original participant identities required')
+    mounted_operator_id=verify_mounted_operator_source(actors)
     overlap=ahead=pause=None
     minimum_lateral_gap=math.inf
     for i,(row,frame,mic) in enumerate(zip(actors,mapping,mic_frames)):
@@ -90,6 +113,9 @@ def measure(root, expected_frames=FRAMES):
                        pulse_frame+20<overlap)
     return {'source_kind':metadata['source_kind'], 'frames':expected_frames,
             'rider_id':rider_id,'pedestrian_id':ped_id,
+            'mounted_operator_id':mounted_operator_id,
+            'mounted_operator_attachment_source_complete':True,
+            'mounted_operator_mount_reviewed':False,
             'first_footprint_overlap_frame':overlap,
             'first_full_ahead_frame':ahead,
             'first_rider_pause_frame':pause,

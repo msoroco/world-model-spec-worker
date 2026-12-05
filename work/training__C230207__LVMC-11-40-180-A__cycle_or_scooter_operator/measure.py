@@ -48,6 +48,10 @@ def measure(poses_path, context_path, frame_map_path):
     if behavior == 'walk_cycle' and (not context.get('operator_actor_id') or
                                      not context.get('operator_blueprint_id')):
         raise ValueError('dismounted operator source missing')
+    if behavior == 'mounted_sidewalk' and (not context.get('operator_actor_id') or
+            not context.get('operator_blueprint_id') or
+            context.get('mounted_operator_attachment_verified') is not True):
+        raise ValueError('mounted operator attachment source missing')
     operator_distances = []
     for row in rows:
         if row.get('rider_blueprint_id') != context['blueprint_id'] or row.get('machine_class') != context['rider_class']:
@@ -67,6 +71,16 @@ def measure(poses_path, context_path, frame_map_path):
                     not all(math.isfinite(v) for v in op + op_velocity)):
                 raise ValueError('original dismounted operator pose source missing')
             operator_distances.append(math.dist(point, op))
+        else:
+            op = row.get('operator_xy_m')
+            op_velocity = row.get('operator_velocity_xy_mps')
+            if (row.get('operator_actor_id') != context['operator_actor_id'] or
+                    row.get('operator_blueprint_id') != context['operator_blueprint_id'] or
+                    row.get('operator_parent_actor_id') != row.get('rider_actor_id') or
+                    row.get('operator_attachment_verified') is not True or
+                    not op or not op_velocity or len(op) != 2 or len(op_velocity) != 2 or
+                    not all(math.isfinite(v) for v in op + op_velocity)):
+                raise ValueError('original mounted operator attachment source missing')
     positions = [r['rider_xy_m'] for r in rows]
     occupied = [inside(p, context['sidewalk_xy_m']) for p in positions]
     moving = [math.hypot(*r['velocity_xy_mps']) > .25 for r in rows]
@@ -81,6 +95,7 @@ def measure(poses_path, context_path, frame_map_path):
             'controlled_behavior': behavior,
             'operator_cycle_separation_max_m': max(operator_distances) if operator_distances else None,
             'operator_cycle_association_source_complete': len(operator_distances) == 600 if behavior == 'walk_cycle' else None,
+            'mounted_operator_attachment_source_complete': behavior == 'mounted_sidewalk',
             'operator_cycle_association_within_plan':
                 max(operator_distances) <= context['dismounted_association_max_separation_m']
                 if operator_distances and context.get('dismounted_association_max_separation_m') else None,

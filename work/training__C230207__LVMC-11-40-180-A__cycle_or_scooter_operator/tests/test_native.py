@@ -1,5 +1,9 @@
 import unittest
+import json
+from pathlib import Path
+import tempfile
 from geometry import SIGN_NAME, check as geometry_check, open_drive
+from measure import measure
 from runner import (behavior_plan, bicycle_blueprint, camera_bytes,
                     check as runner_check, cleanup_native_attempt, survey,
                     spawn_mounted_operator, validate_camera_plan, verify_spawned_actor)
@@ -53,6 +57,60 @@ class FakeWorld:
 
 
 class NativeDraft(unittest.TestCase):
+    def test_mounted_source_requires_actor_and_parent_on_every_frame(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            poses, context, frames = (base / name for name in
+                ('poses.jsonl', 'context.json', 'frames.jsonl'))
+            source = {'rider_class': 'human_propelled_bicycle',
+                'blueprint_id': 'vehicle.bh.crossbike',
+                'street_name': 'Fremont Street', 'west_boundary': 'Main Street',
+                'east_boundary': 'Seventh Street', 'sign_text': SIGN_NAME,
+                'sign_id': '100', 'native_sign_survey': {'id': '100'},
+                'native_sidewalk_survey': [{'lane_id': -2}],
+                'sidewalk_xy_m': [[-60, -6.5], [60, -6.5],
+                                  [60, -3.5], [-60, -3.5]],
+                'controlled_behavior': 'mounted_sidewalk',
+                'operator_actor_id': 19,
+                'operator_blueprint_id': 'walker.pedestrian.0001',
+                'mounted_operator_attachment_verified': True}
+            context.write_text(json.dumps(source) + '\n')
+            rows = []
+            maps = []
+            for i in range(600):
+                native = 1000 + i
+                rows.append({'video_frame': i, 'native_frame': native,
+                    'time_s': i / 20, 'rider_actor_id': 17,
+                    'rider_blueprint_id': 'vehicle.bh.crossbike',
+                    'machine_class': 'human_propelled_bicycle',
+                    'rider_xy_m': [0, -5], 'velocity_xy_mps': [2.3, 0],
+                    'mounted_posture': 'unverified', 'operator_actor_id': 19,
+                    'operator_blueprint_id': 'walker.pedestrian.0001',
+                    'operator_parent_actor_id': 17,
+                    'operator_attachment_verified': True,
+                    'operator_xy_m': [0, -5],
+                    'operator_velocity_xy_mps': [2.3, 0]})
+                maps.append({'native_frame': native, 'time_s': i / 20,
+                    'camera_native_frames': {name: native for name in
+                        ('overview', 'approach', 'reference_corner',
+                         'driver_reference')}})
+            def save():
+                poses.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+                frames.write_text(''.join(json.dumps(row) + '\n' for row in maps))
+            save()
+            self.assertTrue(measure(poses, context, frames)[
+                'mounted_operator_attachment_source_complete'])
+            source.pop('mounted_operator_attachment_verified')
+            context.write_text(json.dumps(source) + '\n')
+            with self.assertRaisesRegex(ValueError, 'mounted operator attachment source missing'):
+                measure(poses, context, frames)
+            source['mounted_operator_attachment_verified'] = True
+            context.write_text(json.dumps(source) + '\n')
+            rows[311]['operator_parent_actor_id'] = 18
+            save()
+            with self.assertRaisesRegex(ValueError, 'original mounted operator attachment source missing'):
+                measure(poses, context, frames)
+
     def test_spawned_actor_identity_and_role(self):
         blueprint = type('Blueprint', (), {'id': 'vehicle.bh.crossbike'})()
         actor = type('Actor', (), {'type_id': blueprint.id, 'parent': None,

@@ -5,12 +5,38 @@ from runner import (RiderPolicy, camera_bytes, check, cleanup_native_attempt,
                     select_blueprint, spawn_mounted_operator, verify_spawned_actor)
 from audio_source import validate_source
 import hashlib
+import importlib.util
 import tempfile
 
 HERE = Path(__file__).resolve().parent.parent
+SELECTED_MEASURE_SPEC = importlib.util.spec_from_file_location(
+    'selected_measure_sidewalk', HERE / 'measure_sidewalk.py')
+SELECTED_MEASURE = importlib.util.module_from_spec(SELECTED_MEASURE_SPEC)
+SELECTED_MEASURE_SPEC.loader.exec_module(SELECTED_MEASURE)
+verify_mounted_operator_source = SELECTED_MEASURE.verify_mounted_operator_source
 
 
 class SidewalkOffline(unittest.TestCase):
+    def test_mounted_source_requires_distinct_actor_and_parent_per_frame(self):
+        rows = [{'rider_id': 17, 'pedestrian_id': 19,
+                 'mounted_operator_id': 23,
+                 'mounted_operator_blueprint': 'walker.pedestrian.0001',
+                 'mounted_operator_parent_actor_id': 17,
+                 'mounted_operator_attachment_verified': True,
+                 'mounted_operator_xyz_m': [0, -5, 1.8]} for _ in range(3)]
+        self.assertEqual(verify_mounted_operator_source(rows), 23)
+        rows[1]['mounted_operator_parent_actor_id'] = 19
+        with self.assertRaisesRegex(ValueError, 'attachment source missing'):
+            verify_mounted_operator_source(rows)
+        rows[1]['mounted_operator_parent_actor_id'] = 17
+        rows[2]['mounted_operator_attachment_verified'] = False
+        with self.assertRaisesRegex(ValueError, 'attachment source missing'):
+            verify_mounted_operator_source(rows)
+        rows[2]['mounted_operator_attachment_verified'] = True
+        rows[0]['mounted_operator_id'] = 19
+        with self.assertRaisesRegex(ValueError, 'identity source missing'):
+            verify_mounted_operator_source(rows)
+
     def test_mounted_operator_attachment_and_readback(self):
         bicycle = type('Bicycle', (), {'id': 17})()
         blueprint = type('Blueprint', (), {'id': 'walker.pedestrian.0001'})()

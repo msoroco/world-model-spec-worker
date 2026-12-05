@@ -253,6 +253,10 @@ def execute(output_dir, host, port, behavior):
                     operator.apply_control(carla.WalkerControl(direction=carla.Vector3D(x=1, y=0, z=0),
                                                               speed=plan['target_speed_mps'], jump=False))
                 native_frame = world.tick()
+                verify_spawned_actor(operator, walker_bp, 'operator',
+                    'c230207_dismounted_operator' if behavior == 'walk_cycle' else
+                    'c230207_mounted_operator',
+                    expected_parent=bicycle if behavior == 'mounted_sidewalk' else None)
                 native_snapshot = world.get_snapshot()
                 if native_snapshot.frame != native_frame:
                     raise RuntimeError('Native frame/snapshot identity differs')
@@ -284,6 +288,8 @@ def execute(output_dir, host, port, behavior):
                     'controlled_behavior': behavior,
                     'operator_actor_id': operator.id if operator is not None else None,
                     'operator_blueprint_id': operator.type_id if operator is not None else None,
+                    'operator_parent_actor_id': bicycle.id if behavior == 'mounted_sidewalk' else None,
+                    'operator_attachment_verified': behavior == 'mounted_sidewalk',
                     'operator_xy_m': [operator_transform.location.x, operator_transform.location.y]
                     if operator_transform is not None else None,
                     'operator_velocity_xy_mps': [operator_velocity.x, operator_velocity.y]

@@ -28,8 +28,10 @@ def fixture(label, posture, y=-5, behavior='mounted_sidewalk'):
         'street_name': 'Fremont Street', 'west_boundary': 'Main Street',
         'east_boundary': 'Seventh Street', 'geographic_identity_verified': False,
         'controlled_behavior': behavior,
-        'operator_actor_id': 120 if behavior == 'walk_cycle' else None,
-        'operator_blueprint_id': 'walker.pedestrian.0001' if behavior == 'walk_cycle' else None,
+        'operator_actor_id': 120 if behavior == 'walk_cycle' else 121,
+        'operator_blueprint_id': 'walker.pedestrian.0001',
+        'mounted_operator_attachment_verified': behavior == 'mounted_sidewalk',
+        'mounted_operator_mount_reviewed': False,
         'dismounted_association_max_separation_m': 1.5 if behavior == 'walk_cycle' else None,
         'physical_sign_pixels_verified': False, 'fixture_only': True}) + '\n')
     with poses.open('w') as p, frames.open('w') as f:
@@ -39,11 +41,14 @@ def fixture(label, posture, y=-5, behavior='mounted_sidewalk'):
             row = {'video_frame': i, 'native_frame': native, 'time_s': t,
                    'rider_xy_m': [-65 + i * .115, y], 'velocity_xy_mps': [2.3, 0],
                    'rider_blueprint_id': 'vehicle.bh.crossbike',
+                   'rider_actor_id': 17,
                    'machine_class': 'human_propelled_bicycle', 'mounted_posture': posture,
-                   'operator_actor_id': 120 if behavior == 'walk_cycle' else None,
-                   'operator_blueprint_id': 'walker.pedestrian.0001' if behavior == 'walk_cycle' else None,
-                   'operator_xy_m': [-65 + i * .115, y + .8] if behavior == 'walk_cycle' else None,
-                   'operator_velocity_xy_mps': [2.3, 0] if behavior == 'walk_cycle' else None,
+                   'operator_actor_id': 120 if behavior == 'walk_cycle' else 121,
+                   'operator_blueprint_id': 'walker.pedestrian.0001',
+                   'operator_parent_actor_id': 17 if behavior == 'mounted_sidewalk' else None,
+                   'operator_attachment_verified': behavior == 'mounted_sidewalk',
+                   'operator_xy_m': [-65 + i * .115, y + .8] if behavior == 'walk_cycle' else [-65 + i * .115, y],
+                   'operator_velocity_xy_mps': [2.3, 0],
                    'provenance': 'synthetic_native_sample'}
             frame = {'video_frame': i, 'native_frame': native, 'carla_frame': native, 'time_s': t,
                      'camera_native_frames': {name: native for name in

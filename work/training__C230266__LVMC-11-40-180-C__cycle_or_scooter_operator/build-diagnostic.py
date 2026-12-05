@@ -47,6 +47,16 @@ def build(suffix,signal,pause):
         for name in ('sidewalk-actors.jsonl','video_frames.jsonl','camera-frames.jsonl',
                      'pedestrian-microphone-frames.jsonl'):
             shutil.copyfile(tmp/name,source/name)
+    actor_rows=[json.loads(line) for line in (source/'sidewalk-actors.jsonl').read_text().splitlines()]
+    for actor in actor_rows:
+        rider=actor['rider_xyz_m']
+        actor.update(mounted_operator_id=23,
+                     mounted_operator_blueprint='walker.pedestrian.0001',
+                     mounted_operator_parent_actor_id=actor['rider_id'],
+                     mounted_operator_attachment_verified=True,
+                     mounted_operator_mount_reviewed=False,
+                     mounted_operator_xyz_m=[rider[0],rider[1],rider[2]+.8])
+    rows(source/'sidewalk-actors.jsonl',actor_rows)
     dump(source/'acquisition-provenance.json',{
         'provenance_kind':'synthetic_fixture','diagnostic_fixture':True,
         'native_executed':False,'microphone_placement_verified':False})
@@ -57,7 +67,7 @@ def build(suffix,signal,pause):
         'municipal_applicability_verified':False})
     recorder=source/'capture'/'recorder_info.txt'
     recorder.parent.mkdir(parents=True,exist_ok=True)
-    recorder.write_text('Create 17: vehicle.synthetic.bicycle\nCreate 19: walker.synthetic.pedestrian\n')
+    recorder.write_text('Create 17: vehicle.synthetic.bicycle\nCreate 19: walker.synthetic.pedestrian\nCreate 23: walker.synthetic.mounted_operator\n')
     source_actors=[json.loads(line) for line in (source/'sidewalk-actors.jsonl').read_text().splitlines()]
     trace=[];evidence=[];native_frames=[]
     for i,actor in enumerate(source_actors):
