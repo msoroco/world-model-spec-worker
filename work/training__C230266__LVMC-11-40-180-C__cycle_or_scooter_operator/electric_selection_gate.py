@@ -25,10 +25,14 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def registration_binding(path, device_class, blueprint_id, asset_sha256):
-    """Read the declaration; a hash of unrelated bytes is insufficient."""
+def registration_binding(path, expected_sha256, device_class, blueprint_id,
+                         asset_sha256):
+    """Parse the exact registration bytes whose hash the review supplied."""
     try:
-        declaration = json.loads(Path(path).read_text())
+        source_bytes = Path(path).read_bytes()
+        require(hashlib.sha256(source_bytes).hexdigest() == expected_sha256,
+                'Original Native blueprint registration source changed')
+        declaration = json.loads(source_bytes)
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError('Original Native blueprint registration declaration unreadable') from exc
     require(isinstance(declaration, dict) and
@@ -37,23 +41,29 @@ def registration_binding(path, device_class, blueprint_id, asset_sha256):
             declaration.get('blueprint_id') == blueprint_id and
             declaration.get('native_asset_sha256') == asset_sha256 and
             declaration.get('source_kind') == 'original_native_registry_export' and
-            declaration.get('fixture_only') is not True,
+            declaration.get('fixture_only') is False,
             'Original Native blueprint registration does not bind asset bytes')
     return declaration
 
 
 def validate(inventory_path, review_path):
     inventory_path, review_path = Path(inventory_path), Path(review_path)
-    inventory = json.loads(inventory_path.read_text())
+    inventory_bytes = inventory_path.read_bytes()
+    inventory_sha256 = hashlib.sha256(inventory_bytes).hexdigest()
+    inventory = json.loads(inventory_bytes)
     preflight = audit(inventory_path)
     require(preflight['ready_for_exact_electric_cases'],
             'Two distinct source-bound electric asset entries required')
-    review = json.loads(review_path.read_text())
+    review_bytes = review_path.read_bytes()
+    review_sha256 = hashlib.sha256(review_bytes).hexdigest()
+    review = json.loads(review_bytes)
+    source_snapshot = {inventory_path: inventory_sha256,
+                       review_path: review_sha256}
     require(review.get('format') == 'c230266-original-electric-source-review-v1',
             'Original electric source review format missing')
     require(review.get('assignment_id') == HERE.name,
             'Original electric review binds another assignment')
-    require(review.get('inventory_sha256') == sha(inventory_path),
+    require(review.get('inventory_sha256') == inventory_sha256,
             'Original electric review binds stale inventory')
     require(review.get('reviewer') and review.get('method') and
             review.get('reviewer') != review.get('asset_author'),
@@ -88,6 +98,7 @@ def validate(inventory_path, review_path):
                     isinstance(expected, str) and refs.get(prefix) == expected and
                     sha(source) == expected,
                     'Original electric review source changed: ' + prefix)
+            source_snapshot[Path(source)] = expected
         for prefix in ('legal_class', 'device_type', 'motor_power'):
             finding = findings.get(prefix)
             require(isinstance(finding, dict) and
@@ -115,15 +126,20 @@ def validate(inventory_path, review_path):
         registration = row.get('native_blueprint_registration') or {}
         source = registration.get('source')
         require(source and Path(source).is_file() and
-                registration.get('sha256') == sha(source) and
+                isinstance(registration.get('sha256'), str) and
                 registration.get('blueprint_id') == asset['blueprint_id'],
                 'Original Native blueprint registration source missing: ' + device_class)
-        registration_binding(source, device_class, asset['blueprint_id'],
+        registration_binding(source, registration['sha256'], device_class,
+                             asset['blueprint_id'],
                              asset['native_asset_sha256'])
+        source_snapshot[Path(source)] = registration['sha256']
+    require(all(path.is_file() and sha(path) == expected
+                for path, expected in source_snapshot.items()),
+            'Original electric selection source changed during validation')
     return {'format': 'c230266-electric-selection-gate-v1',
             'assignment_id': HERE.name,
-            'inventory_sha256': sha(inventory_path),
-            'review_sha256': sha(review_path),
+            'inventory_sha256': inventory_sha256,
+            'review_sha256': review_sha256,
             'reviewed_classes': list(CLASSES),
             'source_review_passed': True,
             'native_spawn_and_physical_capture_unverified': True}

@@ -94,6 +94,7 @@ class ElectricAssetTests(unittest.TestCase):
         registration.write_text(json.dumps({
             'format': 'worker-c230207-native-blueprint-registration-v1',
             'source_kind': 'original_native_registry_export',
+            'fixture_only': False,
             'machine_class': 'electric_bicycle',
             'blueprint_id': 'vehicle.reviewed.ebike',
             'loadable_asset_sha256': asset_ref['sha256']}) + '\n')
@@ -161,6 +162,8 @@ class ElectricAssetTests(unittest.TestCase):
                             {'machine_class': 'electric_scooter'},
                             {'loadable_asset_sha256': '0' * 64},
                             {'fixture_only': True},
+                            {'fixture_only': 'true'},
+                            {'fixture_only': 1},
                             {'source_kind': 'self_declared_placeholder'}):
             with self.subTest(replacement=replacement):
                 source.write_text(json.dumps({**original, **replacement}) + '\n')
@@ -171,6 +174,17 @@ class ElectricAssetTests(unittest.TestCase):
                            'native_blueprint_registration': changed_ref}
                 with self.assertRaisesRegex(ValueError, 'does not bind exact asset bytes'):
                     electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
+        source.write_text(json.dumps(original) + '\n')
+        missing_flag = dict(original)
+        missing_flag.pop('fixture_only')
+        source.write_text(json.dumps(missing_flag) + '\n')
+        missing_ref = {**registration_ref,
+                       'sha256': hashlib.sha256(source.read_bytes()).hexdigest()}
+        changed = {**self.review,
+                   'source_refs': [*self.review['source_refs'][:-1], missing_ref],
+                   'native_blueprint_registration': missing_ref}
+        with self.assertRaisesRegex(ValueError, 'does not bind exact asset bytes'):
+            electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
         source.write_text(json.dumps(original) + '\n')
         changed = dict(self.review)
         changed.pop('native_blueprint_registration')
@@ -334,6 +348,7 @@ class ElectricAssetTests(unittest.TestCase):
         scooter_registration.write_text(json.dumps({
             'format': 'worker-c230207-native-blueprint-registration-v1',
             'source_kind': 'original_native_registry_export',
+            'fixture_only': False,
             'machine_class': 'electric_scooter',
             'blueprint_id': 'vehicle.reviewed.escooter',
             'loadable_asset_sha256': scooter_asset_ref['sha256']}) + '\n')
@@ -376,6 +391,7 @@ class ElectricAssetTests(unittest.TestCase):
         scooter_registration.write_text(json.dumps({
             'format': 'worker-c230207-native-blueprint-registration-v1',
             'source_kind': 'original_native_registry_export',
+            'fixture_only': False,
             'machine_class': 'electric_scooter',
             'blueprint_id': scooter['blueprint_id'],
             'loadable_asset_sha256': scooter_asset_ref['sha256']}) + '\n')

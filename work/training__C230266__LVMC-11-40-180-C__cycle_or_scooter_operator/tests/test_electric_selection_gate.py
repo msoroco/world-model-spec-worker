@@ -48,7 +48,8 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                     'device_class': device_class,
                     'blueprint_id': blueprint_id,
                     'native_asset_sha256': entry['native_asset_sha256'],
-                    'source_kind': 'original_native_registry_export'}))
+                    'source_kind': 'original_native_registry_export',
+                    'fixture_only': False}))
                 assets.append(entry)
                 rows.append({'device_class': device_class, 'blueprint_id': blueprint_id,
                              'original_source': True, 'synthetic_or_placeholder': False,
@@ -108,19 +109,41 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             capture_review_required(reviewed_config)
             registry_path = Path(rows[0]['native_blueprint_registration']['source'])
             original_registry = registry_path.read_bytes()
-            registry_path.write_text(json.dumps({
-                **json.loads(original_registry), 'fixture_only': True}))
-            fixture_row = {**rows[0], 'native_blueprint_registration': {
-                **rows[0]['native_blueprint_registration'], 'sha256': sha(registry_path)}}
-            fixture_review = {**review, 'classes': [fixture_row, rows[1]]}
-            with self.assertRaisesRegex(ValueError, 'registration does not bind asset bytes'):
-                check(fixture_review)
-            fixture_config = {**reviewed_config,
-                              'electric_source_review_sha256': sha(review_path)}
-            with self.assertRaisesRegex(ValueError, 'registration binding differs'):
-                check_electric_runner(fixture_config)
-            with self.assertRaisesRegex(ValueError, 'registration declaration differs'):
-                capture_review_required(fixture_config)
+            for fixture_flag in (True, 'true', 1, None):
+                with self.subTest(fixture_flag=fixture_flag):
+                    declaration = json.loads(original_registry)
+                    if fixture_flag is None:
+                        declaration.pop('fixture_only')
+                    else:
+                        declaration['fixture_only'] = fixture_flag
+                    registry_path.write_text(json.dumps(declaration))
+                    fixture_row = {**rows[0], 'native_blueprint_registration': {
+                        **rows[0]['native_blueprint_registration'], 'sha256': sha(registry_path)}}
+                    fixture_review = {**review, 'classes': [fixture_row, rows[1]]}
+                    with self.assertRaisesRegex(ValueError, 'registration does not bind asset bytes'):
+                        check(fixture_review)
+                    fixture_config = {**reviewed_config,
+                                      'electric_source_review_sha256': sha(review_path)}
+                    with self.assertRaisesRegex(ValueError, 'registration binding differs'):
+                        check_electric_runner(fixture_config)
+                    with self.assertRaisesRegex(ValueError, 'registration declaration differs'):
+                        capture_review_required(fixture_config)
+            registry_path.write_bytes(original_registry)
+            check()
+            original_read_bytes = Path.read_bytes
+            changed_during_selection = {'done': False}
+
+            def mutate_registry_after_read(path):
+                data = original_read_bytes(path)
+                if path == registry_path and not changed_during_selection['done']:
+                    changed_during_selection['done'] = True
+                    path.write_bytes(data + b'changed after review read\n')
+                return data
+
+            with patch.object(Path, 'read_bytes', mutate_registry_after_read):
+                with self.assertRaisesRegex(ValueError, 'selection source changed'):
+                    validate(inventory, review_path)
+            self.assertTrue(changed_during_selection['done'])
             registry_path.write_bytes(original_registry)
             check()
             registry_path.write_text(json.dumps({

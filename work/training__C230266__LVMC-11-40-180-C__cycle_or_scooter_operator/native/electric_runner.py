@@ -195,7 +195,7 @@ def check(config):
                 declaration.get('device_class') != config['device_class'] or
                 declaration.get('native_asset_sha256') != config['native_asset_sha256'] or
                 declaration.get('source_kind') != 'original_native_registry_export' or
-                declaration.get('fixture_only') is True):
+                declaration.get('fixture_only') is not False):
             raise ValueError('Reviewed electric Native registration binding differs')
     if config['pedestrian_microphone']['location'] != 'pedestrian_actor':
         raise ValueError('Audio must be measured at pedestrian location')
@@ -309,7 +309,7 @@ def capture_review_required(config):
         if (not isinstance(declaration, dict) or
                 declaration.get('format') != 'c230266-native-blueprint-registration-v1' or
                 declaration.get('source_kind') != 'original_native_registry_export' or
-                declaration.get('fixture_only') is True or
+                declaration.get('fixture_only') is not False or
                 declaration.get('device_class') != kind or
                 declaration.get('blueprint_id') != asset['blueprint_id'] or
                 declaration.get('native_asset_sha256') != asset['native_asset_sha256']):
