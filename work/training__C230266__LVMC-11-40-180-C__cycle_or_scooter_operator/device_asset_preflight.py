@@ -65,6 +65,9 @@ def audit(inventory=None):
     blueprints = [entry['blueprint_id'] for entry in supplied]
     if len(blueprints) != len(set(blueprints)):
         raise ValueError('One Native blueprint cannot establish both electric device classes')
+    asset_digests = [entry['native_asset_sha256'] for entry in supplied]
+    if len(asset_digests) != len(set(asset_digests)):
+        raise ValueError('Distinct original Native asset bytes required for electric classes')
     return {'format': 'c230266-electric-device-asset-preflight-v1',
             'runtime_taxonomy_sha256': sha(TAXONOMY),
             'pinned_bicycle_blueprints': sorted(name for name, kind in known.items()

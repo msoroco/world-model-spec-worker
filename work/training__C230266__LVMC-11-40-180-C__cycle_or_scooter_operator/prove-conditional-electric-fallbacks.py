@@ -28,7 +28,7 @@ def main():
     for device_class in ('electric_bicycle', 'electric_scooter'):
         source = scratch / (device_class + '.uasset')
         law = scratch / (device_class + '.txt')
-        source.write_text('synthetic CPU asset receipt')
+        source.write_text('synthetic CPU asset receipt: ' + device_class)
         law.write_text('synthetic CPU class receipt')
         assets.append({'device_class': device_class,
                        'blueprint_id': 'vehicle.custom.' + device_class,

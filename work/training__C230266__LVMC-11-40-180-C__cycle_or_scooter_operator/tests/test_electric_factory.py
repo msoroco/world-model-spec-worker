@@ -5,10 +5,12 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE))
+import electric_case_factory as factory
 from electric_case_factory import build, write_inline_bundles
 from electric_original_comparison_audit import PAIRS, compare
 
@@ -54,7 +56,7 @@ class ConditionalFactoryChecks(unittest.TestCase):
             for device_class in ('electric_bicycle', 'electric_scooter'):
                 source = folder / (device_class + '.uasset')
                 law = folder / (device_class + '.txt')
-                source.write_text('synthetic CPU asset receipt')
+                source.write_text('synthetic CPU asset receipt: ' + device_class)
                 law.write_text('synthetic CPU class receipt')
                 assets.append({'device_class': device_class,
                                'blueprint_id': 'vehicle.custom.' + device_class,
@@ -72,6 +74,75 @@ class ConditionalFactoryChecks(unittest.TestCase):
             result = build(inventory)
             self.assertFalse(result['delivery_ready'])
             self.assertEqual(len(result['cases']), 6)
+            same_bytes = folder / 'duplicate-electric-scooter.uasset'
+            same_bytes.write_bytes((folder / 'electric_bicycle.uasset').read_bytes())
+            duplicate = {**assets[1], 'native_asset_source': str(same_bytes),
+                         'native_asset_sha256': hashlib.sha256(same_bytes.read_bytes()).hexdigest()}
+            inventory.write_text(json.dumps({'assets': [assets[0], duplicate]}))
+            with self.assertRaisesRegex(ValueError, 'Distinct original Native asset bytes'):
+                build(inventory)
+            inventory.write_text(json.dumps({'assets': assets}))
+            import electric_runner
+            original_check = electric_runner.check
+            source = folder / 'electric_bicycle.uasset'
+            original_source = source.read_bytes()
+            calls = 0
+            def change_asset_during_build(config):
+                nonlocal calls
+                original_check(config)
+                calls += 1
+                if calls == 6:
+                    source.write_bytes(b'changed synthetic CPU asset receipt')
+            try:
+                with mock.patch.object(electric_runner, 'check',
+                                       side_effect=change_asset_during_build):
+                    with self.assertRaisesRegex(ValueError,
+                                                'Electric construction source changed during build'):
+                        build(inventory)
+            finally:
+                source.write_bytes(original_source)
+            original_inventory = inventory.read_bytes()
+            calls = 0
+            def change_inventory_during_build(config):
+                nonlocal calls
+                original_check(config)
+                calls += 1
+                if calls == 6:
+                    inventory.write_bytes(original_inventory + b' ')
+            try:
+                with mock.patch.object(electric_runner, 'check',
+                                       side_effect=change_inventory_during_build):
+                    with self.assertRaisesRegex(ValueError,
+                                                'Electric construction source changed during build'):
+                        build(inventory)
+            finally:
+                inventory.write_bytes(original_inventory)
+            source.write_bytes(b'changed before bundle write')
+            stale_bundle = folder / 'stale-inline-bundles'
+            try:
+                with self.assertRaisesRegex(ValueError, 'during bundle write'):
+                    write_inline_bundles(result, stale_bundle)
+                self.assertFalse(stale_bundle.exists())
+            finally:
+                source.write_bytes(original_source)
+            original_inline_bundle = factory.inline_bundle
+            calls = 0
+            def change_asset_during_bundle(entry):
+                nonlocal calls
+                bundle = original_inline_bundle(entry)
+                calls += 1
+                if calls == 1:
+                    source.write_bytes(b'changed during bundle write')
+                return bundle
+            changed_bundle = folder / 'changed-inline-bundles'
+            try:
+                with mock.patch.object(factory, 'inline_bundle',
+                                       side_effect=change_asset_during_bundle):
+                    with self.assertRaisesRegex(ValueError, 'during bundle write'):
+                        write_inline_bundles(result, changed_bundle)
+                self.assertFalse(changed_bundle.exists())
+            finally:
+                source.write_bytes(original_source)
             manifest = write_inline_bundles(result, folder / 'inline-bundles')
             inline = json.loads(manifest.read_text())
             self.assertFalse(inline['delivery_ready'])

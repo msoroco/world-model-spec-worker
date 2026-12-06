@@ -1,3 +1,11 @@
+## 2026-12-05 C230266 conditional electric bundle source stability
+
+The conditional electric bundle writer now verifies the factory's source snapshot before and after staging 24 constructions and removes incomplete scratch output on rejection. Synthetic asset mutations before and during bundle writing are rejected. Proof `work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/factory-source-stability-proof.json` SHA-256 `581c815e8b363efe89256e7a9bb1520116b2c50a31e3352063a02acabb9a5f34`. Focused tests, 119 owner tests, 18 Native tests, 12 conditional fallback comparisons, CPU preflight and scoped static complete pass. Scoped strict remains partial; two batch assignments remain unfinished. The full batch strict gate has not passed.
+
+## 2026-12-05 C230266 electric construction source stability
+
+Pinned the conditional electric inventory at first read and added final source-byte rechecks to the construction factory. Synthetic asset and inventory mutations after candidate validation are rejected. Refreshed the partial package's fallback plan hashes. Proof `work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/factory-source-stability-proof.json` SHA-256 `69a0359466e265e9dc2784f1031831058e3ba863ae226289e977e567804139b1`. Focused tests, 119 owner tests, 18 Native tests, 12 conditional fallback comparisons, CPU preflight and scoped static complete pass. Scoped strict remains partial; two batch assignments remain unfinished. The full batch strict gate has not passed.
+
 ## 2026-12-05 C230207 current comparison binding
 
 Refreshed the selected walking/riding comparison manifest to the current audit script and reran its CPU source fixture proof. The binding receipt is `work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/current-comparison-binding-proof.json` (SHA-256 `a587f1e051d1d5c9b4d3b82bf15479a5fb3506fc60b784bf84eaf3641c3cafd9`). Owner 12/12, Native 104/104, CPU preflight and scoped static complete pass. Scoped strict remains partial with two batch assignments unfinished. C230207 still needs reviewed electric device/class sources, original Native captures and independent physical review. The full batch strict gate has not passed.

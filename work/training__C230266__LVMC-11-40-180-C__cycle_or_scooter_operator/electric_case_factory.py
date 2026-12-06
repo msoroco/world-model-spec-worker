@@ -8,6 +8,7 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+import shutil
 
 from device_asset_preflight import audit, validate_supplied_asset
 
@@ -21,16 +22,48 @@ FALLBACKS = (
     ('fallback3', {'rider_start_x_m': -14},
      'original rider starts too close for the full approach to remain in view'),
 )
+INLINE_SOURCES = {
+    'runner.py': HERE / 'native/electric_runner.py',
+    'audio_source.py': HERE / 'native/audio_source.py',
+    'measure_sidewalk.py': HERE / 'native/measure_sidewalk.py',
+    'finalize.py': HERE / 'native/finalize.py',
+    'authored-road.xodr': HERE / 'native/authored-road.xodr',
+    'electric-alternative-plan.json': HERE / 'electric-alternative-plan.json',
+    'tests/test_offline.py': HERE / 'conditional_electric_test_offline.py',
+    'tests/test_saved.py': HERE / 'tests/test_saved.py',
+}
 
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def construction_source_snapshot(inventory_path, review_path, assets):
+    paths = {Path(inventory_path), HERE / 'electric-alternative-plan.json',
+             HERE / 'config.json', HERE / 'measurement-contract.json',
+             *INLINE_SOURCES.values()}
+    if review_path is not None:
+        paths.add(Path(review_path))
+    for asset in assets:
+        for prefix in ('native_asset', 'legal_class', 'device_type', 'motor_power'):
+            paths.add(Path(asset[prefix + '_source']))
+    return {str(path): sha(path) for path in paths}
+
+
+def verify_construction_sources(snapshot, phase='build'):
+    for name, expected in snapshot.items():
+        if sha(Path(name)) != expected:
+            raise ValueError('Electric construction source changed during ' + phase + ': ' + name)
+
+
 def build(inventory_path, review_path=None):
-    inventory = json.loads(Path(inventory_path).read_text())
+    inventory_bytes = Path(inventory_path).read_bytes()
+    inventory = json.loads(inventory_bytes)
+    initial_sources = {str(Path(inventory_path)):
+                       hashlib.sha256(inventory_bytes).hexdigest()}
     reviewed = None
     if review_path is not None:
+        initial_sources[str(Path(review_path))] = sha(Path(review_path))
         from electric_selection_gate import validate
         reviewed = validate(inventory_path, review_path)
     assets = inventory.get('assets', [])
@@ -40,6 +73,9 @@ def build(inventory_path, review_path=None):
     by_class = {validate_supplied_asset(asset): asset for asset in assets}
     if set(by_class) != set(REQUIRED):
         raise ValueError('Exactly one source-bound asset per electric class required')
+    source_snapshot = construction_source_snapshot(inventory_path, review_path, assets)
+    source_snapshot.update(initial_sources)
+    verify_construction_sources(source_snapshot)
     plan = json.loads((HERE / 'electric-alternative-plan.json').read_text())
     baseline = json.loads((HERE / 'config.json').read_text())
     entries = []
@@ -92,6 +128,7 @@ def build(inventory_path, review_path=None):
     from electric_runner import check
     for entry in entries:
         check(entry['config'])
+    verify_construction_sources(source_snapshot)
     return {'format': 'c230266-conditional-electric-construction-v1',
             'assignment_id': HERE.name, 'status': 'conditional_unselected',
             'native_runner': 'native/electric_runner.py',
@@ -99,6 +136,7 @@ def build(inventory_path, review_path=None):
             'preflight': preflight, 'cases': entries,
             'source_review_passed': reviewed is not None,
             'source_review_sha256': reviewed['review_sha256'] if reviewed else None,
+            'source_snapshot': source_snapshot,
             'physical_and_legal_class_verified': False,
             'delivery_ready': False}
 
@@ -112,17 +150,7 @@ def inline_bundle(entry):
     contract['case_id'] = case_id
     contract['requirements'][0]['requirement'] = 'Covered ' + device_class + ' on sidewalk'
     files = []
-    sources = {
-        'runner.py': HERE / 'native/electric_runner.py',
-        'audio_source.py': HERE / 'native/audio_source.py',
-        'measure_sidewalk.py': HERE / 'native/measure_sidewalk.py',
-        'finalize.py': HERE / 'native/finalize.py',
-        'authored-road.xodr': HERE / 'native/authored-road.xodr',
-        'electric-alternative-plan.json': HERE / 'electric-alternative-plan.json',
-        'tests/test_offline.py': HERE / 'conditional_electric_test_offline.py',
-        'tests/test_saved.py': HERE / 'tests/test_saved.py',
-    }
-    for target, source in sources.items():
+    for target, source in INLINE_SOURCES.items():
         content = source.read_text()
         files.append({'path': target, 'content': content})
     files.extend(({'path': 'config.json', 'content': json.dumps(config, indent=2) + '\n'},
@@ -146,36 +174,45 @@ def write_inline_bundles(result, directory):
     scratch = (HERE.parents[1] / '.runtime-work').resolve()
     if scratch not in directory.parents or directory.exists():
         raise ValueError('Fresh bundle directory under .runtime-work required')
+    snapshot = result.get('source_snapshot')
+    if not isinstance(snapshot, dict) or not snapshot:
+        raise ValueError('Electric construction source snapshot required for bundle write')
+    verify_construction_sources(snapshot, 'bundle write')
     directory.mkdir(parents=True)
-    cases = []
-    for entry in result['cases']:
-        construction = inline_bundle(entry)
-        path = directory / (entry['case_id'].rsplit('__', 1)[-1] + '-construction.json')
-        path.write_text(json.dumps(construction, indent=2) + '\n')
-        candidates = []
-        for candidate_id, knobs, trigger in FALLBACKS:
-            alternate = copy.deepcopy(entry)
-            alternate['config'].update(knobs, candidate_id=candidate_id)
-            variant = inline_bundle(alternate)
-            variant['fallback_trigger'] = trigger
-            variant['changed_knobs'] = knobs
-            variant_path = directory / (entry['case_id'].rsplit('__', 1)[-1]
-                                        + '-' + candidate_id + '-construction.json')
-            variant_path.write_text(json.dumps(variant, indent=2) + '\n')
-            candidates.append({'id': candidate_id,
-                               'construction': variant_path.name,
-                               'construction_sha256': sha(variant_path),
-                               'trigger': trigger,
-                               'changed_knobs': knobs,
-                               'status': 'conditional_unselected'})
-        cases.append({'case_id': entry['case_id'], 'kind': 'conditional_unselected',
-                      'construction': path.name, 'construction_sha256': sha(path),
-                      'candidates': candidates})
-    manifest = directory / 'conditional-manifest.json'
-    manifest.write_text(json.dumps({'format': 'worker-conditional-electric-manifest-v1',
-        'assignment_id': HERE.name, 'status': 'conditional_unselected',
-        'cases': cases, 'delivery_ready': False}, indent=2) + '\n')
-    return manifest
+    try:
+        cases = []
+        for entry in result['cases']:
+            construction = inline_bundle(entry)
+            path = directory / (entry['case_id'].rsplit('__', 1)[-1] + '-construction.json')
+            path.write_text(json.dumps(construction, indent=2) + '\n')
+            candidates = []
+            for candidate_id, knobs, trigger in FALLBACKS:
+                alternate = copy.deepcopy(entry)
+                alternate['config'].update(knobs, candidate_id=candidate_id)
+                variant = inline_bundle(alternate)
+                variant['fallback_trigger'] = trigger
+                variant['changed_knobs'] = knobs
+                variant_path = directory / (entry['case_id'].rsplit('__', 1)[-1]
+                                            + '-' + candidate_id + '-construction.json')
+                variant_path.write_text(json.dumps(variant, indent=2) + '\n')
+                candidates.append({'id': candidate_id,
+                                   'construction': variant_path.name,
+                                   'construction_sha256': sha(variant_path),
+                                   'trigger': trigger,
+                                   'changed_knobs': knobs,
+                                   'status': 'conditional_unselected'})
+            cases.append({'case_id': entry['case_id'], 'kind': 'conditional_unselected',
+                          'construction': path.name, 'construction_sha256': sha(path),
+                          'candidates': candidates})
+        verify_construction_sources(snapshot, 'bundle write')
+        manifest = directory / 'conditional-manifest.json'
+        manifest.write_text(json.dumps({'format': 'worker-conditional-electric-manifest-v1',
+            'assignment_id': HERE.name, 'status': 'conditional_unselected',
+            'cases': cases, 'delivery_ready': False}, indent=2) + '\n')
+        return manifest
+    except Exception:
+        shutil.rmtree(directory)
+        raise
 
 
 def main():

@@ -96,7 +96,7 @@ def main():
     for device_class in ('electric_bicycle', 'electric_scooter'):
         asset = scratch / (device_class + '.uasset')
         law = scratch / (device_class + '.txt')
-        asset.write_text('synthetic CPU asset receipt')
+        asset.write_text('synthetic CPU asset receipt: ' + device_class)
         law.write_text('synthetic CPU class receipt')
         assets.append({
             'device_class': device_class,
