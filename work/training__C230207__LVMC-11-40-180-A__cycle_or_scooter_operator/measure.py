@@ -28,7 +28,38 @@ def valid_polygon(polygon):
     twice_area = sum(polygon[i][0] * polygon[i - 1][1] -
                      polygon[i - 1][0] * polygon[i][1]
                      for i in range(len(polygon)))
-    return math.isfinite(twice_area) and abs(twice_area) > 1e-6
+    if not math.isfinite(twice_area) or abs(twice_area) <= 1e-6:
+        return False
+    if len({tuple(point) for point in polygon}) != len(polygon):
+        return False
+
+    def orientation(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+    def on_segment(a, b, c):
+        return (min(a[0], b[0]) <= c[0] <= max(a[0], b[0]) and
+                min(a[1], b[1]) <= c[1] <= max(a[1], b[1]))
+
+    def intersects(a, b, c, d):
+        ab_c, ab_d = orientation(a, b, c), orientation(a, b, d)
+        cd_a, cd_b = orientation(c, d, a), orientation(c, d, b)
+        return ((ab_c == 0 and on_segment(a, b, c)) or
+                (ab_d == 0 and on_segment(a, b, d)) or
+                (cd_a == 0 and on_segment(c, d, a)) or
+                (cd_b == 0 and on_segment(c, d, b)) or
+                (((ab_c > 0 and ab_d < 0) or (ab_c < 0 and ab_d > 0)) and
+                 ((cd_a > 0 and cd_b < 0) or (cd_a < 0 and cd_b > 0))))
+
+    count = len(polygon)
+    for i in range(count):
+        a, b = polygon[i], polygon[(i + 1) % count]
+        for j in range(i + 1, count):
+            if j == i + 1 or (i == 0 and j == count - 1):
+                continue
+            c, d = polygon[j], polygon[(j + 1) % count]
+            if intersects(a, b, c, d):
+                return False
+    return True
 
 
 def full_footprint_inside(row, polygon):

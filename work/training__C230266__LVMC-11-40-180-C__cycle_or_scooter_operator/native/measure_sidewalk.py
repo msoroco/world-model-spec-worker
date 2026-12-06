@@ -1,4 +1,5 @@
 """Saved-only C230266 source meter. No controller or legal value is an outcome."""
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -78,7 +79,10 @@ def verify_mounted_operator_source(actors):
 def measure(root, expected_frames=FRAMES):
     root=Path(root)
     audio=validate_source(root,expected_frames)
-    metadata=json.loads((root/'pedestrian-microphone.json').read_text())
+    metadata_bytes=(root/'pedestrian-microphone.json').read_bytes()
+    if hashlib.sha256(metadata_bytes).hexdigest() != audio['metadata_sha256']:
+        raise ValueError('Original microphone metadata changed during measurement')
+    metadata=json.loads(metadata_bytes, object_pairs_hook=_unique_json_object)
     actors=read_rows(root,'sidewalk-actors.jsonl')
     mapping=read_rows(root,'video_frames.jsonl')
     images=read_rows(root,'camera-frames.jsonl')
@@ -175,6 +179,9 @@ def measure(root, expected_frames=FRAMES):
         if speed>.25:moving_seen=True
         if moving_seen and speed<=.05 and pause is None:pause=i
     raw=load_pcm(root,metadata)
+    if (len(raw) != audio['pcm_bytes'] or
+            hashlib.sha256(raw).hexdigest() != audio['pcm_sha256']):
+        raise ValueError('Original microphone bytes changed during measurement')
     samples=struct.unpack('<'+'h'*(len(raw)//2),raw)
     first_pulse=None
     window=RATE//20

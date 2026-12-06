@@ -4,7 +4,9 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 
+import measure_sidewalk
 from measure_sidewalk import measure
 
 NAMES=('overview','approach','reference_corner','driver_reference')
@@ -61,6 +63,30 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
 
 
 class SavedSidewalkSource(unittest.TestCase):
+    def test_microphone_source_remains_identical_during_measurement(self):
+        scratch = Path(__file__).resolve().parents[3] / '.runtime-work'
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as temp:
+            root = Path(temp)
+            write_fixture(root)
+            original_validate = measure_sidewalk.validate_source
+
+            def change_metadata(output, expected_frames):
+                validated = original_validate(output, expected_frames)
+                path = root / 'pedestrian-microphone.json'
+                metadata = json.loads(path.read_text())
+                metadata['device'] = 'changed-device'
+                path.write_text(json.dumps(metadata) + '\n')
+                return validated
+
+            with patch('measure_sidewalk.validate_source', side_effect=change_metadata):
+                with self.assertRaisesRegex(ValueError, 'metadata changed during measurement'):
+                    measure(root)
+            write_fixture(root)
+            with patch('measure_sidewalk.load_pcm', return_value=bytes(30 * 8000 * 2)):
+                with self.assertRaisesRegex(ValueError, 'bytes changed during measurement'):
+                    measure(root)
+
     def test_ambiguous_saved_rows_and_noninteger_frames_rejected(self):
         SCRATCH.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:

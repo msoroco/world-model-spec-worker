@@ -46,7 +46,8 @@ def validate_source(output, expected_frames=600):
     metadata_path=output/'pedestrian-microphone.json'
     if not metadata_path.is_file() or metadata_path.is_symlink():
         raise ValueError('Original pedestrian microphone source missing')
-    metadata = json.loads(metadata_path.read_text(), object_pairs_hook=_unique_json_object)
+    metadata_bytes = metadata_path.read_bytes()
+    metadata = json.loads(metadata_bytes, object_pairs_hook=_unique_json_object)
     if metadata.get('source_kind') not in ('live_external_microphone','synthetic_cpu'):
         raise ValueError('Original pedestrian microphone source missing')
     if (type(metadata.get('sample_rate_hz')) is not int or
@@ -111,7 +112,8 @@ def validate_source(output, expected_frames=600):
         raise ValueError('Original microphone first-sample clock missing')
     if metadata.get('device_placement_verified') is not False:
         raise ValueError('Microphone placement needs independent source review')
-    return {'pcm_sha256': metadata['pcm_sha256'], 'pcm_bytes': metadata['pcm_bytes'],
+    return {'metadata_sha256': hashlib.sha256(metadata_bytes).hexdigest(),
+            'pcm_sha256': metadata['pcm_sha256'], 'pcm_bytes': metadata['pcm_bytes'],
             'frames': len(rows), 'sample_rate_hz': RATE, 'original_audibility_verified': False}
 
 
