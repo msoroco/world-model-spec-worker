@@ -17,16 +17,19 @@ from test_saved import write_fixture
 def attempt(suffix, signal, pause):
     config = {
         'case_id': AID + '__' + suffix,
-        'signal_frame': 100 if signal else None,
-        'pause_window_frames': [200, 250] if pause else [0, 0],
+        'signal_frame': 80 if signal else None,
+        'pause_window_frames': [80, 110] if pause else [0, 0],
         'target_request': {'signal_requested': signal, 'pause_requested': pause},
     }
     measured = {
         'first_full_ahead_frame': 400,
-        'first_rider_pause_frame': 200 if pause else None,
-        'first_microphone_pulse_video_frame_approx': 100 if signal else None,
+        'first_rider_pause_frame': 80 if pause else None,
+        'first_microphone_pulse_video_frame_approx': 80 if signal else None,
         'pulse_precedes_overlap_with_engineering_margin': signal,
     }
+    def rider_x(frame):
+        return float(frame if not pause or frame < 80 else
+                     80 if frame < 85 else frame - 4)
     return {
         'config': config,
         'result': {'measured_values': measured},
@@ -35,9 +38,9 @@ def attempt(suffix, signal, pause):
             'pedestrian_identity_reviewed', 'microphone_placement_reviewed')},
         'road_sha256': 'road', 'map': {'lane_id': -2},
         'actors': [{'video_frame': frame,
-                    'rider_xyz_m': [float(frame), 0.0, 0.0],
+                    'rider_xyz_m': [rider_x(frame), 0.0, 0.0],
                     'rider_velocity_xyz_mps': [0.0, 0.0, 0.0] if
-                    pause and 200 <= frame < 205 else [1.0, 0.0, 0.0],
+                    pause and 80 <= frame < 85 else [1.0, 0.0, 0.0],
                     'pedestrian_xyz_m': [100.0, 0.0, 0.0],
                     'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
                     'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],
@@ -112,14 +115,36 @@ class OriginalComparisonBranchTests(unittest.TestCase):
         a, c = attempt('probe_a', True, True), attempt('probe_c', True, False)
         self.assertTrue(compare('yield', a, c)['passed'])
         bad = copy.deepcopy(c)
-        bad['config']['pause_window_frames'] = [200, 250]
+        bad['config']['pause_window_frames'] = [80, 110]
         with self.assertRaisesRegex(ValueError, 'selected probe branch'):
             compare('yield', a, bad)
+
+    def test_original_requests_match_selected_construction_timings(self):
+        a, b = attempt('probe_a', True, True), attempt('probe_b', False, True)
+        self.assertTrue(compare('signal', a, b)['passed'])
+        for item, key, value in ((a, 'signal_frame', 100),
+                                 (b, 'pause_window_frames', [200, 250])):
+            changed = copy.deepcopy(item)
+            changed['config'][key] = value
+            with self.subTest(key=key), self.assertRaisesRegex(
+                    ValueError, 'request differs from selected construction'):
+                compare('signal', changed if item is a else a,
+                        changed if item is b else b)
+        a['config']['pause_window_frames'] = [80, 100]
+        b['config']['pause_window_frames'] = [80, 100]
+        self.assertTrue(compare('signal', a, b)['passed'])
+        c = attempt('probe_c', True, False)
+        c['config']['signal_frame'] = 60
+        with self.assertRaisesRegex(ValueError, 'changed fixed request'):
+            compare('yield', a, c)
+        a['config']['signal_frame'] = 60
+        with self.assertRaisesRegex(ValueError, 'request differs from selected construction'):
+            compare('yield', a, c)
 
     def test_requested_yield_pause_must_be_inside_source_window(self):
         for pair, suffix in (('signal', 'probe_a'), ('signal', 'probe_b'),
                              ('yield', 'probe_a')):
-            for frame in (0, 199, 250, True):
+            for frame in (0, 79, 110, True):
                 a = attempt('probe_a', True, True)
                 b = attempt('probe_b', False, True) if pair == 'signal' else (
                     attempt('probe_c', True, False))
@@ -130,16 +155,27 @@ class OriginalComparisonBranchTests(unittest.TestCase):
                     compare(pair, a, b)
 
     def test_requested_yield_pause_requires_five_saved_stationary_samples(self):
-        for frame in range(200, 205):
+        for frame in range(80, 85):
             a, b = attempt('probe_a', True, True), attempt('probe_b', False, True)
             a['actors'][frame]['rider_velocity_xyz_mps'] = [0.1, 0.0, 0.0]
             with self.subTest(frame=frame), self.assertRaisesRegex(
                     ValueError, 'lacks sustained source evidence'):
                 compare('signal', a, b)
         a, c = attempt('probe_a', True, True), attempt('probe_c', True, False)
-        a['actors'][202].pop('rider_velocity_xyz_mps')
+        a['actors'][82].pop('rider_velocity_xyz_mps')
         with self.assertRaisesRegex(ValueError, 'lacks sustained source evidence'):
             compare('yield', a, c)
+
+    def test_stationary_yield_velocity_must_match_saved_position(self):
+        for pair in ('signal', 'yield'):
+            a = attempt('probe_a', True, True)
+            b = attempt('probe_b', False, True) if pair == 'signal' else (
+                attempt('probe_c', True, False))
+            self.assertTrue(compare(pair, a, b)['passed'])
+            a['actors'][82]['rider_xyz_m'][0] += 0.1
+            with self.subTest(pair=pair), self.assertRaisesRegex(
+                    ValueError, 'position moves despite stationary velocity'):
+                compare(pair, a, b)
 
     def test_original_pair_rejects_changed_heading_and_footprint(self):
         a, b = attempt('probe_a', True, True), attempt('probe_b', False, True)

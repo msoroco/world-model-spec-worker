@@ -80,16 +80,42 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
                'operator_xy_m': [0, 0], 'operator_velocity_xy_mps': [1, 0],
                'operator_yaw_deg': 0, 'operator_bbox_extent_xyz_m': [.3, .2, .9],
                'operator_bbox_center_xyz_m': [0, 0, .9]}
-        self.assertEqual(check_original_operator_footprint([row] * 600, context)
-                         ['paired_moving_full_footprint_sidewalk_frames'], 600)
+        moving = [{**row, 'rider_xy_m': [-1.2 + .05 * index, 0],
+                   'operator_xy_m': [-1.2 + .05 * index, 0]}
+                  for index in range(20)]
+        stopped = {**moving[-1], 'velocity_xy_mps': [0, 0],
+                   'operator_velocity_xy_mps': [0, 0]}
+        accepted = check_original_operator_footprint(moving + [stopped] * 580, context)
+        self.assertEqual(accepted['paired_moving_full_footprint_sidewalk_frames'], 20)
+        self.assertEqual(accepted['longest_paired_moving_full_footprint_run_frames'], 20)
+        self.assertTrue(accepted['paired_moving_position_displacement_confirmed'])
+        with self.assertRaisesRegex(ValueError, 'lacks position displacement'):
+            check_original_operator_footprint([row] * 600, context)
+        with self.assertRaisesRegex(ValueError, 'lacks position displacement'):
+            check_original_operator_footprint(
+                [{**candidate, 'rider_xy_m': [0, 0]}
+                 for candidate in moving] + [stopped] * 580, context)
+        with self.assertRaisesRegex(ValueError, 'lacks position displacement'):
+            check_original_operator_footprint(
+                [{**candidate, 'operator_xy_m': [0, 0]}
+                 for candidate in moving] + [stopped] * 580, context)
         for changed in ({'operator_xy_m': [0, .9]},
                         {'operator_bbox_center_xyz_m': [0, .9, .9]},
                         {'operator_yaw_deg': 90,
                          'operator_bbox_extent_xyz_m': [1.1, .2, .9]},
                         {'operator_velocity_xy_mps': [0, 0]}):
             with self.subTest(changed=changed), self.assertRaisesRegex(
-                    ValueError, 'never moving fully on sidewalk together'):
+                    ValueError, 'lack continuous paired sidewalk movement'):
                 check_original_operator_footprint([{**row, **changed}] * 600, context)
+        isolated = [{**row, 'operator_velocity_xy_mps': [0, 0]} for _ in range(600)]
+        isolated[300] = row
+        with self.assertRaisesRegex(ValueError, 'lack continuous paired sidewalk movement'):
+            check_original_operator_footprint(isolated, context)
+        interrupted = [row if index % 19 else
+                       {**row, 'operator_velocity_xy_mps': [0, 0]}
+                       for index in range(600)]
+        with self.assertRaisesRegex(ValueError, 'lack continuous paired sidewalk movement'):
+            check_original_operator_footprint(interrupted, context)
         with self.assertRaisesRegex(ValueError, 'operator footprint source missing'):
             check_original_operator_footprint(
                 [{**row, 'operator_bbox_center_xyz_m': [float('nan'), 0, .9]}] * 600,

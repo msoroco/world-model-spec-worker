@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import math
+from functools import lru_cache
 from pathlib import Path
 import sys
 
@@ -17,6 +18,32 @@ ROOT = Path(__file__).resolve().parent
 AID = ROOT.name
 
 
+@lru_cache(maxsize=1)
+def authored_request_options():
+    """Read exact request timings from the hashed selected constructions."""
+    manifest = json.loads((ROOT / 'execution-manifest.json').read_text())
+    options = {}
+    for case in manifest['cases']:
+        suffix = case['case_id'].removeprefix(AID + '__')
+        if suffix not in ('probe_a', 'probe_b', 'probe_c'):
+            continue
+        choices = set()
+        for candidate in (case, *case.get('candidates', [])):
+            path = ROOT / candidate['construction']
+            if sha(path) != candidate['construction_sha256']:
+                raise ValueError('Comparison selected construction source changed')
+            construction = json.loads(path.read_text())
+            config = json.loads(next(file['content'] for file in construction['files']
+                                     if file['path'] == 'config.json'))
+            if config['case_id'] != case['case_id']:
+                raise ValueError('Comparison selected construction case differs')
+            choices.add((config['signal_frame'], tuple(config['pause_window_frames'])))
+        options[suffix] = choices
+    if set(options) != {'probe_a', 'probe_b', 'probe_c'}:
+        raise ValueError('Comparison selected construction requests incomplete')
+    return options
+
+
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -29,7 +56,7 @@ def verify_measured_values(attempt, reported):
 
 
 def verify_sustained_yield_pause(item):
-    """Bind a reported yield to five consecutive stationary saved actor samples."""
+    """Bind a reported yield to stationary velocity and position readbacks."""
     window = item['config']['pause_window_frames']
     if window[0] >= window[1]:
         return
@@ -38,14 +65,27 @@ def verify_sustained_yield_pause(item):
         raise ValueError('Original yield pause outside requested source window')
     if first + 5 > window[1]:
         raise ValueError('Original yield pause lacks sustained source evidence')
+    start_position = None
+    previous_position = None
     for frame in range(first, first + 5):
         row = item['actors'][frame]
         velocity = row.get('rider_velocity_xyz_mps')
+        position = row.get('rider_xyz_m')
         if (row.get('video_frame') != frame or
                 not isinstance(velocity, list) or len(velocity) != 3 or
                 any(type(value) not in (int, float) or not math.isfinite(value)
-                    for value in velocity) or math.dist(velocity, [0, 0, 0]) > 0.05):
+                    for value in velocity) or math.dist(velocity, [0, 0, 0]) > 0.05 or
+                not isinstance(position, list) or len(position) != 3 or
+                any(type(value) not in (int, float) or not math.isfinite(value)
+                    for value in position)):
             raise ValueError('Original yield pause lacks sustained source evidence')
+        if (start_position is not None and
+                (math.dist(position, start_position) > 0.03 or
+                 math.dist(position, previous_position) > 0.03)):
+            raise ValueError('Original yield pause position moves despite stationary velocity')
+        if start_position is None:
+            start_position = position
+        previous_position = position
 
 
 def verify_delivery_receipt_sources(attempt, receipt, receipt_path, case, electric=False):
@@ -221,6 +261,8 @@ def compare(pair, a, b):
                 config.get('target_request') != {
                     'signal_requested': signal, 'pause_requested': pause}):
             raise ValueError('Comparison original attempt differs from selected probe branch')
+        if (config.get('signal_frame'), tuple(window)) not in authored_request_options()[suffix]:
+            raise ValueError('Comparison original request differs from selected construction')
     if a['config'][changed] == b['config'][changed]:
         raise ValueError('Comparison lacks requested variable difference')
     if a['config'][fixed] != b['config'][fixed]:
@@ -271,11 +313,11 @@ def compare(pair, a, b):
 
 def selftest(pair, negative):
     suffix_a, suffix_b, changed, fixed = PAIRS[pair]
-    base = {'case_id': AID + '__' + suffix_a, 'signal_frame': 100,
-            'pause_window_frames': [200, 250], 'duration_s': 30,
+    base = {'case_id': AID + '__' + suffix_a, 'signal_frame': 80,
+            'pause_window_frames': [80, 110], 'duration_s': 30,
             'rate_hz': 20, 'cameras': ['four fixed sources']}
     ca, cb = dict(base), dict(base, case_id=AID + '__' + suffix_b)
-    ca[changed], cb[changed] = (100, None) if pair == 'signal' else ([200, 250], [0, 0])
+    ca[changed], cb[changed] = (80, None) if pair == 'signal' else ([80, 110], [0, 0])
     if pair == 'signal':
         cb['signal_frame'] = None
     else:
@@ -284,8 +326,8 @@ def selftest(pair, negative):
         config['target_request'] = {
             'signal_requested': config['signal_frame'] is not None,
             'pause_requested': config['pause_window_frames'][0] < config['pause_window_frames'][1]}
-    measured_a = {'first_full_ahead_frame': 400, 'first_rider_pause_frame': 200,
-                  'first_microphone_pulse_video_frame_approx': 100,
+    measured_a = {'first_full_ahead_frame': 400, 'first_rider_pause_frame': 80,
+                  'first_microphone_pulse_video_frame_approx': 80,
                   'pulse_precedes_overlap_with_engineering_margin': True}
     measured_b = dict(measured_a)
     if pair == 'signal':
@@ -297,12 +339,16 @@ def selftest(pair, negative):
               'sidewalk_context_reviewed', 'pedestrian_identity_reviewed',
               'microphone_placement_reviewed')}
     def item(config, measured):
+        pause = config['pause_window_frames'][0] < config['pause_window_frames'][1]
+        def rider_x(frame):
+            return float(frame if not pause or frame < 80 else
+                         80 if frame < 85 else frame - 4)
         return {'config': config, 'result': {'measured_values': measured},
                 'review': review, 'road_sha256': 'same-road', 'map': {'lane_id': -2},
                 'actors': [{'video_frame': frame,
-                            'rider_xyz_m': [float(frame), 0.0, 0.0],
+                            'rider_xyz_m': [rider_x(frame), 0.0, 0.0],
                             'rider_velocity_xyz_mps': [0.0, 0.0, 0.0] if
-                            config['pause_window_frames'][0] <= frame < 205 else [1.0, 0.0, 0.0],
+                            pause and 80 <= frame < 85 else [1.0, 0.0, 0.0],
                             'pedestrian_xyz_m': [100.0, 0.0, 0.0],
                             'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
                             'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],

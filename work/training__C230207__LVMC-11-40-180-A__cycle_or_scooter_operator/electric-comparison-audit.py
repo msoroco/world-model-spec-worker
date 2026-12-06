@@ -26,6 +26,16 @@ def ordinary_pre_audit():
     return module.audit
 
 
+def attempt_source(root, name):
+    """Keep each electric comparison input inside its own saved attempt."""
+    root = Path(root).resolve()
+    path = root / name
+    resolved = path.resolve()
+    if path.is_symlink() or root not in resolved.parents or not resolved.is_file():
+        raise ValueError('Electric comparison attempt-local source missing: ' + name)
+    return resolved
+
+
 def audit(walk_attempt, ride_attempt, machine_class):
     if machine_class not in {'electric_bicycle', 'electric_scooter'}:
         raise ValueError('Exact electric comparison class required')
@@ -40,14 +50,14 @@ def audit(walk_attempt, ride_attempt, machine_class):
             walk_binding['review_sha256'] != ride_binding['review_sha256'] or
             walk_binding['review_source_sha256'] != ride_binding['review_source_sha256']):
         raise ValueError('Electric comparison fixed reviewed asset differs')
-    walk_context = json.loads((walk_attempt / 'restriction-context.json').read_text())
-    ride_context = json.loads((ride_attempt / 'restriction-context.json').read_text())
+    walk_context = json.loads(attempt_source(walk_attempt, 'restriction-context.json').read_text())
+    ride_context = json.loads(attempt_source(ride_attempt, 'restriction-context.json').read_text())
     for key in ('native_sign_survey', 'native_sidewalk_survey', 'sign_orientation',
                 'sidewalk_xy_m', 'street_name', 'west_boundary', 'east_boundary'):
         if walk_context.get(key) != ride_context.get(key):
             raise ValueError('Electric comparison fixed Native context differs: ' + key)
-    walk_config = json.loads((walk_attempt / 'config.json').read_text())
-    ride_config = json.loads((ride_attempt / 'config.json').read_text())
+    walk_config = json.loads(attempt_source(walk_attempt, 'config.json').read_text())
+    ride_config = json.loads(attempt_source(ride_attempt, 'config.json').read_text())
     for root, config, behavior in ((walk_attempt, walk_config, 'walk_cycle'),
                                    (ride_attempt, ride_config, 'mounted_sidewalk')):
         expected_id = HERE.name + '__' + machine_class + '_' + behavior
@@ -60,7 +70,7 @@ def audit(walk_attempt, ride_attempt, machine_class):
         if (config.get('rate_hz') != 20 or config.get('duration_s') != 30 or
                 config.get('cameras') != list(CAMERAS)):
             raise ValueError('Electric comparison exact authored capture plan differs')
-    provenance = [json.loads((root / 'acquisition-provenance.json').read_text())
+    provenance = [json.loads(attempt_source(root, 'acquisition-provenance.json').read_text())
                   for root in (walk_attempt, ride_attempt)]
     if provenance[0].get('diagnostic_fixture') != provenance[1].get('diagnostic_fixture'):
         raise ValueError('Electric comparison original and diagnostic sources mixed')
@@ -68,6 +78,8 @@ def audit(walk_attempt, ride_attempt, machine_class):
     if provenance[0].get('diagnostic_fixture') is False or any(path.exists() for path in road_paths):
         if not all(path.is_file() for path in road_paths):
             raise ValueError('Electric comparison saved road source missing')
+        road_paths = [attempt_source(root, 'road.xodr')
+                      for root in (walk_attempt, ride_attempt)]
         road_hashes = [hashlib.sha256(path.read_bytes()).hexdigest() for path in road_paths]
         if road_hashes[0] != road_hashes[1]:
             raise ValueError('Electric comparison fixed saved road differs')
@@ -76,8 +88,9 @@ def audit(walk_attempt, ride_attempt, machine_class):
         if walk_config.get(key) != ride_config.get(key):
             raise ValueError('Electric comparison fixed capture policy differs: ' + key)
     def sources(root):
-        return (root / 'bicycle-poses.jsonl', root / 'restriction-context.json',
-                root / 'video_frames.jsonl')
+        return (attempt_source(root, 'bicycle-poses.jsonl'),
+                attempt_source(root, 'restriction-context.json'),
+                attempt_source(root, 'video_frames.jsonl'))
     ordinary = ordinary_pre_audit()(sources(walk_attempt), sources(ride_attempt))
     return {**ordinary, 'format': 'worker-electric-comparison-source-preaudit-v1',
             'preaudit_only': True,

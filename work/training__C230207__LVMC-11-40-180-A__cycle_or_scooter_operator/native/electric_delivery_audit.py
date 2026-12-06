@@ -149,7 +149,8 @@ def check_original_operator_footprint(poses, context):
     paired_moving_inside = 0
     paired_run = 0
     longest_paired_run = 0
-    for row in poses:
+    displacement_confirmed = False
+    for index, row in enumerate(poses):
         inside_flags = []
         moving_flags = []
         for prefix, position_key, velocity_key in (
@@ -182,10 +183,18 @@ def check_original_operator_footprint(poses, context):
         paired_moving_inside += paired
         paired_run = paired_run + 1 if paired else 0
         longest_paired_run = max(longest_paired_run, paired_run)
+        if paired_run >= 20:
+            start = poses[index - 19]
+            if all(math.dist(start[key], row[key]) >= 0.2
+                   for key in ('rider_xy_m', 'operator_xy_m')):
+                displacement_confirmed = True
     require(longest_paired_run >= 20,
             'Original electric operator and device lack continuous paired sidewalk movement')
+    require(displacement_confirmed,
+            'Original electric paired sidewalk movement lacks position displacement')
     return {'paired_moving_full_footprint_sidewalk_frames': paired_moving_inside,
-            'longest_paired_moving_full_footprint_run_frames': longest_paired_run}
+            'longest_paired_moving_full_footprint_run_frames': longest_paired_run,
+            'paired_moving_position_displacement_confirmed': True}
 
 
 def check_reviewed_operator_frames(review, poses, context):

@@ -1,6 +1,8 @@
 """Reviewed electric pair requires two independently accepted original attempts."""
 import importlib.util
+import json
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -13,6 +15,46 @@ SPEC.loader.exec_module(MODULE)
 
 
 class ReviewedElectricComparisonTests(unittest.TestCase):
+    def test_electric_pair_rejects_borrowed_attempt_sources(self):
+        scratch = PACKAGE.parents[1] / '.runtime-work'
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            walk, ride = Path(folder) / 'walk', Path(folder) / 'ride'
+            walk.mkdir()
+            ride.mkdir()
+            context = {'native_sign_survey': {}, 'native_sidewalk_survey': {},
+                       'sign_orientation': 'east', 'sidewalk_xy_m': [0, 0],
+                       'street_name': 'source-shaped', 'west_boundary': 'west',
+                       'east_boundary': 'east'}
+            config = {'case_id': PACKAGE.name + '__electric_bicycle_walk_cycle',
+                      'machine_class': 'electric_bicycle',
+                      'controlled_behavior': 'walk_cycle', 'law_id': 'LVMC-11-40-180-A',
+                      'cell_id': 'C230207', 'actor': 'cycle_or_scooter_operator',
+                      'rate_hz': 20, 'duration_s': 30, 'cameras': list(MODULE.CAMERAS)}
+            for root in (walk, ride):
+                (root / 'restriction-context.json').write_text(json.dumps(context) + '\n')
+                (root / 'config.json').write_text(json.dumps(config) + '\n')
+            binding = {'machine_class': 'electric_bicycle', 'blueprint_id': 'source-shaped',
+                       'review_sha256': 'a' * 64, 'review_source_sha256': {}}
+            for name in ('restriction-context.json', 'config.json'):
+                (walk / name).unlink()
+                (walk / name).symlink_to(ride / name)
+                with self.subTest(name=name), patch.object(
+                        MODULE, 'validate_electric_recording', return_value=binding), \
+                        self.assertRaisesRegex(ValueError, 'attempt-local source missing'):
+                    MODULE.audit(walk, ride, 'electric_bicycle')
+                (walk / name).unlink()
+                (walk / name).write_text(json.dumps(context if name.startswith('restriction')
+                                                      else config) + '\n')
+            for name in ('acquisition-provenance.json', 'road.xodr',
+                         'bicycle-poses.jsonl', 'video_frames.jsonl'):
+                (ride / name).write_text('source-shaped\n')
+                (walk / name).symlink_to(ride / name)
+                with self.subTest(name=name), self.assertRaisesRegex(
+                        ValueError, 'attempt-local source missing'):
+                    MODULE.attempt_source(walk, name)
+                (walk / name).unlink()
+
     def pair(self, kind):
         comparison = {'diagnostic_fixture': False,
                       'fixed_reviewed_asset_blueprint_id': 'vehicle.reviewed.' + kind,
