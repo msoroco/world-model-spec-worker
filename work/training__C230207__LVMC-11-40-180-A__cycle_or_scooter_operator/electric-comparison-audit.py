@@ -70,13 +70,22 @@ def snapshot_attempt(root):
     return {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
 
 
-def verify_attempt_snapshot(snapshot, attempt_root=None):
+def snapshot_source_identities(snapshot):
+    """Pin each saved source file, including identical-byte replacements."""
+    return {name: (str(Path(name).resolve()), Path(name).stat().st_dev,
+                   Path(name).stat().st_ino) for name in snapshot}
+
+
+def verify_attempt_snapshot(snapshot, attempt_root=None, identities=None):
     attempt_root = Path(attempt_root).resolve() if attempt_root is not None else None
     for name, expected in snapshot.items():
         path = Path(name)
         if (attempt_root is not None and path.parent == attempt_root and path.is_symlink()) or \
                 not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError('Electric comparison saved source changed during audit: ' + name)
+        if identities is not None and (str(path.resolve()), path.stat().st_dev,
+                                       path.stat().st_ino) != tuple(identities[name]):
+            raise ValueError('Electric comparison saved source identity changed during audit: ' + name)
 
 
 def snapshot_asset_identities(root):
@@ -148,6 +157,8 @@ def audit(walk_attempt, ride_attempt, machine_class):
     if walk_attempt == ride_attempt:
         raise ValueError('Electric comparison requires independent attempts')
     input_snapshots = [snapshot_attempt(root) for root in (walk_attempt, ride_attempt)]
+    source_identities = [snapshot_source_identities(snapshot)
+                         for snapshot in input_snapshots]
     asset_identities = [snapshot_asset_identities(root) for root in
                         (walk_attempt, ride_attempt)]
     walk_binding = validate_electric_recording(walk_attempt)
@@ -207,8 +218,9 @@ def audit(walk_attempt, ride_attempt, machine_class):
      operator_lateral_drift) = fixed_operator_approach(
         walk_attempt, ride_attempt)
     ordinary = ordinary_pre_audit()(sources(walk_attempt), sources(ride_attempt))
-    for attempt, snapshot in zip((walk_attempt, ride_attempt), input_snapshots):
-        verify_attempt_snapshot(snapshot, attempt)
+    for attempt, snapshot, identities in zip((walk_attempt, ride_attempt),
+                                             input_snapshots, source_identities):
+        verify_attempt_snapshot(snapshot, attempt, identities)
     for identities in asset_identities:
         verify_asset_identities(identities)
     return {**ordinary, 'format': 'worker-electric-comparison-source-preaudit-v1',
@@ -229,6 +241,7 @@ def audit(walk_attempt, ride_attempt, machine_class):
             'exact_authored_case_plan_checked': True,
             'diagnostic_fixture': provenance[0]['diagnostic_fixture'],
             'input_source_sha256': input_snapshots,
+            'input_source_identity': source_identities,
             'input_asset_source_identity': asset_identities,
             'physical_acceptance_claimed': False,
             'legal_verdict_claimed': False}
@@ -279,9 +292,11 @@ def audit_reviewed(walk_attempt, ride_attempt, machine_class):
     if (fixed_candidate_profile(receipts[0]) != comparison['fixed_candidate_source'] or
             fixed_candidate_profile(receipts[1]) != comparison['fixed_candidate_source']):
         raise ValueError('Reviewed electric comparison fixed candidate differs')
-    for attempt, snapshot in zip((walk_attempt, ride_attempt),
-                                 comparison['input_source_sha256']):
-        verify_attempt_snapshot(snapshot, attempt)
+    source_identities = comparison.get('input_source_identity', [{}, {}])
+    for attempt, snapshot, identities in zip((walk_attempt, ride_attempt),
+                                             comparison['input_source_sha256'],
+                                             source_identities):
+        verify_attempt_snapshot(snapshot, attempt, identities or None)
     for identities in comparison.get('input_asset_source_identity', []):
         verify_asset_identities(identities)
     return {'format': 'worker-c230207-reviewed-electric-comparison-v1',

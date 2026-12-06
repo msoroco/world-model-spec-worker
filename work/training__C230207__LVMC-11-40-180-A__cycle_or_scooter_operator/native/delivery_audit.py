@@ -27,7 +27,9 @@ def require(value, message):
 
 def source(root, name):
     root = Path(root).resolve()
-    path = (root / name).resolve()
+    candidate = root / name
+    require(not candidate.is_symlink(), 'Missing delivery source: ' + name)
+    path = candidate.resolve()
     require(root in path.parents and path.is_file(), 'Missing delivery source: ' + name)
     return path
 

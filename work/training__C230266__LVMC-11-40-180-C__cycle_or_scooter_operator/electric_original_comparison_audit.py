@@ -10,8 +10,7 @@ import math
 import re
 from pathlib import Path
 
-from delivery_audit import source as attempt_source
-from original_comparison_audit import (load, sha, source_snapshot,
+from original_comparison_audit import (load, sha, source as attempt_source, source_snapshot,
                                        source_identity_snapshot,
                                        verify_source_snapshot, verify_sustained_yield_pause)
 

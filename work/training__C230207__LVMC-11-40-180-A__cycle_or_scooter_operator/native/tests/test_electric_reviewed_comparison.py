@@ -2,6 +2,7 @@
 import importlib.util
 import hashlib
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -16,6 +17,25 @@ SPEC.loader.exec_module(MODULE)
 
 
 class ReviewedElectricComparisonTests(unittest.TestCase):
+    def test_identical_byte_saved_source_replacement_is_rejected(self):
+        scratch = PACKAGE.parents[1] / '.runtime-work'
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            root = Path(folder)
+            for name in ('config.json', 'restriction-context.json',
+                         'measurement-contract.json', 'acquisition-provenance.json',
+                         'bicycle-poses.jsonl', 'video_frames.jsonl'):
+                (root / name).write_text('{}\n')
+            snapshot = MODULE.snapshot_attempt(root)
+            identities = MODULE.snapshot_source_identities(snapshot)
+            MODULE.verify_attempt_snapshot(snapshot, root, identities)
+            original = root / 'measurement-contract.json'
+            replacement = root / 'same-bytes.json'
+            replacement.write_bytes(original.read_bytes())
+            os.replace(replacement, original)
+            with self.assertRaisesRegex(ValueError, 'source identity changed during audit'):
+                MODULE.verify_attempt_snapshot(snapshot, root, identities)
+
     def test_reviewed_asset_same_byte_link_swap_is_rejected(self):
         scratch = PACKAGE.parents[1] / '.runtime-work'
         scratch.mkdir(exist_ok=True)
@@ -154,6 +174,30 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                     MODULE, 'electric_delivery_audit', side_effect=swapped_during_delivery):
                 with self.assertRaisesRegex(ValueError, 'saved source changed during audit'):
                     MODULE.audit_reviewed(walk, ride, 'electric_bicycle')
+
+    def test_reviewed_pair_rejects_same_byte_atomic_replacement(self):
+        comparison, receipts = self.pair('electric_bicycle')
+        scratch = PACKAGE.parents[1] / '.runtime-work'
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            source = Path(folder) / 'measurement-contract.json'
+            source.write_text('{}\n')
+            snapshot = {str(source): hashlib.sha256(source.read_bytes()).hexdigest()}
+            comparison['input_source_sha256'] = [snapshot, {}]
+            comparison['input_source_identity'] = [
+                MODULE.snapshot_source_identities(snapshot), {}]
+            calls = iter(receipts)
+
+            def replaced_during_delivery(_attempt, _case):
+                replacement = Path(folder) / 'same-bytes.json'
+                replacement.write_bytes(source.read_bytes())
+                os.replace(replacement, source)
+                return next(calls)
+
+            with patch.object(MODULE, 'audit', return_value=comparison), patch.object(
+                    MODULE, 'electric_delivery_audit', side_effect=replaced_during_delivery):
+                with self.assertRaisesRegex(ValueError, 'source identity changed during audit'):
+                    MODULE.audit_reviewed('walk', 'ride', 'electric_bicycle')
 
     def pair(self, kind):
         comparison = {'diagnostic_fixture': False,

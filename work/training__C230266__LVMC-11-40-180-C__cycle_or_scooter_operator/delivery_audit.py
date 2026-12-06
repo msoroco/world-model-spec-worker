@@ -15,7 +15,10 @@ def sha(path):
 
 
 def source(root, name):
-    path = (root / name).resolve()
+    candidate = root / name
+    if candidate.is_symlink():
+        raise ValueError('Missing original source: ' + name)
+    path = candidate.resolve()
     if root not in path.parents or not path.is_file():
         raise ValueError('Missing original source: ' + name)
     return path

@@ -249,11 +249,22 @@ class ElectricComparisonChecks(unittest.TestCase):
                         local.unlink()
                         local.symlink_to(borrowed)
                         try:
-                            with self.assertRaisesRegex(ValueError, 'Missing original source'):
+                            with self.assertRaisesRegex(ValueError, 'saved source link differs'):
                                 bind_electric(attempt, item)
                         finally:
                             local.unlink()
                             local.write_bytes(original)
+            local_copy = attempt / 'alternate-playback.jsonl'
+            local_copy.write_bytes(playback_path.read_bytes())
+            playback_original = playback_path.read_bytes()
+            playback_path.unlink()
+            playback_path.symlink_to(local_copy.name)
+            try:
+                with self.assertRaisesRegex(ValueError, 'saved source link differs'):
+                    bind_electric(attempt, item)
+            finally:
+                playback_path.unlink()
+                playback_path.write_bytes(playback_original)
             with self.assertRaisesRegex(ValueError, 'source rows'):
                 bind_electric(attempt, {**item, 'actors': [{'rider_id': 8,
                     'rider_device_blueprint': 'vehicle.custom.ebike'}]})

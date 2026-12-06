@@ -31,6 +31,14 @@ def attempt_source(root, name):
     return resolved
 
 
+def source_snapshot(paths):
+    """Pin both source bytes and file identities during a comparison."""
+    return [(str(Path(path).resolve()), Path(path).stat().st_dev,
+             Path(path).stat().st_ino,
+             hashlib.sha256(Path(path).read_bytes()).hexdigest())
+            for path in paths]
+
+
 def selected_candidate(config):
     """Bind a saved attempt to one exact source-hashed selected construction."""
     manifest = json.loads((HERE / 'execution-manifest.json').read_text())
@@ -76,9 +84,7 @@ def selected_captured_candidate(root, selected):
 
 def audit(walk_sources, ride_sources):
     paths = [Path(path) for sources in (walk_sources, ride_sources) for path in sources]
-    def source_hashes():
-        return [hashlib.sha256(path.read_bytes()).hexdigest() for path in paths]
-    original_hashes = source_hashes()
+    original_snapshot = source_snapshot(paths)
     contexts = [json.loads(Path(sources[1]).read_text()) for sources in
                 (walk_sources, ride_sources)]
     walk_context, ride_context = contexts
@@ -88,12 +94,12 @@ def audit(walk_sources, ride_sources):
             ride_context.get('controlled_behavior') != 'mounted_sidewalk'):
         raise ValueError('comparison deliberate behavior source missing')
     outputs = [measure(*sources) for sources in (walk_sources, ride_sources)]
-    if source_hashes() != original_hashes:
+    if source_snapshot(paths) != original_snapshot:
         raise ValueError('comparison saved source changed during measurement')
     walk, ride = outputs
     pose_rows = [[json.loads(line) for line in Path(sources[0]).read_text().splitlines()]
                  for sources in (walk_sources, ride_sources)]
-    if source_hashes() != original_hashes:
+    if source_snapshot(paths) != original_snapshot:
         raise ValueError('comparison saved source changed during comparison')
     start_separation_m = math.dist(pose_rows[0][0]['rider_xy_m'],
                                    pose_rows[1][0]['rider_xy_m'])
@@ -156,6 +162,12 @@ def audit_pair_policy(walk_root, ride_root):
     roots = (Path(walk_root).resolve(), Path(ride_root).resolve())
     if roots[0] == roots[1]:
         raise ValueError('comparison requires independent original attempts')
+    source_names = ('config.json', 'construction.json', 'capture-seal.json',
+                    'restriction-context.json', 'bicycle-poses.jsonl',
+                    'video_frames.jsonl')
+    source_specs = [(root, name) for root in roots for name in source_names]
+    policy_snapshot = source_snapshot([attempt_source(root, name)
+                                       for root, name in source_specs])
     configs = [json.loads(attempt_source(root, 'config.json').read_text()) for root in roots]
     contexts = [json.loads(attempt_source(root, 'restriction-context.json').read_text())
                 for root in roots]
@@ -196,6 +208,8 @@ def audit_pair_policy(walk_root, ride_root):
               attempt_source(root, 'restriction-context.json'),
               attempt_source(root, 'video_frames.jsonl')) for root in roots]
     source_check = audit(*paths)
+    if source_snapshot([attempt_source(root, name) for root, name in source_specs]) != policy_snapshot:
+        raise ValueError('comparison saved source changed during policy review')
     return {'source_comparison': source_check,
             'fixed_selected_candidate_id': candidates[0][0],
             'selected_construction_sha256': [row[1] for row in candidates],
@@ -214,13 +228,12 @@ def audit_reviewed(walk_root, ride_root):
     source_specs = [(root, name) for root in roots for name in names]
     if all((root / 'road.xodr').exists() for root in roots):
         source_specs.extend((root, 'road.xodr') for root in roots)
-    def source_hashes():
-        return [hashlib.sha256(attempt_source(root, name).read_bytes()).hexdigest()
-                for root, name in source_specs]
-    policy_source_hashes = source_hashes()
+    def source_state():
+        return source_snapshot([attempt_source(root, name) for root, name in source_specs])
+    policy_source_state = source_state()
     receipts = [delivery_audit(root, HERE.name + f'__controlled_{i}')
                 for i, root in enumerate(roots, start=1)]
-    if source_hashes() != policy_source_hashes:
+    if source_state() != policy_source_state:
         raise ValueError('comparison saved source changed during delivery review')
     if not all(row.get('passed') is True and row.get('native_executed') is True
                for row in receipts):
