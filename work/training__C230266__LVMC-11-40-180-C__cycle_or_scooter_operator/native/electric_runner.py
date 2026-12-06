@@ -468,11 +468,16 @@ def source_bound_blueprint(library, config):
     return matches[0]
 
 
-def pre_spawn_source_bound_blueprint(library, config):
+def pre_spawn_source_bound_blueprint(library, config, source_snapshot=None):
     """Recheck both reviewed classes after world creation, just before spawn."""
     check(config)
     capture_review_required(config)
-    return source_bound_blueprint(library, config)
+    if source_snapshot is not None:
+        verify_capture_review_sources(source_snapshot)
+    blueprint = source_bound_blueprint(library, config)
+    if source_snapshot is not None:
+        verify_capture_review_sources(source_snapshot)
+    return blueprint
 
 
 def post_spawn_source_bound_actor(actor, config):
@@ -503,20 +508,25 @@ def post_spawn_pedestrian_actor(actor, blueprint):
     return actor
 
 
-def pre_capture_source_bound_actors(library, config, bicycle, operator, pedestrian):
+def pre_capture_source_bound_actors(library, config, bicycle, operator, pedestrian,
+                                    source_snapshot=None):
     """Recheck reviewed bytes and all live actors after recorder startup."""
     check(config)
     capture_review_required(config)
+    if source_snapshot is not None:
+        verify_capture_review_sources(source_snapshot)
     source_bound_blueprint(library, config)
     post_spawn_source_bound_actor(bicycle, config)
     pedestrian_bp = pedestrian_blueprint(library, config['pedestrian_blueprint_filter'])
     verify_mounted_operator(operator, pedestrian_bp.id, bicycle)
     post_spawn_pedestrian_actor(pedestrian, pedestrian_bp)
+    if source_snapshot is not None:
+        verify_capture_review_sources(source_snapshot)
     return bicycle, operator, pedestrian
 
 
 def verify_capture_end(library, config, mount, bicycle, operator, pedestrian,
-                       frames):
+                       frames, source_snapshot=None):
     """Rebind reviewed bytes and live actors before sealing all source frames."""
     if type(frames) is not int or frames != 600:
         raise RuntimeError('Original electric capture ended before all source frames')
@@ -525,7 +535,7 @@ def verify_capture_end(library, config, mount, bicycle, operator, pedestrian,
         if current_mount != mount:
             raise ValueError('Original electric rider mount changed at capture end')
         return pre_capture_source_bound_actors(
-            library, config, bicycle, operator, pedestrian)
+            library, config, bicycle, operator, pedestrian, source_snapshot)
     except (ValueError, RuntimeError) as error:
         raise RuntimeError(
             'Original electric source or actor binding changed at capture end') from error
@@ -672,12 +682,14 @@ def execute(config, output_dir, host, port):
             'rider_device_class_verified':False,
             'municipal_applicability_verified':False}, indent=2)+'\n')
         library = world.get_blueprint_library()
-        bicycle_bp = pre_spawn_source_bound_blueprint(library, config)
+        bicycle_bp = pre_spawn_source_bound_blueprint(library, config,
+                                                      reviewed_sources)
         bicycle_bp.set_attribute('role_name','c230266_rider')
         bicycle = world.spawn_actor(bicycle_bp, carla.Transform(
             carla.Location(x=config.get('rider_start_x_m', -10),y=-4.5,z=1.0),carla.Rotation(yaw=0)))
         owned.append(bicycle)
         post_spawn_source_bound_actor(bicycle, config)
+        verify_capture_review_sources(reviewed_sources)
         operator_bp = pedestrian_blueprint(library, config['pedestrian_blueprint_filter'])
         operator_bp.set_attribute('role_name', 'c230266_mounted_operator')
         operator = spawn_mounted_operator(world, carla, operator_bp, bicycle, mount)
@@ -723,7 +735,8 @@ def execute(config, output_dir, host, port):
                 str(output/(name+'.mkv'))],stdin=subprocess.PIPE,
                 stderr=subprocess.PIPE)
         microphone=LiveMicrophone(output,microphone_device,pedestrian.id).start()
-        pre_capture_source_bound_actors(library, config, bicycle, operator, pedestrian)
+        pre_capture_source_bound_actors(library, config, bicycle, operator,
+                                        pedestrian, reviewed_sources)
         policy=RiderPolicy(config)
         capture=PipelineCapture(client,bicycle,output,config['case_id'],
                                 required_observations=[])
@@ -839,7 +852,7 @@ def execute(config, output_dir, host, port):
                 raise RuntimeError('Original source video encoding failed: '+name+': '+err.decode()[-300:])
             verify_encoded_camera(output/(name+'.mkv'), configured_cameras[name])
         verify_capture_end(library, config, mount, bicycle, operator,
-                           pedestrian, index + 1)
+                           pedestrian, index + 1, reviewed_sources)
         verify_capture_review_sources(reviewed_sources)
         capture.close(confirmed=True);capture=None
         return {'frames':600,'source_cameras':list(CAMERAS),

@@ -222,7 +222,8 @@ def _require_current_sources(bound: dict, source_root: Path,
 
 
 def spawn_asset(world, machine_class: str, review: dict, source_root: Path, transform,
-                role_name: str | None = None):
+                role_name: str | None = None,
+                source_identity_out: dict | None = None):
     source_identities = {}
     bound = bind_asset(world.get_blueprint_library(), machine_class, review,
                        source_root, source_identities)
@@ -249,4 +250,6 @@ def spawn_asset(world, machine_class: str, review: dict, source_root: Path, tran
     except ValueError:
         actor.destroy()
         raise
+    if source_identity_out is not None:
+        source_identity_out.update(source_identities)
     return actor, {**bound, 'native_actor_id': actor.id}

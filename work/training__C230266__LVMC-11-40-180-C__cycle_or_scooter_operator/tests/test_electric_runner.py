@@ -18,12 +18,13 @@ from electric_runner import (RiderPolicy, check, execute,
                              actor_bbox_center_readback,
                              mark_tick_microphone,
                              verify_native_capture_clock,
-                             source_bound_blueprint, pedestrian_blueprint,
+                             source_bound_blueprint, pre_spawn_source_bound_blueprint,
+                             pedestrian_blueprint,
                              post_spawn_pedestrian_actor,
                              pre_capture_source_bound_actors,
                              verify_capture_end,
                              snapshot_capture_review_sources,
-                             verify_capture_review_sources,
+                             verify_capture_review_sources, capture_source_identity,
                              camera_specs, configure_camera_blueprint,
                              verify_camera_image,
                              verify_encoded_camera,
@@ -34,6 +35,50 @@ from audio_source import LiveMicrophone, validate_source
 
 
 class ElectricRunnerChecks(unittest.TestCase):
+    def test_same_byte_source_swap_before_spawn_or_frame_one_rejected(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            source = Path(folder) / 'reviewed-asset.uasset'
+            source.write_bytes(b'original source-shaped fixture')
+
+            def snapshot():
+                return {str(source): capture_source_identity(source)[1]}
+
+            def replace_source():
+                replacement = Path(folder) / 'same-byte-replacement.uasset'
+                replacement.write_bytes(source.read_bytes())
+                replacement.replace(source)
+
+            identity = snapshot()
+            def lookup(*args):
+                replace_source()
+                return SimpleNamespace(id='vehicle.custom.ebike')
+            with patch('electric_runner.check'), patch(
+                    'electric_runner.capture_review_required'), patch(
+                    'electric_runner.source_bound_blueprint', side_effect=lookup):
+                with self.assertRaisesRegex(ValueError,
+                                            'reviewed source changed during capture'):
+                    pre_spawn_source_bound_blueprint(object(), {}, identity)
+
+            identity = snapshot()
+            def final_readback(*args):
+                replace_source()
+                return args[0]
+            with patch('electric_runner.check'), patch(
+                    'electric_runner.capture_review_required'), patch(
+                    'electric_runner.source_bound_blueprint'), patch(
+                    'electric_runner.post_spawn_source_bound_actor'), patch(
+                    'electric_runner.pedestrian_blueprint',
+                    return_value=SimpleNamespace(id='walker.pedestrian.0001')), patch(
+                    'electric_runner.verify_mounted_operator'), patch(
+                    'electric_runner.post_spawn_pedestrian_actor',
+                    side_effect=final_readback):
+                with self.assertRaisesRegex(ValueError,
+                                            'reviewed source changed during capture'):
+                    pre_capture_source_bound_actors(object(),
+                                                    {'pedestrian_blueprint_filter':
+                                                     'walker.pedestrian.*'}, object(),
+                                                    object(), object(), identity)
+
     def test_capture_pins_all_reviewed_source_identities(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
             root = Path(folder)

@@ -10,7 +10,7 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 from geometry import check as geometry_check, open_drive, SIGN_NAME
-from electric_asset import bind_asset, spawn_asset, validate_review_sources
+from electric_asset import _source_identities, bind_asset, spawn_asset, validate_review_sources
 
 FRAMES = 600
 RATE = 20
@@ -208,7 +208,8 @@ def verify_spawned_device(actor, blueprint_id):
 
 
 def verify_capture_start(library, machine_class, review, source_root, spawned_bound,
-                         bicycle, operator, role_name, behavior, plan):
+                         bicycle, operator, role_name, behavior, plan,
+                         source_identities=None):
     """Recheck reviewed bytes and live actors after recorder setup, before frame one."""
     current = bind_asset(library, machine_class, review, source_root)
     if (any(spawned_bound.get(key) != value for key, value in current.items()) or
@@ -218,22 +219,29 @@ def verify_capture_start(library, machine_class, review, source_root, spawned_bo
             'c230207_reviewed_electric_subject' or
             getattr(bicycle, 'parent', None) is not None):
         raise RuntimeError('Original electric asset binding changed before capture')
+    if (source_identities is not None and
+            _source_identities(current, source_root) != source_identities):
+        raise RuntimeError('Original electric source identity changed before capture')
     if behavior == 'mounted_sidewalk' and mounted_operator_plan(
             review, current, source_root) != plan.get('operator_mount_review'):
         raise RuntimeError('Original electric rider mount changed before capture')
     verify_spawned_operator(operator, role_name, behavior, bicycle)
+    if (source_identities is not None and
+            _source_identities(current, source_root) != source_identities):
+        raise RuntimeError('Original electric source identity changed during capture readback')
     return current
 
 
 def verify_capture_end(library, machine_class, review, source_root, spawned_bound,
-                       bicycle, operator, role_name, behavior, plan, frames):
+                       bicycle, operator, role_name, behavior, plan, frames,
+                       source_identities=None):
     """Rebind original bytes and live actors before sealing a complete attempt."""
     if type(frames) is not int or frames != FRAMES:
         raise RuntimeError('Original electric capture ended before all source frames')
     try:
         return verify_capture_start(library, machine_class, review, source_root,
                                     spawned_bound, bicycle, operator, role_name,
-                                    behavior, plan)
+                                    behavior, plan, source_identities)
     except (ValueError, RuntimeError) as error:
         raise RuntimeError('Original electric source or actor binding changed at capture end') from error
 
@@ -431,11 +439,13 @@ def execute(output_dir, host, port, behavior):
         asset_bound = bind_asset(blueprints, machine_class, review, source_root)
         if behavior == 'mounted_sidewalk':
             plan['operator_mount_review'] = mounted_operator_plan(review, asset_bound, source_root)
+        capture_source_identities = {}
         bicycle, spawned_bound = spawn_asset(world, machine_class, review, source_root,
             carla.Transform(carla.Location(x=plan['cycle_start_xy_m'][0],
                                            y=plan['cycle_start_xy_m'][1], z=1),
                             carla.Rotation(yaw=0)),
-            role_name='c230207_reviewed_electric_subject')
+            role_name='c230207_reviewed_electric_subject',
+            source_identity_out=capture_source_identities)
         if spawned_bound['blueprint_id'] != asset_bound['blueprint_id']:
             raise RuntimeError('Spawned electric asset binding changed')
         verify_spawned_device(bicycle, spawned_bound['blueprint_id'])
@@ -480,7 +490,8 @@ def execute(output_dir, host, port, behavior):
                 '-c:v', 'ffv1', '-level', '1', str(output / (name + '.mkv'))],
                 stdin=subprocess.PIPE, stderr=subprocess.PIPE)
         verify_capture_start(blueprints, machine_class, review, source_root,
-                             spawned_bound, bicycle, operator, role_name, behavior, plan)
+                             spawned_bound, bicycle, operator, role_name, behavior,
+                             plan, capture_source_identities)
         capture = PipelineCapture(client, bicycle, output, config['case_id'],
                                   required_observations=[])
         with FrameMap(output / 'video_frames.jsonl') as frame_map, \
@@ -570,7 +581,7 @@ def execute(output_dir, host, port, behavior):
             verify_encoded_camera(output / (name + '.mkv'), profile[1], profile[2])
         verify_capture_end(blueprints, machine_class, review, source_root,
                            spawned_bound, bicycle, operator, role_name, behavior,
-                           plan, index + 1)
+                           plan, index + 1, capture_source_identities)
         capture.close(confirmed=True)
         capture = None
         (output / 'acquisition-provenance.json').write_text(json.dumps({

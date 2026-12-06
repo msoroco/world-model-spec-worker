@@ -188,6 +188,11 @@ class ElectricRunnerTests(unittest.TestCase):
         with patch('electric_runner.bind_asset', return_value=current) as bind:
             self.assertEqual(verify_capture_start(*args), current)
             bind.assert_called_once()
+        with patch('electric_runner.bind_asset', return_value=current), patch(
+                'electric_runner._source_identities',
+                return_value={'asset.py': ('replacement',)}):
+            with self.assertRaisesRegex(RuntimeError, 'source identity changed before capture'):
+                verify_capture_start(*args, {'asset.py': ('spawned',)})
         with patch('electric_runner.bind_asset', return_value={
                 **current, 'review_source_sha256': {'asset.py': 'c' * 64}}):
             with self.assertRaisesRegex(RuntimeError, 'binding changed before capture'):
@@ -214,6 +219,15 @@ class ElectricRunnerTests(unittest.TestCase):
                 'electric_runner.mounted_operator_plan',
                 return_value={'source_path': 'mount.json'}):
             self.assertEqual(verify_capture_start(*mounted_args), current)
+        spawned_identity = {'asset.py': ('spawned',)}
+        with patch('electric_runner.bind_asset', return_value=current), patch(
+                'electric_runner.mounted_operator_plan',
+                return_value={'source_path': 'mount.json'}), patch(
+                'electric_runner._source_identities',
+                side_effect=[spawned_identity, {'asset.py': ('swapped',)}]):
+            with self.assertRaisesRegex(RuntimeError,
+                                        'source identity changed during capture readback'):
+                verify_capture_start(*mounted_args, spawned_identity)
         with patch('electric_runner.bind_asset', return_value=current), patch(
                 'electric_runner.mounted_operator_plan',
                 return_value={'source_path': 'changed.json'}):
@@ -242,6 +256,11 @@ class ElectricRunnerTests(unittest.TestCase):
             self.assertEqual(verify_capture_end(*args, 600), bound)
             with self.assertRaisesRegex(RuntimeError, 'before all source frames'):
                 verify_capture_end(*args, 599)
+        with patch('electric_runner.bind_asset', return_value=bound), patch(
+                'electric_runner._source_identities',
+                return_value={'asset.py': ('replacement',)}):
+            with self.assertRaisesRegex(RuntimeError, 'binding changed at capture end'):
+                verify_capture_end(*args, 600, {'asset.py': ('spawned',)})
         with patch('electric_runner.bind_asset', return_value={
                 **bound, 'review_source_sha256': {'asset.py': 'c' * 64}}), patch(
                 'electric_runner.mounted_operator_plan', return_value=mount):

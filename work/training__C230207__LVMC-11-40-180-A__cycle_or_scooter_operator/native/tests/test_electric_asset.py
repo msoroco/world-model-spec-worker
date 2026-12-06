@@ -128,14 +128,36 @@ class ElectricAssetTests(unittest.TestCase):
 
     def test_exact_reviewed_asset_binds_without_claiming_pixels(self):
         world = World(self.review['blueprint_id'])
+        source_identities = {}
         actor, bound = electric_asset.spawn_asset(
             world, 'electric_bicycle', self.review, self.root, object(),
-            role_name='c230207_reviewed_electric_subject')
+            role_name='c230207_reviewed_electric_subject',
+            source_identity_out=source_identities)
         self.assertEqual(actor.id, 42)
         self.assertTrue(bound['classification_review_bound'])
         self.assertFalse(bound['original_class_pixels_verified'])
         self.assertEqual(world.spawned_blueprint.role_name,
                          'c230207_reviewed_electric_subject')
+        self.assertEqual(set(source_identities),
+                         {ref['path'] for ref in self.review['source_refs']})
+
+    def test_same_byte_asset_swap_during_native_lookup_rejected(self):
+        world = World(self.review['blueprint_id'])
+        source = self.root / 'bicycle.uasset'
+        original_filter = world.library.filter
+
+        def replace_source(blueprint_id):
+            replacement = self.root / 'same-byte-lookup-replacement.uasset'
+            replacement.write_bytes(source.read_bytes())
+            replacement.replace(source)
+            return original_filter(blueprint_id)
+
+        world.library.filter = replace_source
+        with self.assertRaisesRegex(ValueError,
+                                    'source identity changed during Native lookup'):
+            electric_asset.spawn_asset(world, 'electric_bicycle', self.review,
+                                       self.root, object())
+        self.assertIsNone(world.spawned)
 
     def test_power_and_geometry_locators_must_occur_in_hashed_review_source(self):
         for field in ('power_source_evidence', 'device_geometry_evidence'):
