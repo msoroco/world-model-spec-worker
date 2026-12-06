@@ -11,6 +11,15 @@ FRAMES = 600
 CAMERAS = ('overview', 'approach', 'reference_corner', 'driver_reference')
 
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Duplicate saved sidewalk source field: ' + key)
+        result[key] = value
+    return result
+
+
 def finite_triplet(values):
     return (isinstance(values, list) and len(values) == 3 and
             all(type(value) in (int, float) and math.isfinite(value)
@@ -37,7 +46,8 @@ def read_rows(root, name):
     path = Path(root)/name
     if not path.is_file():
         raise ValueError('Missing original sidewalk source: '+name)
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    return [json.loads(line, object_pairs_hook=_unique_json_object)
+            for line in path.read_text().splitlines()]
 
 
 def verify_mounted_operator_source(actors):
@@ -75,7 +85,9 @@ def measure(root, expected_frames=FRAMES):
         raise ValueError('Incomplete original rider/pedestrian/video source')
     expected_images={(i,name,mapping[i]['native_frame']) for i in range(expected_frames)
                      for name in CAMERAS}
-    if {(r['video_frame'],r['camera'],r['native_frame']) for r in images}!=expected_images:
+    if (any(type(r.get('video_frame')) is not int or
+            type(r.get('native_frame')) is not int for r in images) or
+            {(r['video_frame'],r['camera'],r['native_frame']) for r in images}!=expected_images):
         raise ValueError('Original camera frame join differs')
     rider_id,ped_id=actors[0]['rider_id'],actors[0]['pedestrian_id']
     if rider_id==ped_id or any(r['pedestrian_id']!=ped_id or r['rider_id']!=rider_id
@@ -92,7 +104,10 @@ def measure(root, expected_frames=FRAMES):
     previous_time = None
     for i,(row,frame,mic) in enumerate(zip(actors,mapping,mic_frames)):
         row_time = row.get('time_s')
-        if (row['video_frame']!=i or frame['video_frame']!=i or
+        if (type(row.get('video_frame')) is not int or
+                type(frame.get('video_frame')) is not int or
+                type(row.get('native_frame')) is not int or
+                row['video_frame']!=i or frame['video_frame']!=i or
                 row['native_frame']!=frame['native_frame'] or
                 mic['native_frame']!=frame['native_frame'] or
                 mic['pedestrian_id']!=ped_id or

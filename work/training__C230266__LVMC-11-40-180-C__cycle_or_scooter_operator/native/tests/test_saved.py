@@ -59,6 +59,44 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
 
 
 class SavedSidewalkSource(unittest.TestCase):
+    def test_ambiguous_saved_rows_and_noninteger_frames_rejected(self):
+        scratch = Path(__file__).resolve().parents[4] / '.runtime-work'
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as temp:
+            root = Path(temp)
+            write_fixture(root)
+            for name, duplicate in (
+                    ('sidewalk-actors.jsonl', '"rider_id":999,'),
+                    ('video_frames.jsonl', '"native_frame":999,'),
+                    ('camera-frames.jsonl', '"camera":"other",')):
+                path = root / name
+                original = path.read_text()
+                path.write_text(original.replace('{', '{' + duplicate, 1))
+                with self.subTest(source=name), self.assertRaisesRegex(
+                        ValueError, 'Duplicate saved sidewalk source field'):
+                    measure(root)
+                path.write_text(original)
+            for name, index, field, bad_value, error in (
+                    ('sidewalk-actors.jsonl', 0, 'video_frame', False,
+                     'time join differs'),
+                    ('video_frames.jsonl', 1, 'video_frame', True,
+                     'time join differs'),
+                    ('camera-frames.jsonl', 0, 'video_frame', 0.0,
+                     'camera frame join differs'),
+                    ('camera-frames.jsonl', 0, 'native_frame', 10000.0,
+                     'camera frame join differs')):
+                path = root / name
+                original = path.read_text()
+                rows = original.splitlines()
+                row = json.loads(rows[index])
+                row[field] = bad_value
+                rows[index] = json.dumps(row)
+                path.write_text('\n'.join(rows) + '\n')
+                with self.subTest(source=name, field=field), self.assertRaisesRegex(
+                        ValueError, error):
+                    measure(root)
+                path.write_text(original)
+
     def test_initial_stationary_frames_are_not_a_yield_pause(self):
         with tempfile.TemporaryDirectory(
                 dir=Path(__file__).resolve().parents[4] / '.runtime-work') as temp:
