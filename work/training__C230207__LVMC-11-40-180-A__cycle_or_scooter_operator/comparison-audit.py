@@ -58,6 +58,22 @@ def selected_candidate(config):
     return choice['id'], choice['construction_sha256']
 
 
+def selected_captured_candidate(root, selected):
+    """Bind the manifest choice to the construction sealed in this attempt."""
+    construction = attempt_source(root, 'construction.json')
+    seal = json.loads(attempt_source(root, 'capture-seal.json').read_text())
+    construction_hash = hashlib.sha256(construction.read_bytes()).hexdigest()
+    revision = seal.get('native_revision')
+    if (seal.get('format') != 'worker-sealed-capture' or
+            seal.get('provenance_kind') != 'native' or
+            seal.get('diagnostic_fixture') is not False or
+            not isinstance(revision, dict) or
+            revision.get('construction_sha256') != construction_hash):
+        raise ValueError('comparison captured construction seal differs')
+    if construction_hash != selected[1]:
+        raise ValueError('comparison captured construction differs from selected candidate')
+
+
 def audit(walk_sources, ride_sources):
     paths = [Path(path) for sources in (walk_sources, ride_sources) for path in sources]
     def source_hashes():
@@ -159,6 +175,8 @@ def audit_pair_policy(walk_root, ride_root):
     candidates = [selected_candidate(config) for config in configs]
     if candidates[0][0] != candidates[1][0]:
         raise ValueError('comparison fixed selected candidate differs')
+    for root, selected in zip(roots, candidates):
+        selected_captured_candidate(root, selected)
     if any(configs[0].get(key) != configs[1].get(key) for key in CAPTURE_FIXED):
         raise ValueError('comparison fixed capture policy differs')
     roads = [root / 'road.xodr' for root in roots]
@@ -191,8 +209,19 @@ def audit_reviewed(walk_root, ride_root):
     """Require both independent original delivery audits for final comparison."""
     policy = audit_pair_policy(walk_root, ride_root)
     roots = (Path(walk_root).resolve(), Path(ride_root).resolve())
+    names = ('config.json', 'construction.json', 'capture-seal.json',
+             'restriction-context.json', 'bicycle-poses.jsonl', 'video_frames.jsonl')
+    source_specs = [(root, name) for root in roots for name in names]
+    if all((root / 'road.xodr').exists() for root in roots):
+        source_specs.extend((root, 'road.xodr') for root in roots)
+    def source_hashes():
+        return [hashlib.sha256(attempt_source(root, name).read_bytes()).hexdigest()
+                for root, name in source_specs]
+    policy_source_hashes = source_hashes()
     receipts = [delivery_audit(root, HERE.name + f'__controlled_{i}')
                 for i, root in enumerate(roots, start=1)]
+    if source_hashes() != policy_source_hashes:
+        raise ValueError('comparison saved source changed during delivery review')
     if not all(row.get('passed') is True and row.get('native_executed') is True
                for row in receipts):
         raise ValueError('comparison original delivery review not accepted')

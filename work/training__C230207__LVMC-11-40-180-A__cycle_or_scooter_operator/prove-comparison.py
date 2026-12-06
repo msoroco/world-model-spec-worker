@@ -1,5 +1,6 @@
 """Synthetic source fixtures exercise comparison invariants and rejections."""
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 from unittest import mock
@@ -31,11 +32,18 @@ def main():
     walk = source.fixture('comparison_walk', 'dismounted', behavior='walk_cycle')
     ride = source.fixture('comparison_ride', 'mounted', behavior='mounted_sidewalk')
     for paths, stem in ((walk, 'walk_cycle'), (ride, 'mounted_sidewalk')):
-        construction = json.loads((HERE / 'draft-mounted-sidewalk' / stem /
-                                   'primary/construction.json').read_text())
+        construction_bytes = (HERE / 'draft-mounted-sidewalk' / stem /
+                              'primary/construction.json').read_bytes()
+        construction = json.loads(construction_bytes)
         config = next(json.loads(row['content']) for row in construction['files']
                       if row['path'] == 'config.json')
         (paths[0].parent / 'config.json').write_text(json.dumps(config) + '\n')
+        (paths[0].parent / 'construction.json').write_bytes(construction_bytes)
+        seal = {'format': 'worker-sealed-capture', 'provenance_kind': 'native',
+                'diagnostic_fixture': False,
+                'native_revision': {'construction_sha256': hashlib.sha256(
+                    construction_bytes).hexdigest()}}
+        (paths[0].parent / 'capture-seal.json').write_text(json.dumps(seal) + '\n')
         context = json.loads(paths[1].read_text())
         context.update(sign_orientation='positive_s', sign_x_m=-55)
         paths[1].write_text(json.dumps(context) + '\n')
@@ -97,6 +105,26 @@ def main():
     policy = module.audit_pair_policy(walk[0].parent, ride[0].parent)
     assert policy['fixed_capture_policy_checked'] and not policy['physical_acceptance_claimed']
     assert policy['fixed_selected_candidate_id'] == 'primary'
+    seal_path = walk[0].parent / 'capture-seal.json'
+    saved_seal = seal_path.read_bytes()
+    seal = json.loads(saved_seal)
+    seal['native_revision']['construction_sha256'] = '0' * 64
+    seal_path.write_text(json.dumps(seal) + '\n')
+    changed_capture_seal = reject(module.audit_pair_policy, walk[0].parent,
+                                  ride[0].parent, 'captured construction seal differs')
+    seal_path.write_bytes(saved_seal)
+    construction_path = walk[0].parent / 'construction.json'
+    saved_construction = construction_path.read_bytes()
+    changed_construction = saved_construction + b' '
+    construction_path.write_bytes(changed_construction)
+    seal['native_revision']['construction_sha256'] = hashlib.sha256(
+        changed_construction).hexdigest()
+    seal_path.write_text(json.dumps(seal) + '\n')
+    changed_sealed_construction = reject(
+        module.audit_pair_policy, walk[0].parent, ride[0].parent,
+        'captured construction differs from selected candidate')
+    construction_path.write_bytes(saved_construction)
+    seal_path.write_bytes(saved_seal)
     manifest = json.loads((HERE / 'execution-manifest.json').read_text())
     selected_candidate_checks = 0
     for case in manifest['cases']:
@@ -180,6 +208,21 @@ def main():
     ride[1].write_text(json.dumps(ride_context) + '\n')
     missing_original_delivery = reject(module.audit_reviewed, walk[0].parent,
                                        ride[0].parent, 'Missing delivery source')
+    saved_pose = walk[0].read_bytes()
+    def change_source_during_delivery(root, case):
+        if case.endswith('__controlled_1'):
+            rows = [json.loads(line) for line in saved_pose.splitlines()]
+            rows[40]['rider_xy_m'][0] += .01
+            walk[0].write_text('\n'.join(json.dumps(row) for row in rows) + '\n')
+        return {'passed': True, 'native_executed': True}
+    try:
+        with mock.patch.object(module, 'delivery_audit',
+                               side_effect=change_source_during_delivery):
+            changed_during_delivery = reject(
+                module.audit_reviewed, walk[0].parent, ride[0].parent,
+                'comparison saved source changed during delivery review')
+    finally:
+        walk[0].write_bytes(saved_pose)
     context = json.loads(ride[1].read_text())
     context['sign_id'] = '101'
     bad_context = ride[1].parent / 'wrong-sign-context.json'
@@ -202,6 +245,7 @@ def main():
     return {'passed': True, 'fixture_kind': 'synthetic_native_sample',
             'source_pre_audit': passed, 'negative_wrong_sign': wrong_sign,
             'negative_changed_during_measurement': changed_during_measurement,
+            'negative_changed_during_delivery_review': changed_during_delivery,
             'negative_unverified_posture': unverified_posture,
             'negative_displaced_original_start': displaced_start,
             'negative_changed_shared_approach': changed_shared_approach,
@@ -213,6 +257,8 @@ def main():
             'selected_candidate_checks': selected_candidate_checks,
             'negative_forged_candidate': forged_candidate,
             'negative_mixed_candidate': mixed_candidate,
+            'negative_changed_capture_seal': changed_capture_seal,
+            'negative_changed_sealed_construction': changed_sealed_construction,
             'negative_nonlocal_attempt_sources': local_source_rejections,
             'negative_changed_duration': changed_duration,
             'negative_changed_native_sign': changed_native_sign,

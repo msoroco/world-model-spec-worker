@@ -1,4 +1,20 @@
+## 2026-12-05 original comparison saved source stability
+
+C230266 original signal/yield comparison now hashes its saved attempt inputs, including actor and frame rows, map, road, microphone PCM, videos, config, reviews, receipts, and selected capture construction and seal. It rechecks those bytes after measurement and before both selected and conditional electric comparison receipts. A source mutation during comparison is rejected; an unchanged comparison passes. The 119 owner tests, 18 Native tests, CPU preflight and scoped static check pass. Exact scoped strict exits 1 at `Preparation acceptance failed: partial/missing packages remain`; status stays partial. Proof `original-source-snapshot-proof.json` SHA-256 `6920ea985cea6b533840a8c144df27ed5fbf0fcace36205c42729f8dba32e07f`. Original reviewed electric source bindings, Native capture and independent physical review remain unfinished. No original physical or legal acceptance is claimed.
+
 # Full-train delivery return
+
+## 2026-12-05 selected walking/riding capture seal binding
+
+C230207 selected walking/riding pair policy now binds each saved config's candidate ID to the actual `construction.json` hash in that attempt's Native capture seal. The proof checks all eight selected candidate configs and both source-shaped primary attempts, and rejects a changed seal hash or construction bytes changed together with their seal. The ordinary comparison proof, 12 owner tests, 104 Native tests, CPU preflight and scoped static `--complete` pass. Exact scoped strict exits 1 at `Preparation acceptance failed: partial/missing packages remain`; status remains partial. Proof `selected-capture-seal-proof.json` SHA-256 `d92361006379bbe4388815460f8b9c355aa2f070a2d4adc0c06ae2e29b8ce124`; audit SHA-256 `8164c432b3b6c33aa8724d24d48eb582c83971c227f6376cde0e9ff769cbe953`. Original reviewed electric sources, Native captures and independent physical review remain unfinished. No physical or legal acceptance is claimed.
+
+## 2026-12-05 selected capture seal candidate binding
+
+C230266 selected original signal/yield comparison now uses each Native attempt's sealed `construction.json` SHA-256 to identify the exact source-hashed primary or fallback, even when multiple constructions have identical configs. All 12 selected constructions resolve correctly; a changed seal hash and construction bytes changed together with their seal are rejected. Both positive pair selftests, 12 conditional electric fallback comparisons, 117 owner tests, 18 Native tests, CPU preflight and scoped static `--complete` pass. Exact scoped strict exits 1 at `Preparation acceptance failed: partial/missing packages remain`; status remains partial. Proof `selected-capture-seal-proof.json` SHA-256 `553e7be8c65b089566e5d6d8fc97408f19241a31e9b1491596443b1448a5545d`; selected audit SHA-256 `1c0b529f7b68d3f5f0efccf49e2873ab2de2024119e267f67b7c49b2bb64631e`. Original reviewed electric sources, Native captures and independent physical review remain unfinished. No physical or legal acceptance is claimed.
+
+## 2026-12-05 reviewed comparison source stability
+
+C230207 final reviewed walking/riding comparison now checks the saved config, restriction context, pose, frame-map and any paired road bytes again after both individual delivery audits. A source-shaped test changes a walking pose during the first delivery audit and the comparison rejects it. The ordinary comparison proof, 12 owner tests, 104 Native tests, CPU preflight and scoped static `--complete` pass. Exact scoped strict exits 1 at `Preparation acceptance failed: partial/missing packages remain`; status remains partial. Proof `selected-delivery-source-stability-proof.json` SHA-256 `e92d4879a5c4ee8410610a02ca49cda59ac62f0a8559fd6ec167918abeefdefc`; audit SHA-256 `acfd81b94c9e76c41788e55cc85c004ffa802c10b339f54e9476f0b948db3cdf`. Original reviewed electric sources, Native captures and independent physical review remain unfinished. No physical or legal acceptance is claimed.
 
 ## 2026-12-05 selected comparison source stability
 

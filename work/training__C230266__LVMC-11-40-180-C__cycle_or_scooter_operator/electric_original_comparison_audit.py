@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 from delivery_audit import source as attempt_source
-from original_comparison_audit import load, sha, verify_sustained_yield_pause
+from original_comparison_audit import load, sha, verify_source_snapshot, verify_sustained_yield_pause
 
 ROOT = Path(__file__).resolve().parent
 AID = ROOT.name
@@ -252,6 +252,8 @@ def compare(pair, a, b):
           any(m.get('first_microphone_pulse_video_frame_approx') is None
               for m in (am, bm))):
         raise ValueError('Original electric yield contrast absent')
+    verify_source_snapshot(a)
+    verify_source_snapshot(b)
     return {'format': 'c230266-original-electric-comparison-audit-v1',
             'comparison_id': pair, 'case_ids': [ac['case_id'], bc['case_id']],
             'passed': True, 'requested_difference': changed,

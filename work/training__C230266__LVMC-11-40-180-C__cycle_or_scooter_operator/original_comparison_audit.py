@@ -48,8 +48,19 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def selected_candidate_source(config):
-    """Match a saved selected config to one source-hashed manifest construction."""
+def source_snapshot(paths):
+    """Pin bytes read by the original meter and comparison audit."""
+    return {str(path): sha(path) for path in paths}
+
+
+def verify_source_snapshot(item):
+    for name, expected in item.get('source_snapshot', {}).items():
+        if sha(name) != expected:
+            raise ValueError('Original comparison saved source changed during audit: ' + name)
+
+
+def selected_candidate_source(config, construction_sha256=None):
+    """Match a selected config and optional captured construction hash."""
     manifest = json.loads((ROOT / 'execution-manifest.json').read_text())
     cases = [case for case in manifest['cases']
              if case['case_id'] == config.get('case_id')]
@@ -66,11 +77,29 @@ def selected_candidate_source(config):
                    if file['path'] == 'config.json']
         if len(configs) != 1:
             raise ValueError('Comparison selected construction config missing')
-        if configs[0] == config:
+        if (configs[0] == config and
+                (construction_sha256 is None or
+                 construction_sha256 == candidate['construction_sha256'])):
             matches.append((candidate.get('id', 'primary'), candidate['construction_sha256']))
     if not matches:
         raise ValueError('Comparison config differs from selected construction')
     return tuple(matches)
+
+
+def selected_capture_source(attempt, config):
+    """Use the sealed Native construction bytes to identify the exact candidate."""
+    construction = source(attempt, 'construction.json')
+    seal = json.loads(source(attempt, 'capture-seal.json').read_text())
+    construction_hash = sha(construction)
+    if (seal.get('format') != 'worker-sealed-capture' or
+            seal.get('provenance_kind') != 'native' or
+            seal.get('diagnostic_fixture') is not False or
+            seal.get('native_revision', {}).get('construction_sha256') != construction_hash):
+        raise ValueError('Comparison captured construction seal differs')
+    choices = selected_candidate_source(config, construction_hash)
+    if len(choices) != 1:
+        raise ValueError('Comparison captured candidate ambiguous')
+    return choices[0]
 
 
 def verify_measured_values(attempt, reported):
@@ -274,20 +303,33 @@ def load(attempt, review_path, receipt_path, case, electric=False):
         raise ValueError('Individual audit binds another source review')
     def rows(path):
         return [json.loads(line) for line in path.read_text().splitlines()]
+    config_path = source(attempt, 'config.json')
+    config = json.loads(config_path.read_text())
+    if config.get('case_id') != case:
+        raise ValueError('Comparison config belongs to another case')
+    selected = None if electric else selected_capture_source(attempt, config)
+    decode_path = Path(receipt_path).resolve().with_name(
+        'source-decode-' + case.rsplit('__', 1)[-1] + '.json')
+    stable_paths = [result_path, Path(receipt_path), decode_path, review_file, config_path,
+                    source(attempt, 'raw.mkv'), source(attempt, 'trace.jsonl'),
+                    *paths.values()]
+    if not electric:
+        stable_paths.extend((source(attempt, 'construction.json'),
+                             source(attempt, 'capture-seal.json')))
+    snapshot = source_snapshot(stable_paths)
     actors = rows(paths['actors'])
     check_source_rows(actors, rows(paths['cameras']), rows(paths['video_frames']),
                       rows(paths['microphone_frames']))
     verify_measured_values(attempt, result['measured_values'])
-    config = json.loads(source(attempt, 'config.json').read_text())
-    if config.get('case_id') != case:
-        raise ValueError('Comparison config belongs to another case')
-    selected = None if electric else selected_candidate_source(config)
-    return {'config': config, 'result': result, 'review': review,
+    item = {'config': config, 'result': result, 'review': review,
             'actors': actors, 'road_sha256': sha(paths['road']),
             'map': json.loads(paths['map'].read_text()),
             'source_result_sha256': sha(result_path),
             'delivery_receipt_sha256': sha(receipt_path),
-            **({} if selected is None else {'selected_candidate_options': selected})}
+            'source_snapshot': snapshot,
+            **({} if selected is None else {'selected_candidate_options': (selected,)})}
+    verify_source_snapshot(item)
+    return item
 
 
 def compare(pair, a, b):
@@ -348,6 +390,8 @@ def compare(pair, a, b):
           any(m.get('first_microphone_pulse_video_frame_approx') is None
               for m in (am, bm))):
         raise ValueError('Original yield-response contrast missing')
+    verify_source_snapshot(a)
+    verify_source_snapshot(b)
     return {'format': 'c230266-original-comparison-audit-v1',
             'comparison_id': AID + ('__comparison' if pair == 'signal'
                                      else '__yield_comparison'),

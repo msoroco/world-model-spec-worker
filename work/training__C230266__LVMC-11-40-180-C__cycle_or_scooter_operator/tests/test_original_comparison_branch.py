@@ -1,5 +1,6 @@
 """Original comparisons reject a swapped case or contradictory request."""
 import copy
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -10,7 +11,8 @@ from unittest import mock
 import electric_delivery_audit
 from delivery_audit import check_saved_measurements
 from original_comparison_audit import (AID, ROOT, compare,
-                                       selected_candidate_source, verify_measured_values)
+                                       selected_candidate_source,
+                                       selected_capture_source, verify_measured_values)
 from measure_sidewalk import measure
 from test_saved import write_fixture
 
@@ -75,6 +77,39 @@ class OriginalComparisonBranchTests(unittest.TestCase):
         b['selected_candidate_options'] = (('fallback2', 'source-b'),)
         with self.assertRaisesRegex(ValueError, 'fixed selected candidate options differ'):
             compare('signal', a, b)
+
+    def test_capture_seal_resolves_identical_selected_configs(self):
+        manifest = json.loads((ROOT / 'execution-manifest.json').read_text())
+        scratch = ROOT.parents[1] / '.runtime-work'
+        scratch.mkdir(exist_ok=True)
+        for case in manifest['cases']:
+            for candidate in (case, *case['candidates']):
+                construction = (ROOT / candidate['construction']).read_bytes()
+                config = json.loads(next(file['content'] for file in
+                                         json.loads(construction)['files']
+                                         if file['path'] == 'config.json'))
+                with self.subTest(case=case['case_id'], candidate=candidate.get('id')):
+                    with tempfile.TemporaryDirectory(dir=scratch) as folder:
+                        attempt_root = Path(folder)
+                        (attempt_root / 'construction.json').write_bytes(construction)
+                        seal = {'format': 'worker-sealed-capture',
+                                'provenance_kind': 'native', 'diagnostic_fixture': False,
+                                'native_revision': {'construction_sha256':
+                                                    candidate['construction_sha256']}}
+                        (attempt_root / 'capture-seal.json').write_text(json.dumps(seal) + '\n')
+                        selected = selected_capture_source(attempt_root, config)
+                        self.assertEqual(selected[0], candidate.get('id', 'primary'))
+                        seal['native_revision']['construction_sha256'] = '0' * 64
+                        (attempt_root / 'capture-seal.json').write_text(json.dumps(seal) + '\n')
+                        with self.assertRaisesRegex(ValueError, 'captured construction seal differs'):
+                            selected_capture_source(attempt_root, config)
+                        changed = construction + b' '
+                        (attempt_root / 'construction.json').write_bytes(changed)
+                        seal['native_revision']['construction_sha256'] = hashlib.sha256(
+                            changed).hexdigest()
+                        (attempt_root / 'capture-seal.json').write_text(json.dumps(seal) + '\n')
+                        with self.assertRaisesRegex(ValueError, 'differs from selected construction'):
+                            selected_capture_source(attempt_root, config)
 
     def test_individual_selected_receipt_recomputes_saved_meter(self):
         scratch = Path(__file__).resolve().parents[3] / '.runtime-work'
