@@ -44,6 +44,15 @@ class DeliveryCameraPixelTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'pass frames absent'):
                 check_review(review, case, paths, measured)
             review['reviewed_frames'] = [100, 200]
+            measured['first_microphone_pulse_video_frame_approx'] = 80
+            with self.assertRaisesRegex(ValueError, 'signal frames absent'):
+                check_review(review, case, paths, measured)
+            review['reviewed_frames'] = [80, 100, 200]
+            self.assertIsNone(check_review(review, case, paths, measured))
+            measured['first_microphone_pulse_video_frame_approx'] = 600
+            with self.assertRaisesRegex(ValueError, 'pulse frame invalid'):
+                check_review(review, case, paths, measured)
+            measured['first_microphone_pulse_video_frame_approx'] = 80
             review['approach_video_sha256'] = '0' * 64
             with self.assertRaisesRegex(ValueError, 'approach_video'):
                 check_review(review, case, paths, measured)

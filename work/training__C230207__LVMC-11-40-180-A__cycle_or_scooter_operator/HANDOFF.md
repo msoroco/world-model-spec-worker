@@ -1,3 +1,7 @@
+## 2026-12-05 original full-footprint review boundary repair
+
+C230207's independent original bicycle audit now requires pixel review at the first and last moving full-bicycle-footprint sidewalk frames as well as the rider-center motion boundaries. A regression rejects review of only center boundaries when the bicycle overhangs the sidewalk at those frames; review including the decisive full-footprint frame passes. Both case selftests and their missing-source negatives were refreshed in the active manifest. The 101 Native tests, 12 assignment tests, pinned CPU preflight and exact scoped static check pass. Exact scoped strict exits 1 because the result remains partial. Proof and current hashes: `review-footprint-boundary-proof.json` (SHA-256 `0a678da963cdae387db6800e0f0c1c9f2e581ee14e0d36fb938ff5a59b6b4007`). Original electric assets, original captures and independent physical review remain unfinished; no physical or legal acceptance is claimed.
+
 # LVMC 11.40.180(A) at C230207 — CPU checkpoint
 
 Actor and frozen cell remain `cycle_or_scooter_operator`, `road` / `travel` / `access_restriction_sign`. The exact law, assignment and witness remain in `case-plan.json` and frozen `inputs/`. There are no accepted recordings to reuse.

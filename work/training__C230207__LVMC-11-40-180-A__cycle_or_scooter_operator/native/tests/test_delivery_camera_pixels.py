@@ -15,10 +15,15 @@ class DeliveryCameraPixelTests(unittest.TestCase):
     def test_review_names_both_moving_sidewalk_boundaries(self):
         context = {'sidewalk_xy_m': [[0, 0], [10, 0], [10, 10], [0, 10]]}
         poses = [{'rider_xy_m': [5, 5],
+                  'rider_bbox_extent_xyz_m': [0.5, 0.5, 0.5],
+                  'rider_bbox_center_xyz_m': [0, 0, 0],
+                  'rider_yaw_deg': 0,
                   'velocity_xy_mps': [1 if index in (1, 2, 3) else 0, 0]}
                  for index in range(5)]
         expected = {'first_moving_sidewalk_frame': 1,
-                    'last_moving_sidewalk_frame': 3}
+                    'last_moving_sidewalk_frame': 3,
+                    'first_full_footprint_moving_sidewalk_frame': 1,
+                    'last_full_footprint_moving_sidewalk_frame': 3}
         self.assertEqual(check_reviewed_behavior_frames(
             {'reviewed_frames': [1, 3]}, poses, context), expected)
         for frames in ([1], [3], [0, 4], [True, 1, 3]):
@@ -26,6 +31,21 @@ class DeliveryCameraPixelTests(unittest.TestCase):
                     ValueError, 'boundary frames absent'):
                 check_reviewed_behavior_frames({'reviewed_frames': frames},
                                                poses, context)
+
+    def test_review_names_decisive_full_footprint_frame(self):
+        context = {'sidewalk_xy_m': [[0, 0], [10, 0], [10, 10], [0, 10]]}
+        poses = [{'rider_xy_m': [5, 5] if index == 1 else [0.25, 5],
+                  'rider_bbox_extent_xyz_m': [0.5, 0.5, 0.5],
+                  'rider_bbox_center_xyz_m': [0, 0, 0],
+                  'rider_yaw_deg': 0,
+                  'velocity_xy_mps': [1, 0]}
+                 for index in range(3)]
+        with self.assertRaisesRegex(ValueError, 'boundary frames absent'):
+            check_reviewed_behavior_frames({'reviewed_frames': [0, 2]}, poses, context)
+        receipt = check_reviewed_behavior_frames(
+            {'reviewed_frames': [0, 1, 2]}, poses, context)
+        self.assertEqual(receipt['first_full_footprint_moving_sidewalk_frame'], 1)
+        self.assertEqual(receipt['last_full_footprint_moving_sidewalk_frame'], 1)
 
     def test_full_video_profile_requires_ffv1(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work',

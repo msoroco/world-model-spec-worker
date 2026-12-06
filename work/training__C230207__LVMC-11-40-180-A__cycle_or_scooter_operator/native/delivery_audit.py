@@ -10,7 +10,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 from geometry import SIGN_NAME
-from measure import inside, measure
+from measure import full_footprint_inside, inside, measure
 
 HERE = Path(__file__).resolve().parents[1]
 ROOT = HERE.parents[1]
@@ -121,18 +121,23 @@ def check_camera_pixels(path, size, frame_rows, name, frames=600):
 
 
 def check_reviewed_behavior_frames(review, poses, context):
-    """Require visual review at both boundaries of observed sidewalk motion."""
+    """Require visual review of center and full-footprint motion boundaries."""
     moving = [index for index, row in enumerate(poses)
               if inside(row['rider_xy_m'], context['sidewalk_xy_m']) and
               math.hypot(*row['velocity_xy_mps']) > .25]
     require(moving, 'Original moving sidewalk behavior source missing')
+    footprint_moving = [index for index in moving
+                        if full_footprint_inside(poses[index], context['sidewalk_xy_m'])]
+    require(footprint_moving, 'Original moving bicycle full footprint absent from sidewalk')
     frames = review.get('reviewed_frames')
     require(isinstance(frames, list) and
             all(type(frame) is int and 0 <= frame < len(poses) for frame in frames) and
-            {moving[0], moving[-1]} <= set(frames),
+            {moving[0], moving[-1], footprint_moving[0], footprint_moving[-1]} <= set(frames),
             'Original moving sidewalk boundary frames absent from pixel review')
     return {'first_moving_sidewalk_frame': moving[0],
-            'last_moving_sidewalk_frame': moving[-1]}
+            'last_moving_sidewalk_frame': moving[-1],
+            'first_full_footprint_moving_sidewalk_frame': footprint_moving[0],
+            'last_full_footprint_moving_sidewalk_frame': footprint_moving[-1]}
 
 
 def check_original_road_context(road_text, context):

@@ -64,8 +64,13 @@ def check_review(review, case, paths, measured):
         raise ValueError('Decisive original pixel review missing')
     decisive = {measured.get('first_footprint_overlap_frame'),
                 measured.get('first_full_ahead_frame')}
+    pulse_frame = measured.get('first_microphone_pulse_video_frame_approx')
+    if pulse_frame is not None:
+        if type(pulse_frame) is not int or not 0 <= pulse_frame < 600:
+            raise ValueError('Original microphone pulse frame invalid')
+        decisive.add(pulse_frame)
     if not decisive <= set(frames):
-        raise ValueError('Original pedestrian pass frames absent from pixel review')
+        raise ValueError('Original pedestrian pass frames absent from pixel review; signal frames absent')
     if review.get('legal_verdict_claimed') is True:
         raise ValueError('Review cannot prelabel legal outcome')
 
