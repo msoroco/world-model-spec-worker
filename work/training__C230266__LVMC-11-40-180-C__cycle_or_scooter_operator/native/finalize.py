@@ -44,6 +44,16 @@ def snapshot_finalization_sources(attempt, config):
             paths.append(path)
         inventory_name=config.get('electric_source_inventory_path')
         review_name=config.get('electric_source_review_path')
+        provenance_path=attempt/'acquisition-provenance.json'
+        provenance=json.loads(provenance_path.read_bytes()) if provenance_path.is_file() else {}
+        seal_path=attempt/'capture-seal.json'
+        seal=json.loads(seal_path.read_bytes()) if seal_path.is_file() else {}
+        original=(provenance.get('provenance_kind')=='native' and
+                  provenance.get('diagnostic_fixture') is False) or (
+                      seal.get('provenance_kind')=='native' and
+                      seal.get('diagnostic_fixture') is False)
+        if original and (not inventory_name or not review_name):
+            raise ValueError('Original electric two-class inventory/review required')
         if bool(inventory_name)!=bool(review_name):
             raise ValueError('Electric reviewed source inventory/review pair missing')
         if inventory_name:

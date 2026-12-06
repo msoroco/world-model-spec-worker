@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import shutil
 
 from measure import measure
 
@@ -19,6 +20,31 @@ def required(root, name):
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def snapshot_saved_sources(attempt):
+    """Pin every base saved input before measurement begins."""
+    attempt = Path(attempt).resolve()
+    names = ('config.json', 'measurement-contract.json',
+             'acquisition-provenance.json', *SOURCES)
+    paths = [required(attempt, name) for name in names]
+    if any(attempt not in path.resolve().parents for path in paths):
+        raise ValueError('Saved sidewalk source must be local to its attempt')
+    return {str(path): {'resolved': str(path.resolve()), 'sha256': sha(path)}
+            for path in paths}
+
+
+def verify_saved_sources(snapshot, attempt, output):
+    for name, expected in snapshot.items():
+        path = Path(name)
+        if (not path.is_file() or str(path.resolve()) != expected['resolved'] or
+                sha(path) != expected['sha256']):
+            Path(output).unlink(missing_ok=True)
+            (Path(attempt) / 'result.json').unlink(missing_ok=True)
+            observations = Path(attempt) / 'recorded-observations'
+            if observations.is_dir() and not observations.is_symlink():
+                shutil.rmtree(observations)
+            raise ValueError('Saved sidewalk source changed during finalization: ' + name)
 
 
 def identity_and_posture(observed, config):
@@ -51,6 +77,7 @@ def finalize(attempt, output):
     attempt, output = Path(attempt).resolve(), Path(output).resolve()
     if output.exists() or (attempt / 'result.json').exists():
         raise ValueError('Use fresh recorded-only analysis output')
+    source_snapshot = snapshot_saved_sources(attempt)
     config = json.loads(required(attempt, 'config.json').read_text())
     if (config.get('law_id'), config.get('cell_id'), config.get('actor')) != (
             'LVMC-11-40-180-A', 'C230207', 'cycle_or_scooter_operator'):
@@ -59,6 +86,7 @@ def finalize(attempt, output):
         required(attempt, name)
     observed = measure(attempt / 'bicycle-poses.jsonl', attempt / 'restriction-context.json',
                        attempt / 'video_frames.jsonl')
+    verify_saved_sources(source_snapshot, attempt, output)
     context = json.loads(required(attempt, 'restriction-context.json').read_text())
     if config.get('controlled_behavior') != context.get('controlled_behavior'):
         raise ValueError('Selected behavior differs from original Native source')
@@ -84,6 +112,7 @@ def finalize(attempt, output):
         json.dumps(row, separators=(',', ':')) + '\n' for row in cycle_stream))
     (observations / 'restriction_context.jsonl').write_text(''.join(
         json.dumps(row, separators=(',', ':')) + '\n' for row in context_stream))
+    verify_saved_sources(source_snapshot, attempt, output)
     methods = {'sidewalk_riding_observation': sidewalk_riding_observation}
     measurements = {}
     for requirement in contract['requirements']:
@@ -130,6 +159,7 @@ def finalize(attempt, output):
               'physical_acceptance_claimed': False, 'legal_verdict_claimed': False}
     result = physical_result(attempt, result)
     write_result(attempt, result)
+    verify_saved_sources(source_snapshot, attempt, output)
     report = {'format': 'c230207-sidewalk-source-analysis-v1', 'case_id': config['case_id'],
               'analysis_complete': True, 'measurements': measurements,
               'source_hashes': source_hashes, 'provenance': provenance,
@@ -137,6 +167,7 @@ def finalize(attempt, output):
               'realized_observables': result['realized_observables'],
               'legal_verdict_claimed': False, 'physical_acceptance_claimed': False}
     output.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
+    verify_saved_sources(source_snapshot, attempt, output)
     return report
 
 

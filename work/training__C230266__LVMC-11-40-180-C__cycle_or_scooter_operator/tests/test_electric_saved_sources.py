@@ -54,6 +54,13 @@ class ElectricSavedSourceChecks(unittest.TestCase):
             (attempt / 'electric_scooter-registration.json').symlink_to(other_registration)
             with self.assertRaisesRegex(ValueError, 'source changed during finalization'):
                 verify_finalization_sources(snapshot)
+            (attempt / 'acquisition-provenance.json').write_text(json.dumps({
+                'provenance_kind': 'native', 'diagnostic_fixture': False}))
+            without_review = dict(config)
+            without_review.pop('electric_source_inventory_path')
+            without_review.pop('electric_source_review_path')
+            with self.assertRaisesRegex(ValueError, 'two-class inventory/review required'):
+                snapshot_finalization_sources(attempt, without_review)
 
     def test_saved_finalization_pins_inputs_and_removes_derived_on_change(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:

@@ -272,19 +272,28 @@ def finalize(attempt, output):
     sources = snapshot_finalization_sources(attempt)
     binding = validate_electric_recording(attempt)
     verify_finalization_sources(sources)
-    report = finalize_sidewalk(attempt, output)
+    attempt = Path(attempt)
+    output = Path(output)
+    result_path = attempt / 'result.json'
+    observations = attempt / 'recorded-observations'
+    existed = (output.exists(), result_path.exists(), observations.exists())
+
+    def remove_new_derived_files():
+        if not existed[0]:
+            output.unlink(missing_ok=True)
+        if not existed[1]:
+            result_path.unlink(missing_ok=True)
+        if not existed[2] and observations.is_dir() and not observations.is_symlink():
+            shutil.rmtree(observations)
+
     try:
+        report = finalize_sidewalk(attempt, output)
         verify_finalization_sources(sources)
         report['electric_asset_binding'] = binding
-        Path(output).write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
+        output.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
         verify_finalization_sources(sources)
     except Exception:
-        # The sidewalk finalizer may already have written these derived files.
-        Path(output).unlink(missing_ok=True)
-        (Path(attempt) / 'result.json').unlink(missing_ok=True)
-        observations = Path(attempt) / 'recorded-observations'
-        if observations.is_dir() and not observations.is_symlink():
-            shutil.rmtree(observations)
+        remove_new_derived_files()
         raise
     return report
 

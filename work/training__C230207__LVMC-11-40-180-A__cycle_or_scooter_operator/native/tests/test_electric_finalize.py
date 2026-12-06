@@ -69,6 +69,7 @@ class ElectricFinalizeTests(unittest.TestCase):
         output = self.root / 'electric-result.json'
         with patch('electric_finalize.finalize_sidewalk', return_value={'case_id': 'fixture'}):
             self.assertEqual(finalize(self.root, output)['electric_asset_binding']['native_actor_id'], 42)
+        output.unlink()
 
         original_validate = validate_electric_recording
 
@@ -155,6 +156,37 @@ class ElectricFinalizeTests(unittest.TestCase):
                 finalize(self.root, output)
         self.assertEqual(checks, 3)
         self.assertFalse(output.exists())
+
+    def test_sidewalk_failure_removes_only_new_derived_files(self):
+        self.write_finalization_sources()
+        output = self.root / 'electric-result.json'
+        observations = self.root / 'recorded-observations'
+
+        def fail_after_writing(attempt, result_path):
+            Path(result_path).write_text('Unverified report.\n')
+            (Path(attempt) / 'result.json').write_text('Unverified result.\n')
+            observations.mkdir()
+            (observations / 'cycle_pose.jsonl').write_text('Unverified observation.\n')
+            raise ValueError('Forced sidewalk finalization failure')
+
+        with patch('electric_finalize.finalize_sidewalk', side_effect=fail_after_writing):
+            with self.assertRaisesRegex(ValueError, 'Forced sidewalk finalization failure'):
+                finalize(self.root, output)
+        self.assertFalse(output.exists())
+        self.assertFalse((self.root / 'result.json').exists())
+        self.assertFalse(observations.exists())
+
+        output.write_text('Preexisting report.\n')
+        (self.root / 'result.json').write_text('Preexisting result.\n')
+        observations.mkdir()
+        (observations / 'cycle_pose.jsonl').write_text('Preexisting observation.\n')
+        with patch('electric_finalize.finalize_sidewalk', side_effect=ValueError('Already present')):
+            with self.assertRaisesRegex(ValueError, 'Already present'):
+                finalize(self.root, output)
+        self.assertEqual(output.read_text(), 'Preexisting report.\n')
+        self.assertEqual((self.root / 'result.json').read_text(), 'Preexisting result.\n')
+        self.assertEqual((observations / 'cycle_pose.jsonl').read_text(),
+                         'Preexisting observation.\n')
 
     def test_positive_original_actor_and_source_join(self):
         binding = validate_electric_recording(self.root)
