@@ -61,6 +61,18 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
 
 
 class SavedSidewalkSource(unittest.TestCase):
+    def test_initial_stationary_frames_are_not_a_yield_pause(self):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:
+            actors = Path(temp) / 'sidewalk-actors.jsonl'
+            for requested, expected in ((False, None), (True, 80)):
+                write_fixture(temp, pause_requested=requested)
+                rows = [json.loads(line) for line in actors.read_text().splitlines()]
+                for row in rows[:10]:
+                    row['rider_velocity_xyz_mps'] = [0, 0, 0]
+                actors.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+                self.assertEqual(measure(temp)['first_rider_pause_frame'], expected)
+
     def test_original_frame_continuity_and_extent(self):
         SCRATCH.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:

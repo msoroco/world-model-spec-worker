@@ -36,6 +36,8 @@ def attempt(suffix, signal, pause):
         'road_sha256': 'road', 'map': {'lane_id': -2},
         'actors': [{'video_frame': frame,
                     'rider_xyz_m': [float(frame), 0.0, 0.0],
+                    'rider_velocity_xyz_mps': [0.0, 0.0, 0.0] if
+                    pause and 200 <= frame < 205 else [1.0, 0.0, 0.0],
                     'pedestrian_xyz_m': [100.0, 0.0, 0.0],
                     'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
                     'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],
@@ -126,6 +128,18 @@ class OriginalComparisonBranchTests(unittest.TestCase):
                 with self.subTest(pair=pair, suffix=suffix, frame=frame), self.assertRaisesRegex(
                         ValueError, 'yield pause outside requested source window'):
                     compare(pair, a, b)
+
+    def test_requested_yield_pause_requires_five_saved_stationary_samples(self):
+        for frame in range(200, 205):
+            a, b = attempt('probe_a', True, True), attempt('probe_b', False, True)
+            a['actors'][frame]['rider_velocity_xyz_mps'] = [0.1, 0.0, 0.0]
+            with self.subTest(frame=frame), self.assertRaisesRegex(
+                    ValueError, 'lacks sustained source evidence'):
+                compare('signal', a, b)
+        a, c = attempt('probe_a', True, True), attempt('probe_c', True, False)
+        a['actors'][202].pop('rider_velocity_xyz_mps')
+        with self.assertRaisesRegex(ValueError, 'lacks sustained source evidence'):
+            compare('yield', a, c)
 
     def test_original_pair_rejects_changed_heading_and_footprint(self):
         a, b = attempt('probe_a', True, True), attempt('probe_b', False, True)

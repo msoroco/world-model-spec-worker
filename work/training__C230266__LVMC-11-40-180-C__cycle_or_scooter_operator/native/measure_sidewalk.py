@@ -86,6 +86,7 @@ def measure(root, expected_frames=FRAMES):
         raise ValueError('Original microphone participant binding differs')
     mounted_operator_id = verify_mounted_operator_source(actors)
     overlap=ahead=pause=None
+    moving_seen=False
     minimum_lateral_gap=math.inf
     previous_frame = None
     previous_time = None
@@ -150,7 +151,8 @@ def measure(root, expected_frames=FRAMES):
             gap=max(0,abs(rider_center[1]-pedestrian_center[1])-rhy-phy)
             minimum_lateral_gap=min(minimum_lateral_gap,gap)
         speed=math.sqrt(sum(v*v for v in velocity))
-        if speed<=.05 and pause is None:pause=i
+        if speed>.25:moving_seen=True
+        if moving_seen and speed<=.05 and pause is None:pause=i
     raw=load_pcm(root,metadata)
     samples=struct.unpack('<'+'h'*(len(raw)//2),raw)
     first_pulse=None

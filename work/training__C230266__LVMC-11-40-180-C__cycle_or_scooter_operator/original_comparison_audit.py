@@ -28,6 +28,26 @@ def verify_measured_values(attempt, reported):
     return observed
 
 
+def verify_sustained_yield_pause(item):
+    """Bind a reported yield to five consecutive stationary saved actor samples."""
+    window = item['config']['pause_window_frames']
+    if window[0] >= window[1]:
+        return
+    first = item['result']['measured_values'].get('first_rider_pause_frame')
+    if type(first) is not int or not window[0] <= first < window[1]:
+        raise ValueError('Original yield pause outside requested source window')
+    if first + 5 > window[1]:
+        raise ValueError('Original yield pause lacks sustained source evidence')
+    for frame in range(first, first + 5):
+        row = item['actors'][frame]
+        velocity = row.get('rider_velocity_xyz_mps')
+        if (row.get('video_frame') != frame or
+                not isinstance(velocity, list) or len(velocity) != 3 or
+                any(type(value) not in (int, float) or not math.isfinite(value)
+                    for value in velocity) or math.dist(velocity, [0, 0, 0]) > 0.05):
+            raise ValueError('Original yield pause lacks sustained source evidence')
+
+
 def verify_delivery_receipt_sources(attempt, receipt, receipt_path, case, electric=False):
     """Reject a receipt for another auditor or changed original video bytes."""
     base_auditor = sha(ROOT / 'delivery_audit.py')
@@ -218,11 +238,7 @@ def compare(pair, a, b):
             raise ValueError('Comparison fixed context lacks independent review')
     am, bm = a['result']['measured_values'], b['result']['measured_values']
     for item in (a, b):
-        window = item['config']['pause_window_frames']
-        pause_frame = item['result']['measured_values'].get('first_rider_pause_frame')
-        if window[0] < window[1] and (
-                type(pause_frame) is not int or not window[0] <= pause_frame < window[1]):
-            raise ValueError('Original yield pause outside requested source window')
+        verify_sustained_yield_pause(item)
     if any(m.get('first_full_ahead_frame') is None for m in (am, bm)):
         raise ValueError('Comparison lacks original completed pass')
     if (am.get('pulse_precedes_overlap_with_engineering_margin') is not True or
@@ -285,6 +301,8 @@ def selftest(pair, negative):
                 'review': review, 'road_sha256': 'same-road', 'map': {'lane_id': -2},
                 'actors': [{'video_frame': frame,
                             'rider_xyz_m': [float(frame), 0.0, 0.0],
+                            'rider_velocity_xyz_mps': [0.0, 0.0, 0.0] if
+                            config['pause_window_frames'][0] <= frame < 205 else [1.0, 0.0, 0.0],
                             'pedestrian_xyz_m': [100.0, 0.0, 0.0],
                             'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
                             'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],

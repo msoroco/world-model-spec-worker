@@ -142,11 +142,13 @@ def check_original_device_footprint(poses, context):
 
 
 def check_original_operator_footprint(poses, context):
-    """Require one moving original frame with both full footprints on sidewalk."""
+    """Require a continuous paired moving interval with both full footprints inside."""
     polygon = context.get('sidewalk_xy_m')
     require(valid_polygon(polygon) and len(poses) == 600,
             'Original electric operator sidewalk source incomplete')
     paired_moving_inside = 0
+    paired_run = 0
+    longest_paired_run = 0
     for row in poses:
         inside_flags = []
         moving_flags = []
@@ -176,10 +178,14 @@ def check_original_operator_footprint(poses, context):
                        for y in (-extent[1], extent[1])]
             inside_flags.append(all(inside(corner, polygon) for corner in corners))
             moving_flags.append(math.hypot(*velocity) > .25)
-        paired_moving_inside += all(inside_flags) and all(moving_flags)
-    require(paired_moving_inside > 0,
-            'Original electric operator and device never moving fully on sidewalk together')
-    return {'paired_moving_full_footprint_sidewalk_frames': paired_moving_inside}
+        paired = all(inside_flags) and all(moving_flags)
+        paired_moving_inside += paired
+        paired_run = paired_run + 1 if paired else 0
+        longest_paired_run = max(longest_paired_run, paired_run)
+    require(longest_paired_run >= 20,
+            'Original electric operator and device lack continuous paired sidewalk movement')
+    return {'paired_moving_full_footprint_sidewalk_frames': paired_moving_inside,
+            'longest_paired_moving_full_footprint_run_frames': longest_paired_run}
 
 
 def check_reviewed_operator_frames(review, poses, context):

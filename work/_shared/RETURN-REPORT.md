@@ -1,5 +1,9 @@
 # Full-train delivery return
 
+## 2026-12-05 sustained original yield-pause source rule
+
+C230266's original signal/yield comparison now requires the reported first pause to start five consecutive saved rider velocity samples at or below 0.05 m/s, all inside the requested pause window. A single stationary sample and missing or changed velocity rows are rejected. This is an engineering realization check, not a legal yield threshold. Both comparison pairs pass their positive and changed-road negative selftests. The focused source negatives pass; 109 assignment tests, 18 Native tests, CPU preflight and scoped static `--complete` pass. Exact scoped strict exits 1 at `Preparation acceptance failed: partial/missing packages remain`; status remains partial. Proof `sustained-yield-pause-proof.json` SHA-256 `092c37b70a45f896b62ce3de61b48f0ab7fb4106c351f90c220a95cbcf694c2b`; active manifest SHA-256 `5ad54ff284f499ace0ba2a92b333ad681994aa1a68f2f59c547de0c235ddf126`. Original electric asset/class sources, Native captures and independent physical review remain unfinished. No physical or legal acceptance is claimed.
+
 ## 2026-12-05 electric device footprint review compatibility
 
 C230207's prior original bicycle review-boundary repair exposed an electric source mismatch: its electric runner records `device_bbox_extent_xyz_m` and `device_bbox_center_xyz_m`, while the shared audit expected `rider_bbox_*`. The shared boundary check now accepts an explicit device footprint, and `native/electric_delivery_audit.py` passes that mode. A focused regression rejects a review that names rider-center boundary frames but omits the decisive full-device-footprint frame, and accepts the correct review.
@@ -2187,3 +2191,9 @@ C230207 is the other partial; 251/253 report ready. Original electric asset/clas
 C230207's original electric delivery audit now binds the operator's moving sidewalk and full-footprint boundary frames to independent pixel review. All 16 conditional electric constructions and missing-review negatives, 12 saved fallback diagnostics, six comparison pairs, 103 Native tests, 12 assignment tests, pinned preflight and scoped static complete pass. Exact scoped strict exits 1 because C230207 remains partial. Proof: `work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/electric-operator-frame-review-proof.json` (SHA-256 606ae3cac7a3c1737141cd981701c3508d55f4426acb96e563bd4c0da3b743f9); conditional manifest SHA-256 347b12c8e700293f74140caed24303d466ee88068380b3fb9f2ae3382a44f428.
 
 C230266 is the other partial; 251/253 report ready. Original electric assets, captures and independent review remain unfinished. Batch-wide strict has never run. No physical or legal acceptance is claimed.
+
+## 2026-12-05 C230266 yield-pause source repair
+
+C230266's saved meter now excludes startup stillness from the yield-pause measurement, and its original comparison requires a measured pause inside the requested window. All 12 selected constructions passed fresh offline, positive and missing-microphone-negative compatibility, and saved-processing diagnostics. Both comparison selftests, 108 assignment tests, 18 Native tests, pinned preflight and scoped static complete pass. Exact scoped strict exits 1 because C230266 remains partial. Proof: `work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/yield-pause-window-source-proof.json` (SHA-256 412840c5a7a9043d1967ffa9d2166c7b6e0f05476dc0a5d117dfebd613a311df); active manifest SHA-256 7ec122592e4aea5d77aa36f88cd65a1f3656b8760a1c0ba35a5e1a4fc5238d68.
+
+The current candidate catalog and five reviewed additional bindings provide no replacement electric device or alternate binding for C230207/C230266. C230207 is the other partial; 251/253 report ready. Original electric sources, captures and independent review remain unfinished. Batch-wide strict has never run. No physical or legal acceptance is claimed.

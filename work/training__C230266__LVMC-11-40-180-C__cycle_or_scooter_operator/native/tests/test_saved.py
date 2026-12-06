@@ -59,6 +59,23 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
 
 
 class SavedSidewalkSource(unittest.TestCase):
+    def test_initial_stationary_frames_are_not_a_yield_pause(self):
+        with tempfile.TemporaryDirectory(
+                dir=Path(__file__).resolve().parents[4] / '.runtime-work') as temp:
+            write_fixture(temp, pause_requested=False)
+            actors = Path(temp) / 'sidewalk-actors.jsonl'
+            rows = [json.loads(line) for line in actors.read_text().splitlines()]
+            for row in rows[:10]:
+                row['rider_velocity_xyz_mps'] = [0, 0, 0]
+            actors.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+            self.assertIsNone(measure(temp)['first_rider_pause_frame'])
+            write_fixture(temp, pause_requested=True)
+            rows = [json.loads(line) for line in actors.read_text().splitlines()]
+            for row in rows[:10]:
+                row['rider_velocity_xyz_mps'] = [0, 0, 0]
+            actors.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+            self.assertEqual(measure(temp)['first_rider_pause_frame'], 80)
+
     def test_detached_mounted_operator_source_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             write_fixture(temp)
