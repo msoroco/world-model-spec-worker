@@ -114,11 +114,40 @@ class ElectricFinalizeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'source changed during finalization'):
                 finalize(self.root, output)
 
+        (self.root / 'asset-source.txt').unlink()
+        (self.root / 'asset-source.txt').write_text(
+            'Synthetic class and power review fixture only.\nsynthetic review fixture\nsynthetic rider position\n')
+        self.write_sources()
+        same_bytes = self.root / 'same-byte-asset-source.txt'
+        same_bytes.write_bytes((self.root / 'asset-source.txt').read_bytes())
+
+        def switch_to_same_bytes(attempt, result_path):
+            source = self.root / 'asset-source.txt'
+            source.unlink()
+            source.symlink_to(same_bytes)
+            return {'case_id': 'fixture'}
+
+        with patch('electric_finalize.finalize_sidewalk', side_effect=switch_to_same_bytes):
+            with self.assertRaisesRegex(ValueError, 'source changed during finalization'):
+                finalize(self.root, output)
+        self.assertFalse(output.exists())
+
     def test_positive_original_actor_and_source_join(self):
         binding = validate_electric_recording(self.root)
         self.assertEqual(binding['native_actor_id'], 42)
         self.assertFalse(binding['original_class_pixels_verified'])
         self.assertFalse(binding['physical_acceptance_claimed'])
+
+    def test_saved_capture_source_cannot_link_to_another_attempt(self):
+        self.write_finalization_sources()
+        other = self.root.parent / (self.root.name + '-other-poses')
+        other.write_bytes((self.root / 'bicycle-poses.jsonl').read_bytes())
+        self.addCleanup(other.unlink)
+        poses = self.root / 'bicycle-poses.jsonl'
+        poses.unlink()
+        poses.symlink_to(other)
+        with self.assertRaisesRegex(ValueError, 'must be local to its attempt'):
+            finalize(self.root, self.root / 'electric-result.json')
 
     def test_saved_candidate_profile_bound_to_authored_construction(self):
         profiles = {

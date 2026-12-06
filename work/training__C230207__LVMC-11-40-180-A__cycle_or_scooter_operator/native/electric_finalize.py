@@ -57,6 +57,8 @@ def snapshot_finalization_sources(attempt):
     names = ('config.json', 'restriction-context.json', 'measurement-contract.json',
              'acquisition-provenance.json', *SOURCES)
     paths = [required(attempt, name) for name in names]
+    if any(attempt not in path.resolve().parents for path in paths):
+        raise ValueError('Saved electric attempt source must be local to its attempt')
     config = json.loads(paths[0].read_bytes())
     review = config.get('electric_asset_review')
     root_text = config.get('electric_asset_source_root')
@@ -77,13 +79,16 @@ def snapshot_finalization_sources(attempt):
         if resolved_root not in resolved.parents or not path.is_file():
             raise ValueError('Saved electric asset source unavailable during finalization')
         paths.append(path)
-    return {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
+    return {str(path): {'resolved': str(path.resolve()),
+                        'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+            for path in paths}
 
 
 def verify_finalization_sources(snapshot):
     for name, expected in snapshot.items():
         path = Path(name)
-        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+        if (not path.is_file() or str(path.resolve()) != expected['resolved'] or
+                hashlib.sha256(path.read_bytes()).hexdigest() != expected['sha256']):
             raise ValueError('Electric saved source changed during finalization: ' + name)
 
 

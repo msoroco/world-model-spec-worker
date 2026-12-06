@@ -1,0 +1,45 @@
+"""The original electric audit rejects changed sources before accepting pixels."""
+import tempfile
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+import electric_delivery_audit as delivery
+
+
+class ElectricDeliverySnapshotTests(unittest.TestCase):
+    def test_saved_source_change_after_validation_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            names = (*delivery.SOURCES, 'config.json', 'result.json',
+                     'capture-seal.json', 'fremont-original-review.json',
+                     *(name + '.mkv' for name in delivery.VIEWS))
+            for name in names:
+                (root / name).write_bytes(b'original')
+            case = delivery.ASSIGNMENT + '__electric_bicycle_walk_cycle'
+
+            def change_saved_video(_root):
+                (root / 'overview.mkv').write_bytes(b'changed')
+                return {'machine_class': 'electric_bicycle'}
+
+            with patch.object(delivery, 'snapshot_finalization_sources', return_value={}), \
+                    patch.object(delivery, 'validate_electric_recording',
+                                 side_effect=change_saved_video):
+                with self.assertRaisesRegex(ValueError, 'source changed during delivery audit'):
+                    delivery.audit(root, case)
+
+    def test_reviewed_source_symlink_swap_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = root / 'first'
+            second = root / 'second'
+            first.write_bytes(b'same')
+            second.write_bytes(b'same')
+            link = root / 'reviewed'
+            link.symlink_to(first)
+            snapshot = {str(link): {'resolved': str(first.resolve()),
+                                    'sha256': delivery.sha(link)}}
+            link.unlink()
+            link.symlink_to(second)
+            with self.assertRaisesRegex(ValueError, 'source changed during delivery audit'):
+                delivery.verify_delivery_sources(snapshot)

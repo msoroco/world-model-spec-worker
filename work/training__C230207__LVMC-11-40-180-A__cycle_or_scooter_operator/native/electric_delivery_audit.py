@@ -7,7 +7,8 @@ import xml.etree.ElementTree as ET
 
 from delivery_audit import (VIEWS, SOURCES, check_camera_pixels, check_reviewed_behavior_frames,
                             check_sealed_sources, decode, require, sha, source)
-from electric_finalize import validate_electric_recording
+from electric_finalize import (snapshot_finalization_sources,
+                               validate_electric_recording)
 from electric_runner import (selected_behavior_plan, selected_case_identity,
                              validate_camera_plan)
 from geometry import SIGN_NAME
@@ -470,10 +471,33 @@ def check_exact_source_config(config, case, kind, behavior):
     validate_camera_plan(config)
 
 
+def snapshot_delivery_sources(attempt):
+    """Pin the saved recording, reviews, pixels, and reviewed asset sources."""
+    root = Path(attempt).resolve()
+    paths = [Path(name) for name in snapshot_finalization_sources(root)]
+    names = (*SOURCES, 'config.json', 'result.json', 'capture-seal.json',
+             'fremont-original-review.json', *(name + '.mkv' for name in VIEWS))
+    for name in names:
+        source(root, name)
+        paths.append(root / name)
+    return {str(path): {'resolved': str(path.resolve()), 'sha256': sha(path)}
+            for path in paths}
+
+
+def verify_delivery_sources(snapshot):
+    for name, expected in snapshot.items():
+        path = Path(name)
+        if (not path.is_file() or str(path.resolve()) != expected['resolved'] or
+                sha(path) != expected['sha256']):
+            raise ValueError('Original electric source changed during delivery audit: ' + name)
+
+
 def audit(attempt, case):
     kind, behavior = case_identity(case)
     root = Path(attempt).resolve()
+    snapshot = snapshot_delivery_sources(root)
     binding = validate_electric_recording(root)
+    verify_delivery_sources(snapshot)
     require(binding['machine_class'] == kind, 'Exact electric case class differs')
     paths = {name: source(root, name) for name in SOURCES}
     context = json.loads(paths['restriction-context.json'].read_text())
@@ -526,6 +550,7 @@ def audit(attempt, case):
             seal.get('diagnostic_fixture') is False,
             'Sealed original electric Native source missing')
     check_sealed_sources(seal, paths)
+    verify_delivery_sources(snapshot)
     return {'format': 'worker-c230207-electric-source-audit-v1',
             'case_id': case, 'passed': True, 'native_executed': True,
             'checks': ['native_source', 'all_participants', 'device_footprint', 'time_join',

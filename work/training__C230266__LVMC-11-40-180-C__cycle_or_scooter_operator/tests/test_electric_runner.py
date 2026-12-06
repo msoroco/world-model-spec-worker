@@ -22,6 +22,8 @@ from electric_runner import (RiderPolicy, check, execute,
                              post_spawn_pedestrian_actor,
                              pre_capture_source_bound_actors,
                              verify_capture_end,
+                             snapshot_capture_review_sources,
+                             verify_capture_review_sources,
                              camera_specs, configure_camera_blueprint,
                              verify_camera_image,
                              verify_encoded_camera,
@@ -32,6 +34,52 @@ from audio_source import LiveMicrophone, validate_source
 
 
 class ElectricRunnerChecks(unittest.TestCase):
+    def test_capture_pins_all_reviewed_source_identities(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            root = Path(folder)
+            paths = {}
+            for kind in ('electric_bicycle', 'electric_scooter'):
+                paths[kind] = {}
+                for prefix in ('native_asset', 'legal_class', 'device_type',
+                               'motor_power', 'rider_mount', 'registration'):
+                    path = root / (kind + '-' + prefix)
+                    path.write_bytes((kind + prefix).encode())
+                    paths[kind][prefix] = path
+            inventory = {'assets': [
+                {'device_class': kind, **{prefix + '_source': str(paths[kind][prefix])
+                 for prefix in ('native_asset', 'legal_class', 'device_type',
+                                'motor_power', 'rider_mount')}}
+                for kind in paths]}
+            review = {'classes': [
+                {'device_class': kind,
+                 'native_blueprint_registration': {'source': str(paths[kind]['registration'])},
+                 'rider_mount': {'source_path': str(paths[kind]['rider_mount'])}}
+                for kind in paths]}
+            inventory_path = root / 'inventory.json'
+            review_path = root / 'review.json'
+            inventory_path.write_text(json.dumps(inventory))
+            review_path.write_text(json.dumps(review))
+            config = {'electric_source_inventory_path': str(inventory_path),
+                      'electric_source_review_path': str(review_path),
+                      **{prefix + '_source': str(paths['electric_bicycle'][prefix])
+                         for prefix in ('native_asset', 'legal_class', 'device_type',
+                                        'motor_power')}}
+            snapshot = snapshot_capture_review_sources(config)
+            verify_capture_review_sources(snapshot)
+            selected_type = paths['electric_bicycle']['device_type']
+            original = selected_type.read_bytes()
+            selected_type.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'reviewed source changed during capture'):
+                verify_capture_review_sources(snapshot)
+            selected_type.write_bytes(original)
+            registration = paths['electric_scooter']['registration']
+            replacement = root / 'same-byte-registration'
+            replacement.write_bytes(registration.read_bytes())
+            registration.unlink()
+            registration.symlink_to(replacement)
+            with self.assertRaisesRegex(ValueError, 'reviewed source changed during capture'):
+                verify_capture_review_sources(snapshot)
+
     def test_saved_live_microphone_requires_full_pcm_and_local_source(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
             root = Path(folder)
