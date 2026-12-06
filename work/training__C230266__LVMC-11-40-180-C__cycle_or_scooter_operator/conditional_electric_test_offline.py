@@ -48,6 +48,7 @@ class SidewalkOffline(unittest.TestCase):
             pcm = output/'pedestrian-microphone.s16le'
             pcm.write_bytes(b'\x00\x00\x40\x00')
             metadata = {'source_kind':'live_external_microphone',
+                        'device':'synthetic_cpu_microphone','pedestrian_id':72,
                         'pcm_path':pcm.name,'sample_rate_hz':8000,'channels':1,
                         'pcm_sha256':hashlib.sha256(pcm.read_bytes()).hexdigest(),
                         'pcm_bytes':4,'start_monotonic_ns':1,
@@ -55,8 +56,10 @@ class SidewalkOffline(unittest.TestCase):
                         'device_placement_verified':False}
             (output/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
             (output/'pedestrian-microphone-frames.jsonl').write_text(
-                json.dumps({'video_frame':0,'native_frame':100,'monotonic_ns':3})+'\n'+
-                json.dumps({'video_frame':1,'native_frame':101,'monotonic_ns':4})+'\n')
+                json.dumps({'video_frame':0,'native_frame':100,'monotonic_ns':3,
+                            'pedestrian_id':72})+'\n'+
+                json.dumps({'video_frame':1,'native_frame':101,'monotonic_ns':4,
+                            'pedestrian_id':72})+'\n')
             self.assertEqual(validate_source(output,expected_frames=2)['frames'],2)
             pcm.write_bytes(b'\x00\x00\x41\x00')
             with self.assertRaisesRegex(ValueError,'bytes changed'):

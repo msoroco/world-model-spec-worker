@@ -62,10 +62,23 @@ def source_snapshot(paths):
 
 def source_identity_snapshot(paths):
     """Pin source targets and file identities through comparison."""
+    fields = ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
     return {str(path): {'resolved': str(Path(path).resolve()),
-                        'device': Path(path).stat().st_dev,
-                        'inode': Path(path).stat().st_ino}
+                        'entry': {field: getattr(Path(path).lstat(), field)
+                                  for field in fields},
+                        'file': {field: getattr(Path(path).stat(), field)
+                                 for field in fields}}
             for path in paths}
+
+
+def snapshot_sources_with_identity(paths):
+    """Pin source identity across the hash read, including same-byte replacement."""
+    before = source_identity_snapshot(paths)
+    hashes = source_snapshot(paths)
+    after = source_identity_snapshot(paths)
+    if before != after:
+        raise ValueError('Original comparison saved source changed during binding')
+    return hashes, after
 
 
 def verify_source_snapshot(item):
@@ -74,9 +87,7 @@ def verify_source_snapshot(item):
             raise ValueError('Original comparison saved source changed during audit: ' + name)
     for name, expected in item.get('source_identity_snapshot', {}).items():
         path = Path(name)
-        if (not path.is_file() or str(path.resolve()) != expected['resolved'] or
-                path.stat().st_dev != expected['device'] or
-                path.stat().st_ino != expected['inode']):
+        if not path.is_file() or source_identity_snapshot((path,))[name] != expected:
             raise ValueError('Original comparison saved source identity changed during audit: ' + name)
 
 
@@ -337,8 +348,7 @@ def load(attempt, review_path, receipt_path, case, electric=False):
     if not electric:
         stable_paths.extend((source(attempt, 'construction.json'),
                              source(attempt, 'capture-seal.json')))
-    snapshot = source_snapshot(stable_paths)
-    identities = source_identity_snapshot(stable_paths)
+    snapshot, identities = snapshot_sources_with_identity(stable_paths)
     actors = rows(paths['actors'])
     check_source_rows(actors, rows(paths['cameras']), rows(paths['video_frames']),
                       rows(paths['microphone_frames']))

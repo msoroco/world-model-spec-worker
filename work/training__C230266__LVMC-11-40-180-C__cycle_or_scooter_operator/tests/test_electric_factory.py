@@ -101,6 +101,20 @@ class ConditionalFactoryChecks(unittest.TestCase):
                         build(inventory)
             finally:
                 source.write_bytes(original_source)
+            calls = 0
+            def replace_asset_during_build(config):
+                nonlocal calls
+                original_check(config)
+                calls += 1
+                if calls == 6:
+                    replacement = folder / 'identical-asset-replacement.uasset'
+                    replacement.write_bytes(source.read_bytes())
+                    replacement.replace(source)
+            with mock.patch.object(electric_runner, 'check',
+                                   side_effect=replace_asset_during_build):
+                with self.assertRaisesRegex(ValueError,
+                                            'Electric construction source changed during build'):
+                    build(inventory)
             original_inventory = inventory.read_bytes()
             calls = 0
             def change_inventory_during_build(config):
@@ -143,6 +157,15 @@ class ConditionalFactoryChecks(unittest.TestCase):
                 self.assertFalse(changed_bundle.exists())
             finally:
                 source.write_bytes(original_source)
+            result = build(inventory)
+            replacement = folder / 'identical-bundle-replacement.uasset'
+            replacement.write_bytes(source.read_bytes())
+            replacement.replace(source)
+            same_byte_bundle = folder / 'same-byte-inline-bundles'
+            with self.assertRaisesRegex(ValueError, 'during bundle write'):
+                write_inline_bundles(result, same_byte_bundle)
+            self.assertFalse(same_byte_bundle.exists())
+            result = build(inventory)
             manifest = write_inline_bundles(result, folder / 'inline-bundles')
             inline = json.loads(manifest.read_text())
             self.assertFalse(inline['delivery_ready'])

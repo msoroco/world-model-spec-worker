@@ -683,6 +683,26 @@ def validate(attempt, case, review_name):
             'original_rider_signal_playback': playback}
 
 
+def electric_source_identity(path):
+    """Read one source while pinning its path entry and underlying file."""
+    path = Path(path)
+    if not path.is_file():
+        raise ValueError('Original electric source changed during delivery audit: ' + str(path))
+    resolved = str(path.resolve())
+    fields = ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
+    before_link, before_file = path.lstat(), path.stat()
+    digest = sha(path)
+    after_link, after_file = path.lstat(), path.stat()
+    if (str(path.resolve()) != resolved or
+            any(getattr(before_link, field) != getattr(after_link, field) or
+                getattr(before_file, field) != getattr(after_file, field)
+                for field in fields)):
+        raise ValueError('Original electric source changed during delivery audit: ' + str(path))
+    return {'resolved': resolved, 'sha256': digest,
+            'link': {field: getattr(after_link, field) for field in fields},
+            'file': {field: getattr(after_file, field) for field in fields}}
+
+
 def snapshot_electric_sources(attempt, review_name):
     """Pin the saved and reviewed electric bytes consumed by this audit."""
     attempt = Path(attempt).resolve()
@@ -720,15 +740,13 @@ def snapshot_electric_sources(attempt, review_name):
         if not isinstance(value, str) or not Path(value).is_file():
             raise ValueError('Original electric Native registration source missing')
         paths.append(Path(value))
-    return {str(path): {'resolved': str(path.resolve()), 'sha256': sha(path)}
-            for path in paths}
+    return {str(path): electric_source_identity(path) for path in paths}
 
 
 def verify_electric_source_snapshot(snapshot):
     for name, expected in snapshot.items():
         path = Path(name)
-        if (not path.is_file() or str(path.resolve()) != expected['resolved'] or
-                sha(path) != expected['sha256']):
+        if electric_source_identity(path) != expected:
             raise ValueError('Original electric source changed during delivery audit: ' + name)
 
 

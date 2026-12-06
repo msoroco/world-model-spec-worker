@@ -38,6 +38,26 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def source_identity(path):
+    """Pin a construction source's path entry and file through its hash read."""
+    path = Path(path)
+    if not path.is_file():
+        raise ValueError('Electric construction source missing: ' + str(path))
+    fields = ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
+    resolved = str(path.resolve())
+    before_link, before_file = path.lstat(), path.stat()
+    digest = sha(path)
+    after_link, after_file = path.lstat(), path.stat()
+    if (str(path.resolve()) != resolved or
+            any(getattr(before_link, field) != getattr(after_link, field) or
+                getattr(before_file, field) != getattr(after_file, field)
+                for field in fields)):
+        raise ValueError('Electric construction source changed during read: ' + str(path))
+    return {'resolved': resolved, 'sha256': digest,
+            'entry': {field: getattr(after_link, field) for field in fields},
+            'file': {field: getattr(after_file, field) for field in fields}}
+
+
 def construction_source_snapshot(inventory_path, review_path, assets):
     paths = {Path(inventory_path), HERE / 'electric-alternative-plan.json',
              HERE / 'config.json', HERE / 'measurement-contract.json',
@@ -52,23 +72,25 @@ def construction_source_snapshot(inventory_path, review_path, assets):
             paths.add(Path(asset[prefix + '_source']))
         if review_path is not None:
             paths.add(Path(asset['rider_mount_source']))
-    return {str(path): sha(path) for path in paths}
+    return {str(path): source_identity(path) for path in paths}
 
 
 def verify_construction_sources(snapshot, phase='build'):
     for name, expected in snapshot.items():
-        if sha(Path(name)) != expected:
+        if source_identity(Path(name)) != expected:
             raise ValueError('Electric construction source changed during ' + phase + ': ' + name)
 
 
 def build(inventory_path, review_path=None):
+    inventory_identity = source_identity(inventory_path)
     inventory_bytes = Path(inventory_path).read_bytes()
+    if source_identity(inventory_path) != inventory_identity:
+        raise ValueError('Electric construction source changed during inventory read')
     inventory = json.loads(inventory_bytes)
-    initial_sources = {str(Path(inventory_path)):
-                       hashlib.sha256(inventory_bytes).hexdigest()}
+    initial_sources = {str(Path(inventory_path)): inventory_identity}
     reviewed = None
     if review_path is not None:
-        initial_sources[str(Path(review_path))] = sha(Path(review_path))
+        initial_sources[str(Path(review_path))] = source_identity(review_path)
         from electric_selection_gate import validate
         reviewed = validate(inventory_path, review_path)
     assets = inventory.get('assets', [])
@@ -79,7 +101,9 @@ def build(inventory_path, review_path=None):
     if set(by_class) != set(REQUIRED):
         raise ValueError('Exactly one source-bound asset per electric class required')
     source_snapshot = construction_source_snapshot(inventory_path, review_path, assets)
-    source_snapshot.update(initial_sources)
+    for name, expected in initial_sources.items():
+        if source_snapshot[name] != expected:
+            raise ValueError('Electric construction source changed during build: ' + name)
     verify_construction_sources(source_snapshot)
     plan = json.loads((HERE / 'electric-alternative-plan.json').read_text())
     baseline = json.loads((HERE / 'config.json').read_text())

@@ -71,6 +71,15 @@ class ElectricDeliverySnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'source changed during delivery audit'):
             electric_audit.verify_electric_source_snapshot(snapshot)
 
+    def test_snapshot_rejects_identical_byte_atomic_replacement(self):
+        snapshot = electric_audit.snapshot_electric_sources(self.attempt, self.args.review)
+        asset = self.assets / 'electric_bicycle-rider_mount.txt'
+        replacement = self.assets / 'replacement.txt'
+        replacement.write_bytes(asset.read_bytes())
+        replacement.replace(asset)
+        with self.assertRaisesRegex(ValueError, 'source changed during delivery audit'):
+            electric_audit.verify_electric_source_snapshot(snapshot)
+
     def test_audit_rechecks_after_validation_and_media(self):
         result = self.attempt / 'result.json'
         result.write_text(json.dumps({'measured_values': {}}) + '\n')

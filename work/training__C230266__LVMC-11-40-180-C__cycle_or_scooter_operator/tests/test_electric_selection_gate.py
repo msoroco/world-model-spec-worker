@@ -106,6 +106,7 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                         self.assertFalse(destination.exists())
                     finally:
                         source.write_bytes(original)
+            bundled = build(inventory, review_path)
             mount_source = Path(assets[0]['rider_mount_source'])
             original_mount = mount_source.read_bytes()
             original_inline_bundle = factory.inline_bundle

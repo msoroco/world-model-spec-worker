@@ -226,11 +226,22 @@ class ElectricComparisonChecks(unittest.TestCase):
             def changed_during_binding(paths):
                 asset.write_bytes(b'changed during binding')
                 return source_snapshot(paths)
-            with patch('electric_original_comparison_audit.source_snapshot',
+            with patch('original_comparison_audit.source_snapshot',
                        side_effect=changed_during_binding), self.assertRaisesRegex(
                            ValueError, 'source changed during binding'):
                 bind_electric(attempt, {**item, 'source_snapshot': {}})
             asset.write_bytes(b'synthetic only')
+            def replace_during_binding(paths):
+                hashes = source_snapshot(paths)
+                replacement = Path(other_folder) / 'same-byte-replacement.txt'
+                replacement.write_bytes(asset.read_bytes())
+                replacement.replace(asset)
+                return hashes
+            with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as other_folder:
+                with patch('original_comparison_audit.source_snapshot',
+                           side_effect=replace_during_binding), self.assertRaisesRegex(
+                               ValueError, 'source changed during binding'):
+                    bind_electric(attempt, {**item, 'source_snapshot': {}})
             no_signal = {**measured, 'first_microphone_pulse_video_frame_approx': None}
             no_signal_receipt = {**receipt, 'electric_source_binding': {
                 **receipt['electric_source_binding'], 'observed_microphone_pulse_frame': None}}
