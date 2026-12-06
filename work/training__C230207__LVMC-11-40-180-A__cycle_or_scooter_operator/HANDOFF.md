@@ -1,3 +1,11 @@
+## 2026-12-05 C230207 final report source recheck
+
+Saved electric finalization now rechecks source identity and bytes after its final report write, removing derived output on a late source change. A source-shaped test changes the asset at that last check and verifies report cleanup. All 111 Native tests, 12 owner tests, 12 saved fallback candidates, six comparison pairs, conditional scaffolds, CPU preflight and scoped static `--complete` pass. Exact scoped strict exits 1 because this assignment remains partial. Original reviewed electric assets, Native captures and independent physical review remain unfinished; no original physical or legal acceptance is claimed. Proof `electric-finalization-final-write-proof.json` SHA-256 855ff4b500609898b0c4657de8a1597a50ce9c0e0fb4431e94319da623fb0127.
+
+## 2026-12-05 C230207 saved electric attempt-local inputs
+
+The saved electric finalizer now requires config, context, measurement contract, provenance, poses, frame map, road and trace to resolve inside the same attempt. A source-shaped test rejects a pose symlink to another attempt. All 110 Native tests, four synthetic saved finalizations, 12 saved fallback checks, CPU preflight and scoped static `--complete` pass. Exact scoped strict exits 1 because the assignment remains partial. Original reviewed electric assets, Native captures and independent physical reviews remain unfinished; no original physical or legal acceptance is claimed. Proof `electric-saved-attempt-local-proof.json` SHA-256 2f53d016a524e413a17252e5670e72b9b59bcfe4eaadc7b225f3991e058c0a5c.
+
 ## 2026-12-05 C230207 reviewed source identity during finalization
 
 The saved electric finalizer now pins the resolved target and SHA-256 of each source through validation and measurement. A reviewed asset symlink changed to a different file with identical bytes is rejected. All 109 Native tests, four synthetic saved finalizations, 12 saved fallback checks, runtime CPU preflight and scoped static `--complete` pass. Exact scoped strict exits 1 because the assignment remains partial. Original reviewed electric assets, Native captures and independent physical reviews remain unfinished; no original physical or legal acceptance is claimed. Proof `electric-finalization-source-identity-proof.json` SHA-256 e5cbc65c42f6ea38fa38730ad49212fd7bde58774ac37140416819004550b5ae.

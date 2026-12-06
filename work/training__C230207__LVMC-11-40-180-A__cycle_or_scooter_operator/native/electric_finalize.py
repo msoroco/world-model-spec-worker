@@ -275,7 +275,10 @@ def finalize(attempt, output):
     report = finalize_sidewalk(attempt, output)
     try:
         verify_finalization_sources(sources)
-    except ValueError:
+        report['electric_asset_binding'] = binding
+        Path(output).write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
+        verify_finalization_sources(sources)
+    except Exception:
         # The sidewalk finalizer may already have written these derived files.
         Path(output).unlink(missing_ok=True)
         (Path(attempt) / 'result.json').unlink(missing_ok=True)
@@ -283,8 +286,6 @@ def finalize(attempt, output):
         if observations.is_dir() and not observations.is_symlink():
             shutil.rmtree(observations)
         raise
-    report['electric_asset_binding'] = binding
-    Path(output).write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
     return report
 
 

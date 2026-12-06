@@ -97,6 +97,7 @@ class ElectricFinalizeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'source changed during finalization'):
                 finalize(self.root, output)
         self.assertFalse(output.exists())
+
         self.assertFalse((self.root / 'result.json').exists())
         self.assertFalse((self.root / 'recorded-observations').exists())
 
@@ -130,6 +131,29 @@ class ElectricFinalizeTests(unittest.TestCase):
         with patch('electric_finalize.finalize_sidewalk', side_effect=switch_to_same_bytes):
             with self.assertRaisesRegex(ValueError, 'source changed during finalization'):
                 finalize(self.root, output)
+        self.assertFalse(output.exists())
+
+    def test_late_source_change_removes_written_report(self):
+        self.write_finalization_sources()
+        output = self.root / 'electric-result.json'
+        from electric_finalize import verify_finalization_sources
+
+        checks = 0
+
+        def change_on_final_check(snapshot):
+            nonlocal checks
+            checks += 1
+            if checks == 3:
+                (self.root / 'asset-source.txt').write_text('Changed after final report write.\n')
+            return verify_finalization_sources(snapshot)
+
+        with patch('electric_finalize.verify_finalization_sources',
+                   side_effect=change_on_final_check), \
+                patch('electric_finalize.finalize_sidewalk',
+                      return_value={'case_id': 'fixture'}):
+            with self.assertRaisesRegex(ValueError, 'source changed during finalization'):
+                finalize(self.root, output)
+        self.assertEqual(checks, 3)
         self.assertFalse(output.exists())
 
     def test_positive_original_actor_and_source_join(self):

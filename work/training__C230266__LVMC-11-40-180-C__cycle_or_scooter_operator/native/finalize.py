@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import math
 import struct
+import shutil
 
 from measure_sidewalk import measure
 from audio_source import load_pcm
@@ -15,13 +16,67 @@ SOURCES=('sidewalk-actors.jsonl','video_frames.jsonl','camera-frames.jsonl',
 
 
 def required(root,name):
-    path=Path(root)/name
-    if not path.is_file():raise ValueError('Missing required source: '+name)
+    root=Path(root).resolve()
+    path=root/name
+    if not path.is_file() or root not in path.resolve().parents:
+        raise ValueError('Missing required source: '+name+' (attempt-local)')
     return path
 
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def snapshot_finalization_sources(attempt, config):
+    """Pin saved inputs and the full reviewed electric source set."""
+    attempt=Path(attempt).resolve()
+    names=('config.json','measurement-contract.json',*SOURCES)
+    metadata=json.loads(required(attempt,'pedestrian-microphone.json').read_bytes())
+    names+=('electric-device-evidence.json',) if config.get('device_class') in (
+        'electric_bicycle','electric_scooter') else ()
+    paths=[required(attempt,name) for name in (*names,metadata['pcm_path'])]
+    for name in ('acquisition-provenance.json','capture-seal.json','trace.jsonl'):
+        if (attempt/name).exists():paths.append(required(attempt,name))
+    if config.get('device_class') in ('electric_bicycle','electric_scooter'):
+        for prefix in ('native_asset','legal_class','device_type','motor_power'):
+            path=Path(config[prefix+'_source'])
+            if not path.is_file():raise ValueError('Electric reviewed source missing: '+prefix)
+            paths.append(path)
+        inventory_name=config.get('electric_source_inventory_path')
+        review_name=config.get('electric_source_review_path')
+        if bool(inventory_name)!=bool(review_name):
+            raise ValueError('Electric reviewed source inventory/review pair missing')
+        if inventory_name:
+            inventory_path=Path(inventory_name)
+            review_path=Path(review_name)
+            if not inventory_path.is_file() or not review_path.is_file():
+                raise ValueError('Electric reviewed source inventory/review missing')
+            inventory=json.loads(inventory_path.read_bytes())
+            review=json.loads(review_path.read_bytes())
+            paths.extend((inventory_path,review_path))
+            for asset in inventory['assets']:
+                for prefix in ('native_asset','legal_class','device_type',
+                               'motor_power','rider_mount'):
+                    paths.append(Path(asset[prefix+'_source']))
+            for row in review['classes']:
+                paths.append(Path(row['native_blueprint_registration']['source']))
+                paths.append(Path(row['rider_mount']['source_path']))
+            if not all(path.is_file() for path in paths):
+                raise ValueError('Electric reviewed finalization source missing')
+    return {str(path):{'resolved':str(path.resolve()),'sha256':sha(path)}
+            for path in paths}
+
+
+def verify_finalization_sources(snapshot, cleanup=()):
+    for name,expected in snapshot.items():
+        path=Path(name)
+        if (not path.is_file() or str(path.resolve())!=expected['resolved'] or
+                sha(path)!=expected['sha256']):
+            for derived in cleanup:
+                derived=Path(derived)
+                if derived.is_dir() and not derived.is_symlink():shutil.rmtree(derived)
+                else:derived.unlink(missing_ok=True)
+            raise ValueError('Saved sidewalk source changed during finalization: '+name)
 
 
 def validate_electric_sources(attempt, config):
@@ -129,14 +184,20 @@ def finalize(attempt,output):
     if output.exists() or (attempt/'result.json').exists():
         raise ValueError('Use fresh recorded-only analysis output')
     config=json.loads(required(attempt,'config.json').read_text())
+    sources=snapshot_finalization_sources(attempt,config)
     if (config['cell_id'],config['law_id'],config['actor'])!= (
             'C230266','LVMC-11-40-180-C','cycle_or_scooter_operator'):
         raise ValueError('Frozen sidewalk assignment identity changed')
     electric = validate_electric_sources(attempt, config) if config.get('device_class') in (
         'electric_bicycle', 'electric_scooter') else None
+    verify_finalization_sources(sources)
     for name in SOURCES:required(attempt,name)
     observed=measure(attempt)
+    verify_finalization_sources(sources)
+    observations=attempt/('saved-observations' if
+        (attempt/'recorded-observations').exists() else 'recorded-observations')
     stream_paths=observation_streams(attempt,config)
+    verify_finalization_sources(sources,(observations,))
     source_hashes={name:sha(required(attempt,name)) for name in SOURCES}
     if electric is not None:
         source_hashes['electric-device-evidence.json'] = sha(required(attempt, 'electric-device-evidence.json'))
@@ -196,6 +257,7 @@ def finalize(attempt,output):
     if electric is not None:
         result['electric_device_evidence'] = electric
     write_result(attempt,result)
+    verify_finalization_sources(sources,(observations,attempt/'result.json'))
     report={'format':'c230266-sidewalk-source-analysis-v1',
             'case_id':config['case_id'],'analysis_complete':True,
             'measurements':measurements,'source_hashes':source_hashes,
@@ -204,6 +266,7 @@ def finalize(attempt,output):
     if electric is not None:
         report['electric_device_evidence'] = electric
     output.write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
+    verify_finalization_sources(sources,(observations,attempt/'result.json',output))
     return report
 
 

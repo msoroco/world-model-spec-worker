@@ -9,10 +9,84 @@ import unittest
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE / 'native'))
-from finalize import validate_electric_sources
+from finalize import (SOURCES, required, snapshot_finalization_sources,
+                      validate_electric_sources, verify_finalization_sources)
 
 
 class ElectricSavedSourceChecks(unittest.TestCase):
+    def test_saved_finalization_pins_both_reviewed_classes(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            attempt = Path(folder)
+            for name in ('config.json', 'measurement-contract.json', *SOURCES,
+                         'electric-device-evidence.json'):
+                (attempt / name).write_bytes(b'fixture')
+            (attempt / 'pedestrian-microphone.json').write_text(
+                json.dumps({'pcm_path': 'pedestrian-microphone.s16le'}))
+            (attempt / 'pedestrian-microphone.s16le').write_bytes(b'pcm')
+            config = {'device_class': 'electric_bicycle'}
+            assets = []
+            classes = []
+            for kind in ('electric_bicycle', 'electric_scooter'):
+                asset = {}
+                for prefix in ('native_asset', 'legal_class', 'device_type',
+                               'motor_power', 'rider_mount'):
+                    path = attempt / (kind + '-' + prefix + '.json')
+                    path.write_text(kind + ' ' + prefix)
+                    asset[prefix + '_source'] = str(path)
+                    if kind == config['device_class'] and prefix != 'rider_mount':
+                        config[prefix + '_source'] = str(path)
+                assets.append(asset)
+                registration = attempt / (kind + '-registration.json')
+                registration.write_text(kind + ' registration')
+                classes.append({'native_blueprint_registration': {'source': str(registration)},
+                                'rider_mount': {'source_path': asset['rider_mount_source']}})
+            inventory = attempt / 'inventory.json'
+            review = attempt / 'review.json'
+            inventory.write_text(json.dumps({'assets': assets}))
+            review.write_text(json.dumps({'classes': classes}))
+            config['electric_source_inventory_path'] = str(inventory)
+            config['electric_source_review_path'] = str(review)
+            snapshot = snapshot_finalization_sources(attempt, config)
+            verify_finalization_sources(snapshot)
+            other_registration = attempt / 'other-registration.json'
+            other_registration.write_bytes((attempt / 'electric_scooter-registration.json').read_bytes())
+            (attempt / 'electric_scooter-registration.json').unlink()
+            (attempt / 'electric_scooter-registration.json').symlink_to(other_registration)
+            with self.assertRaisesRegex(ValueError, 'source changed during finalization'):
+                verify_finalization_sources(snapshot)
+
+    def test_saved_finalization_pins_inputs_and_removes_derived_on_change(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            attempt = Path(folder)
+            for name in ('config.json', 'measurement-contract.json', *SOURCES):
+                (attempt / name).write_bytes(b'fixture')
+            (attempt / 'pedestrian-microphone.json').write_text(
+                json.dumps({'pcm_path': 'pedestrian-microphone.s16le'}))
+            (attempt / 'pedestrian-microphone.s16le').write_bytes(b'pcm')
+            snapshot = snapshot_finalization_sources(attempt, {'device_class': 'bicycle'})
+            verify_finalization_sources(snapshot)
+            observations = attempt / 'recorded-observations'
+            observations.mkdir()
+            (observations / 'derived.jsonl').write_text('derived')
+            (attempt / 'result.json').write_text('derived')
+            (attempt / 'road.xodr').write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'source changed during finalization'):
+                verify_finalization_sources(snapshot,
+                                            (observations, attempt / 'result.json'))
+            self.assertFalse(observations.exists())
+            self.assertFalse((attempt / 'result.json').exists())
+
+    def test_saved_finalization_rejects_cross_attempt_source_link(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            root = Path(folder)
+            attempt = root / 'attempt'
+            attempt.mkdir()
+            external = root / 'other-poses.jsonl'
+            external.write_bytes(b'other attempt')
+            (attempt / 'sidewalk-actors.jsonl').symlink_to(external)
+            with self.assertRaisesRegex(ValueError, 'attempt-local'):
+                required(attempt, 'sidewalk-actors.jsonl')
+
     def test_exact_type_power_and_actor_binding(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
             attempt = Path(folder)
