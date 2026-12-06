@@ -1,5 +1,6 @@
 """Reviewed electric pair requires two independently accepted original attempts."""
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -59,7 +60,8 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
         comparison = {'diagnostic_fixture': False,
                       'fixed_reviewed_asset_blueprint_id': 'vehicle.reviewed.' + kind,
                       'fixed_review_sha256': 'a' * 64,
-                      'fixed_review_source_sha256': {'asset.uasset': 'f' * 64}}
+                      'fixed_review_source_sha256': {'asset.uasset': 'f' * 64},
+                      'input_source_sha256': [{}, {}]}
         cases = [PACKAGE.name + '__' + kind + '_' + behavior
                  for behavior in ('walk_cycle', 'mounted_sidewalk')]
         def receipt(case):
@@ -96,6 +98,19 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                 self.assertEqual(len(result['camera_pixel_binding']), 2)
                 self.assertEqual(individual.call_count, 2)
                 self.assertFalse(result['legal_verdict_claimed'])
+                with tempfile.TemporaryDirectory(dir=PACKAGE.parents[1] / '.runtime-work') as folder:
+                    saved = Path(folder) / 'saved-config.json'
+                    saved.write_text('{"case":"original"}\n')
+                    checked = {**comparison, 'input_source_sha256': [
+                        {str(saved): hashlib.sha256(saved.read_bytes()).hexdigest()}, {}]}
+                    calls = iter(receipts)
+                    def changed_during_delivery(_attempt, _case):
+                        saved.write_text('{"case":"changed"}\n')
+                        return next(calls)
+                    with patch.object(MODULE, 'audit', return_value=checked), patch.object(
+                            MODULE, 'electric_delivery_audit', side_effect=changed_during_delivery):
+                        with self.assertRaisesRegex(ValueError, 'saved source changed during audit'):
+                            MODULE.audit_reviewed('walk', 'ride', kind)
                 with patch.object(MODULE, 'audit', return_value={
                         **comparison, 'diagnostic_fixture': True}), patch.object(
                         MODULE, 'electric_delivery_audit') as individual:

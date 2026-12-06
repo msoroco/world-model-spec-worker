@@ -5,12 +5,14 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE))
 from electric_original_comparison_audit import (
     AID, PAIRS, bind_electric, compare, receipt_from_loaded_source)
+from original_comparison_audit import source_snapshot, verify_source_snapshot
 
 
 class ElectricComparisonChecks(unittest.TestCase):
@@ -145,6 +147,15 @@ class ElectricComparisonChecks(unittest.TestCase):
                 wrapped = [dict(row) for row in b['actors']]
                 wrapped[20]['rider_yaw_deg'] = 359.0
                 self.assertTrue(compare(pair, a, {**b, 'actors': wrapped})['passed'])
+                with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+                    saved_source = Path(folder) / 'electric-source.json'
+                    saved_source.write_text('{"source":"original"}\n')
+                    a['source_snapshot'] = source_snapshot((saved_source,))
+                    b['source_snapshot'] = source_snapshot((saved_source,))
+                    self.assertTrue(compare(pair, a, b)['passed'])
+                    saved_source.write_text('{"source":"changed"}\n')
+                    with self.assertRaisesRegex(ValueError, 'saved source changed during audit'):
+                        compare(pair, a, b)
 
     def test_electric_binding_rejects_stale_actor_and_source(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
@@ -205,6 +216,21 @@ class ElectricComparisonChecks(unittest.TestCase):
                     'review': review, 'review_name': 'review.json',
                     'delivery_receipt': receipt}
             self.assertEqual(bind_electric(attempt, item), item['review']['electric_device_evidence_sha256'])
+            self.assertEqual(set(item['source_snapshot']),
+                             {str(asset), str(path), str(playback_path), str(review_path)})
+            verify_source_snapshot(item)
+            asset.write_bytes(b'changed synthetic asset')
+            with self.assertRaisesRegex(ValueError, 'saved source changed during audit'):
+                verify_source_snapshot(item)
+            asset.write_bytes(b'synthetic only')
+            def changed_during_binding(paths):
+                asset.write_bytes(b'changed during binding')
+                return source_snapshot(paths)
+            with patch('electric_original_comparison_audit.source_snapshot',
+                       side_effect=changed_during_binding), self.assertRaisesRegex(
+                           ValueError, 'source changed during binding'):
+                bind_electric(attempt, {**item, 'source_snapshot': {}})
+            asset.write_bytes(b'synthetic only')
             no_signal = {**measured, 'first_microphone_pulse_video_frame_approx': None}
             no_signal_receipt = {**receipt, 'electric_source_binding': {
                 **receipt['electric_source_binding'], 'observed_microphone_pulse_frame': None}}

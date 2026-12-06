@@ -2,6 +2,7 @@
 import importlib.util
 import json
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 
@@ -15,7 +16,8 @@ def load(name, path):
 
 def main():
     fixture = load('electric_fixture_proof', 'prove-electric-finalize.py').fixture
-    audit = load('electric_comparison_audit', 'electric-comparison-audit.py').audit
+    module = load('electric_comparison_audit', 'electric-comparison-audit.py')
+    audit = module.audit
     reports = []
     for kind in ('electric_bicycle', 'electric_scooter'):
         walk, _ = fixture(kind, 'walk_cycle')
@@ -108,6 +110,27 @@ def main():
         assert 'asset source changed' in str(error), str(error)
     else:
         raise AssertionError('Stale comparison asset source accepted')
+    walk, _ = fixture('electric_bicycle', 'walk_cycle')
+    ride, _ = fixture('electric_bicycle', 'mounted_sidewalk')
+    ordinary = module.ordinary_pre_audit
+    def change_after_comparison_read():
+        preaudit = ordinary()
+        def changed(walk_sources, ride_sources):
+            report = preaudit(walk_sources, ride_sources)
+            config_path = ride / 'config.json'
+            config = json.loads(config_path.read_text())
+            config['duration_s'] = 31
+            config_path.write_text(json.dumps(config) + '\n')
+            return report
+        return changed
+    with mock.patch.object(module, 'ordinary_pre_audit',
+                           side_effect=change_after_comparison_read):
+        try:
+            audit(walk, ride, 'electric_bicycle')
+        except ValueError as error:
+            assert 'saved source changed during audit' in str(error), str(error)
+        else:
+            raise AssertionError('Electric comparison accepted changed saved config')
     return {'passed': True, 'fixture_kind': 'synthetic_native_sample',
             'comparison_ids': reports, 'negative_cross_class': True,
             'negative_changed_fixed_sign': True,
@@ -117,6 +140,7 @@ def main():
             'negative_matched_wrong_scope': True,
             'negative_matched_wrong_camera_plan': True,
             'negative_stale_asset_source': True,
+            'negative_source_changed_after_comparison_read': True,
             'physical_acceptance_claimed': False}
 
 

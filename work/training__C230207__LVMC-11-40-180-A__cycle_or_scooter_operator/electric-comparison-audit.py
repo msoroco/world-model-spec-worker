@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import os
 from pathlib import Path
 import sys
 
@@ -37,6 +38,38 @@ def attempt_source(root, name):
     return resolved
 
 
+def snapshot_attempt(root):
+    """Pin the original bytes consumed by the electric comparison."""
+    names = ('config.json', 'restriction-context.json', 'acquisition-provenance.json',
+             'bicycle-poses.jsonl', 'video_frames.jsonl')
+    paths = [attempt_source(root, name) for name in names]
+    road = Path(root) / 'road.xodr'
+    if road.exists():
+        paths.append(attempt_source(root, 'road.xodr'))
+    config = json.loads(paths[0].read_text())
+    review = config.get('electric_asset_review')
+    root_text = config.get('electric_asset_source_root') or os.environ.get(
+        'CARLA_ELECTRIC_ASSET_SOURCE_ROOT')
+    if isinstance(review, dict) and isinstance(root_text, str):
+        asset_root = Path(root_text).resolve()
+        for ref in review.get('source_refs', []):
+            relative = ref.get('path') if isinstance(ref, dict) else None
+            if not isinstance(relative, str) or not relative:
+                raise ValueError('Electric comparison asset source path missing')
+            path = (asset_root / relative).resolve()
+            if asset_root not in path.parents or not path.is_file():
+                raise ValueError('Electric comparison asset source unavailable')
+            paths.append(path)
+    return {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
+
+
+def verify_attempt_snapshot(snapshot):
+    for name, expected in snapshot.items():
+        path = Path(name)
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+            raise ValueError('Electric comparison saved source changed during audit: ' + name)
+
+
 def fixed_operator_approach(walk_attempt, ride_attempt):
     approaches = []
     for root in (walk_attempt, ride_attempt):
@@ -67,6 +100,7 @@ def audit(walk_attempt, ride_attempt, machine_class):
     walk_attempt, ride_attempt = Path(walk_attempt).resolve(), Path(ride_attempt).resolve()
     if walk_attempt == ride_attempt:
         raise ValueError('Electric comparison requires independent attempts')
+    input_snapshots = [snapshot_attempt(root) for root in (walk_attempt, ride_attempt)]
     walk_binding = validate_electric_recording(walk_attempt)
     ride_binding = validate_electric_recording(ride_attempt)
     if walk_binding['machine_class'] != machine_class or ride_binding['machine_class'] != machine_class:
@@ -120,6 +154,8 @@ def audit(walk_attempt, ride_attempt, machine_class):
      operator_lateral_drift) = fixed_operator_approach(
         walk_attempt, ride_attempt)
     ordinary = ordinary_pre_audit()(sources(walk_attempt), sources(ride_attempt))
+    for snapshot in input_snapshots:
+        verify_attempt_snapshot(snapshot)
     return {**ordinary, 'format': 'worker-electric-comparison-source-preaudit-v1',
             'preaudit_only': True,
             'machine_class': machine_class,
@@ -136,6 +172,7 @@ def audit(walk_attempt, ride_attempt, machine_class):
             'original_walking_lateral_offset_max_drift_m': operator_lateral_drift,
             'exact_authored_case_plan_checked': True,
             'diagnostic_fixture': provenance[0]['diagnostic_fixture'],
+            'input_source_sha256': input_snapshots,
             'physical_acceptance_claimed': False,
             'legal_verdict_claimed': False}
 
@@ -184,6 +221,8 @@ def audit_reviewed(walk_attempt, ride_attempt, machine_class):
         receipts.append(receipt)
     if receipts[0].get('candidate_source') != receipts[1].get('candidate_source'):
         raise ValueError('Reviewed electric comparison fixed candidate differs')
+    for snapshot in comparison['input_source_sha256']:
+        verify_attempt_snapshot(snapshot)
     return {'format': 'worker-c230207-reviewed-electric-comparison-v1',
             'passed': True, 'preaudit_only': False, 'native_executed': True,
             'case_ids': [row['case_id'] for row in receipts],

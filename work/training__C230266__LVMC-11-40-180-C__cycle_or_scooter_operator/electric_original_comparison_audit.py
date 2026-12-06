@@ -11,7 +11,8 @@ import re
 from pathlib import Path
 
 from delivery_audit import source as attempt_source
-from original_comparison_audit import load, sha, verify_source_snapshot, verify_sustained_yield_pause
+from original_comparison_audit import (load, sha, source_snapshot,
+                                       verify_source_snapshot, verify_sustained_yield_pause)
 
 ROOT = Path(__file__).resolve().parent
 AID = ROOT.name
@@ -167,7 +168,17 @@ def bind_electric(attempt, item):
                 'original_rider_signal_playback', {}).get('source_sha256') !=
             sha(playback_path)):
         raise ValueError('Individual electric delivery receipt lacks original source binding')
-    return sha(path)
+    electric_paths = [path, playback_path, attempt_source(attempt, item['review_name'])]
+    electric_paths.extend(Path(config[prefix + '_source']) for prefix in SOURCES)
+    snapshot = source_snapshot(electric_paths)
+    if (snapshot[str(path)] != item['review']['electric_device_evidence_sha256'] or
+            snapshot[str(playback_path)] != item['review']['rider_signal_playback_sha256'] or
+            snapshot[str(electric_paths[2])] != receipt['human_review_sha256'] or
+            any(snapshot[str(Path(config[prefix + '_source']))] !=
+                config[prefix + '_sha256'] for prefix in SOURCES)):
+        raise ValueError('Original electric source changed during binding')
+    item.setdefault('source_snapshot', {}).update(snapshot)
+    return snapshot[str(path)]
 
 
 def receipt_from_loaded_source(path, item):
