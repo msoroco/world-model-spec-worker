@@ -44,9 +44,14 @@ def construction_source_snapshot(inventory_path, review_path, assets):
              *INLINE_SOURCES.values()}
     if review_path is not None:
         paths.add(Path(review_path))
+        review = json.loads(Path(review_path).read_bytes())
+        for row in review['classes']:
+            paths.add(Path(row['native_blueprint_registration']['source']))
     for asset in assets:
         for prefix in ('native_asset', 'legal_class', 'device_type', 'motor_power'):
             paths.add(Path(asset[prefix + '_source']))
+        if review_path is not None:
+            paths.add(Path(asset['rider_mount_source']))
     return {str(path): sha(path) for path in paths}
 
 

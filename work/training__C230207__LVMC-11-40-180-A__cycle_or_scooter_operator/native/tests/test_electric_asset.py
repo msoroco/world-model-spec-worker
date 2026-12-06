@@ -145,7 +145,8 @@ class ElectricAssetTests(unittest.TestCase):
                 electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
 
     def test_asset_author_cannot_self_review_or_hide_authorship(self):
-        for author in ('independent asset reviewer', ' INDEPENDENT ASSET REVIEWER ', '  '):
+        for author in ('independent asset reviewer', ' INDEPENDENT ASSET REVIEWER ',
+                       'ｉｎｄｅｐｅｎｄｅｎｔ　ａｓｓｅｔ　ｒｅｖｉｅｗｅｒ', '  '):
             with self.subTest(author=author):
                 changed = {**self.review, 'asset_author': author}
                 with self.assertRaisesRegex(ValueError, 'Independent class-specific'):

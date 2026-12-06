@@ -11,7 +11,8 @@ PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE))
 from electric_selection_gate import validate
-from electric_case_factory import build
+import electric_case_factory as factory
+from electric_case_factory import build, write_inline_bundles
 
 
 def sha(path):
@@ -93,6 +94,41 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                 check(missing_mount)
             check()
             bundled = build(inventory, review_path)
+            for source in (Path(assets[0]['rider_mount_source']),
+                           Path(rows[1]['native_blueprint_registration']['source'])):
+                with self.subTest(bundle_source=source.name):
+                    original = source.read_bytes()
+                    source.write_bytes(original + b'changed after reviewed build\n')
+                    destination = folder / ('changed-' + source.stem + '-bundles')
+                    try:
+                        with self.assertRaisesRegex(ValueError, 'during bundle write'):
+                            write_inline_bundles(bundled, destination)
+                        self.assertFalse(destination.exists())
+                    finally:
+                        source.write_bytes(original)
+            mount_source = Path(assets[0]['rider_mount_source'])
+            original_mount = mount_source.read_bytes()
+            original_inline_bundle = factory.inline_bundle
+            changed_during_write = False
+
+            def change_mount_during_bundle(entry):
+                nonlocal changed_during_write
+                construction = original_inline_bundle(entry)
+                if not changed_during_write:
+                    changed_during_write = True
+                    mount_source.write_bytes(original_mount + b'changed during bundle write\n')
+                return construction
+
+            destination = folder / 'changed-mount-during-bundles'
+            try:
+                with patch.object(factory, 'inline_bundle',
+                                  side_effect=change_mount_during_bundle):
+                    with self.assertRaisesRegex(ValueError, 'during bundle write'):
+                        write_inline_bundles(bundled, destination)
+                self.assertFalse(destination.exists())
+            finally:
+                mount_source.write_bytes(original_mount)
+            self.assertTrue(changed_during_write)
             from electric_runner import check as check_electric_runner
             from electric_runner import (capture_review_required,
                                          pre_spawn_source_bound_blueprint,
@@ -270,6 +306,14 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                 build(inventory, review_path)
             with self.assertRaisesRegex(ValueError, 'Independent reviewer'):
                 check({**review, 'reviewer': review['asset_author']})
+            width_variant = {**review, 'reviewer': 'ＦＩＸＴＵＲＥ　ＡＵＴＨＯＲ'}
+            with self.assertRaisesRegex(ValueError, 'Independent reviewer'):
+                check(width_variant)
+            review_path.write_text(json.dumps(width_variant))
+            with self.assertRaisesRegex(ValueError, 'Independent two-class'):
+                capture_review_required({**reviewed_config,
+                                         'electric_source_review_sha256': sha(review_path)})
+            review_path.write_bytes(original_review)
             for changed in (
                     {**review, 'asset_author': None},
                     {**review, 'asset_author': '  '},

@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from datetime import date
 from pathlib import Path
 
@@ -36,6 +37,10 @@ def _valid_review_date(value) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _normalized_reviewer_name(value: str) -> str:
+    return unicodedata.normalize('NFKC', value).strip().casefold()
 
 
 def _evidence_source(name: str, evidence, bound: dict, source_bytes: dict) -> str:
@@ -75,7 +80,7 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
     if (review.get('source_kind') != 'reviewed_native_asset'
             or not isinstance(reviewer, str) or not reviewer.strip()
             or not isinstance(author, str) or not author.strip()
-            or reviewer.strip().casefold() == author.strip().casefold()
+            or _normalized_reviewer_name(reviewer) == _normalized_reviewer_name(author)
             or not _valid_review_date(review.get('review_date'))
             or review.get('classification_conclusion') != machine_class):
         raise ValueError('Independent class-specific asset review required')

@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import re
+import unicodedata
 from datetime import date
 from pathlib import Path
 
@@ -35,6 +36,10 @@ def valid_review_date(value):
     except ValueError:
         return False
     return True
+
+
+def normalized_reviewer_name(value):
+    return unicodedata.normalize('NFKC', value).strip().casefold()
 
 
 def registration_binding(path, expected_sha256, device_class, blueprint_id,
@@ -83,7 +88,7 @@ def validate(inventory_path, review_path):
             isinstance(author, str) and author.strip() and
             isinstance(method, str) and method.strip() and
             valid_review_date(review.get('review_date')) and
-            reviewer.strip().casefold() != author.strip().casefold(),
+            normalized_reviewer_name(reviewer) != normalized_reviewer_name(author),
             'Independent reviewer, method and real review date required')
     rows = review.get('classes')
     require(isinstance(rows, list) and len(rows) == 2 and

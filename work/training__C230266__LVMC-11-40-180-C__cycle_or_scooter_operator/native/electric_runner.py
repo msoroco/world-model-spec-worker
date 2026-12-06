@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+import unicodedata
 from datetime import date
 from pathlib import Path
 import queue
@@ -38,6 +39,10 @@ def valid_review_date(value):
     except ValueError:
         return False
     return True
+
+
+def normalized_reviewer_name(value):
+    return unicodedata.normalize('NFKC', value).strip().casefold()
 
 
 def camera_specs(config):
@@ -255,8 +260,8 @@ def capture_review_required(config):
             not review['reviewer'].strip() or
             not isinstance(review.get('asset_author'), str) or
             not review['asset_author'].strip() or
-            review['reviewer'].strip().casefold() ==
-            review['asset_author'].strip().casefold() or
+            normalized_reviewer_name(review['reviewer']) ==
+            normalized_reviewer_name(review['asset_author']) or
             not isinstance(review.get('method'), str) or not review['method'].strip() or
             not valid_review_date(review.get('review_date')) or
             not isinstance(assets, list) or len(assets) != 2 or
