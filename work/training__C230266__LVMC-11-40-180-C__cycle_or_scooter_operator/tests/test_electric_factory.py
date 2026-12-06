@@ -40,6 +40,28 @@ class ConditionalFactoryChecks(unittest.TestCase):
                     write_inline_bundles(result, bundle_dir)
             self.assertFalse(bundle_dir.exists())
 
+    def test_late_bundle_change_removes_fresh_directory(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            folder = Path(folder)
+            source = folder / 'source.txt'
+            source.write_text('reviewed source\n')
+            bundle_dir = folder / 'bundles'
+            entry = {'case_id': PACKAGE.name + '__probe', 'config': {}}
+            result = {'cases': [entry],
+                      'source_snapshot': {str(source): factory.source_identity(source)}}
+            original_write = Path.write_text
+            def change_earlier_output_at_manifest(path, content, *write_args, **write_kwargs):
+                written = original_write(path, content, *write_args, **write_kwargs)
+                if path.name == 'conditional-manifest.json':
+                    (bundle_dir / 'probe-construction.json').write_bytes(b'changed after write\n')
+                return written
+            with mock.patch.object(factory, 'inline_bundle', return_value={'case_id': entry['case_id']}), \
+                    mock.patch.object(Path, 'write_text', autospec=True,
+                                      side_effect=change_earlier_output_at_manifest):
+                with self.assertRaisesRegex(ValueError, 'bundle changed before publication'):
+                    write_inline_bundles(result, bundle_dir)
+            self.assertFalse(bundle_dir.exists())
+
     def test_cli_bundle_failure_does_not_publish_result(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
             folder = Path(folder)

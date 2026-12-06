@@ -11,6 +11,7 @@ PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE))
 from electric_selection_gate import validate
+import electric_selection_gate as selection_gate
 import electric_case_factory as factory
 from electric_case_factory import build, write_inline_bundles
 
@@ -87,6 +88,65 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                 return validate(inventory, review_path)
 
             self.assertTrue(check()['source_review_passed'])
+            original_audit = selection_gate.audit
+            def replace_inventory_after_audit(path):
+                audited = original_audit(path)
+                replacement = folder / 'same-byte-inventory.json'
+                replacement.write_bytes(inventory.read_bytes())
+                replacement.replace(inventory)
+                return audited
+            with patch.object(selection_gate, 'audit',
+                              side_effect=replace_inventory_after_audit):
+                with self.assertRaisesRegex(ValueError, 'source changed during asset audit'):
+                    check()
+            first_asset = Path(assets[0]['native_asset_source'])
+            def replace_asset_after_audit(path):
+                audited = original_audit(path)
+                replacement = folder / 'same-byte-asset-during-audit.uasset'
+                replacement.write_bytes(first_asset.read_bytes())
+                replacement.replace(first_asset)
+                return audited
+            with patch.object(selection_gate, 'audit',
+                              side_effect=replace_asset_after_audit):
+                with self.assertRaisesRegex(ValueError, 'source changed during asset audit'):
+                    check()
+            def replace_review_after_audit(path):
+                audited = original_audit(path)
+                replacement = folder / 'same-byte-review-during-audit.json'
+                replacement.write_bytes(review_path.read_bytes())
+                replacement.replace(review_path)
+                return audited
+            with patch.object(selection_gate, 'audit',
+                              side_effect=replace_review_after_audit):
+                with self.assertRaisesRegex(ValueError, 'source changed during asset audit'):
+                    check()
+            first_registration = Path(rows[0]['native_blueprint_registration']['source'])
+            def replace_registration_after_audit(path):
+                audited = original_audit(path)
+                replacement = folder / 'same-byte-registration-during-audit.txt'
+                replacement.write_bytes(first_registration.read_bytes())
+                replacement.replace(first_registration)
+                return audited
+            with patch.object(selection_gate, 'audit',
+                              side_effect=replace_registration_after_audit):
+                with self.assertRaisesRegex(ValueError, 'source changed during asset audit'):
+                    check()
+            original_registration_binding = selection_gate.registration_binding
+            replaced_asset = False
+            def replace_asset_after_registration(*args, **kwargs):
+                nonlocal replaced_asset
+                declaration = original_registration_binding(*args, **kwargs)
+                if not replaced_asset:
+                    replacement = folder / 'same-byte-asset.uasset'
+                    replacement.write_bytes(first_asset.read_bytes())
+                    replacement.replace(first_asset)
+                    replaced_asset = True
+                return declaration
+            with patch.object(selection_gate, 'registration_binding',
+                              side_effect=replace_asset_after_registration):
+                with self.assertRaisesRegex(ValueError, 'source changed during validation'):
+                    check()
+            self.assertTrue(replaced_asset)
             missing_mount = {**review, 'classes': [
                 {key: value for key, value in rows[0].items() if key != 'rider_mount'},
                 rows[1]]}
@@ -179,7 +239,7 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                 return data
 
             with patch.object(Path, 'read_bytes', mutate_registry_after_read):
-                with self.assertRaisesRegex(ValueError, 'selection source changed'):
+                with self.assertRaisesRegex(ValueError, 'selection source changed|preflight source changed'):
                     validate(inventory, review_path)
             self.assertTrue(changed_during_selection['done'])
             registry_path.write_bytes(original_registry)
@@ -202,7 +262,7 @@ class ElectricSelectionGateChecks(unittest.TestCase):
 
             try:
                 with patch.object(Path, 'read_bytes', retarget_registry_after_read):
-                    with self.assertRaisesRegex(ValueError, 'selection source changed'):
+                    with self.assertRaisesRegex(ValueError, 'selection source changed|preflight source changed'):
                         validate(inventory, review_path)
                 self.assertTrue(retargeted['done'])
             finally:
@@ -420,7 +480,8 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Reviewed electric source inventory/review changed'):
                 check_electric_runner(reviewed_config)
             with self.assertRaisesRegex(ValueError, 'Distinct original Native asset bytes'):
-                check({**review, 'inventory_sha256': sha(inventory)})
+                check({**review, 'inventory_sha256': sha(inventory),
+                       'classes': [changed, rows[1]]})
 
 
 if __name__ == '__main__':

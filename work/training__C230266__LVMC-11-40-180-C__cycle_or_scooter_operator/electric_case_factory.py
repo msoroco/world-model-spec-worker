@@ -217,10 +217,13 @@ def write_inline_bundles(result, directory):
     directory.mkdir(parents=True)
     try:
         cases = []
+        expected_outputs = {}
         for entry in result['cases']:
             construction = inline_bundle(entry)
             path = directory / (entry['case_id'].rsplit('__', 1)[-1] + '-construction.json')
-            write_verified(path, json.dumps(construction, indent=2) + '\n')
+            content = json.dumps(construction, indent=2) + '\n'
+            write_verified(path, content)
+            expected_outputs[path] = content.encode('utf-8')
             candidates = []
             for candidate_id, knobs, trigger in FALLBACKS:
                 alternate = copy.deepcopy(entry)
@@ -230,7 +233,9 @@ def write_inline_bundles(result, directory):
                 variant['changed_knobs'] = knobs
                 variant_path = directory / (entry['case_id'].rsplit('__', 1)[-1]
                                             + '-' + candidate_id + '-construction.json')
-                write_verified(variant_path, json.dumps(variant, indent=2) + '\n')
+                content = json.dumps(variant, indent=2) + '\n'
+                write_verified(variant_path, content)
+                expected_outputs[variant_path] = content.encode('utf-8')
                 candidates.append({'id': candidate_id,
                                    'construction': variant_path.name,
                                    'construction_sha256': sha(variant_path),
@@ -242,9 +247,13 @@ def write_inline_bundles(result, directory):
                           'candidates': candidates})
         verify_construction_sources(snapshot, 'bundle write')
         manifest = directory / 'conditional-manifest.json'
-        write_verified(manifest, json.dumps({'format': 'worker-conditional-electric-manifest-v1',
+        content = json.dumps({'format': 'worker-conditional-electric-manifest-v1',
             'assignment_id': HERE.name, 'status': 'conditional_unselected',
-            'cases': cases, 'delivery_ready': False}, indent=2) + '\n')
+            'cases': cases, 'delivery_ready': False}, indent=2) + '\n'
+        write_verified(manifest, content)
+        expected_outputs[manifest] = content.encode('utf-8')
+        if any(path.read_bytes() != expected for path, expected in expected_outputs.items()):
+            raise ValueError('Electric construction bundle changed before publication')
         verify_construction_sources(snapshot, 'bundle write')
         return manifest
     except Exception:

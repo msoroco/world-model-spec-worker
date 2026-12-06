@@ -12,7 +12,7 @@ import unicodedata
 from datetime import date
 from pathlib import Path
 
-from device_asset_preflight import audit
+from device_asset_preflight import audit, source_identity
 
 HERE = Path(__file__).resolve().parent
 CLASSES = ('electric_bicycle', 'electric_scooter')
@@ -65,23 +65,59 @@ def registration_binding(path, expected_sha256, device_class, blueprint_id,
 
 def validate(inventory_path, review_path):
     inventory_path, review_path = Path(inventory_path), Path(review_path)
-    inventory_resolved = inventory_path.resolve()
+    inventory_identity = source_identity(inventory_path)
+    review_identity = source_identity(review_path)
     inventory_bytes = inventory_path.read_bytes()
     inventory_sha256 = hashlib.sha256(inventory_bytes).hexdigest()
+    require(source_identity(inventory_path) == inventory_identity,
+            'Original electric selection inventory changed during validation')
     inventory = json.loads(inventory_bytes)
-    preflight = audit(inventory_path)
-    require(preflight['ready_for_exact_electric_cases'],
-            'Two distinct source-bound electric asset entries required')
-    review_resolved = review_path.resolve()
     review_bytes = review_path.read_bytes()
     review_sha256 = hashlib.sha256(review_bytes).hexdigest()
+    require(source_identity(review_path) == review_identity,
+            'Original electric selection review changed during validation')
     review = json.loads(review_bytes)
-    source_snapshot = {inventory_path: (inventory_resolved, inventory_sha256),
-                       review_path: (review_resolved, review_sha256)}
+    source_snapshot = {inventory_path: inventory_identity,
+                       review_path: review_identity}
+    for asset in inventory.get('assets', []) if isinstance(inventory, dict) else []:
+        if not isinstance(asset, dict):
+            continue
+        for prefix in SOURCES:
+            source = asset.get(prefix + '_source')
+            expected = asset.get(prefix + '_sha256')
+            if not isinstance(source, str) or not isinstance(expected, str):
+                continue
+            path = Path(source)
+            identity = source_identity(path)
+            require(identity[1] == expected and
+                    (path not in source_snapshot or source_snapshot[path] == identity),
+                    'Original electric selection source changed before asset audit')
+            source_snapshot[path] = identity
+    for row in review.get('classes', []) if isinstance(review, dict) else []:
+        registration = row.get('native_blueprint_registration') if isinstance(row, dict) else None
+        if not isinstance(registration, dict):
+            continue
+        source, expected = registration.get('source'), registration.get('sha256')
+        if not isinstance(source, str) or not isinstance(expected, str):
+            continue
+        path = Path(source)
+        identity = source_identity(path)
+        require(identity[1] == expected and
+                (path not in source_snapshot or source_snapshot[path] == identity),
+                'Original electric selection source changed before asset audit')
+        source_snapshot[path] = identity
+    preflight = audit(inventory_path)
+    require(all(path.is_file() and source_identity(path) == expected
+                for path, expected in source_snapshot.items()),
+            'Original electric selection source changed during asset audit')
+    require(preflight['ready_for_exact_electric_cases'],
+            'Two distinct source-bound electric asset entries required')
 
     def pin_source(path, expected):
         path = Path(path)
-        identity = (path.resolve(), expected)
+        identity = source_identity(path)
+        require(identity[1] == expected,
+                'Original electric selection source changed during validation')
         require(path not in source_snapshot or source_snapshot[path] == identity,
                 'Original electric selection source identity differs')
         source_snapshot[path] = identity
@@ -168,8 +204,8 @@ def validate(inventory_path, review_path):
         registration_binding(source, registration['sha256'], device_class,
                              asset['blueprint_id'],
                              asset['native_asset_sha256'])
-    require(all(path.is_file() and path.resolve() == resolved and sha(path) == expected
-                for path, (resolved, expected) in source_snapshot.items()),
+    require(all(path.is_file() and source_identity(path) == expected
+                for path, expected in source_snapshot.items()),
             'Original electric selection source changed during validation')
     return {'format': 'c230266-electric-selection-gate-v1',
             'assignment_id': HERE.name,

@@ -97,7 +97,8 @@ def _evidence_source(name: str, evidence, bound: dict, source_bytes: dict) -> st
     return path
 
 
-def validate_review_sources(machine_class: str, review: dict, source_root: Path) -> dict:
+def validate_review_sources(machine_class: str, review: dict, source_root: Path,
+                            source_identity_out: dict | None = None) -> dict:
     """Check review and source bytes before a live Native blueprint is available."""
     if machine_class not in ELECTRIC_CLASSES:
         raise ValueError('Unknown electric device class')
@@ -174,6 +175,8 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
     _require_current_sources({'review_source_sha256': bound}, source_root)
     if _source_identities({'review_source_sha256': bound}, source_root) != source_identities:
         raise ValueError('Reviewed electric source changed during validation')
+    if source_identity_out is not None:
+        source_identity_out.update(source_identities)
     return {'machine_class': machine_class, 'blueprint_id': blueprint_id,
             'review_source_sha256': bound, 'review_sha256': review_digest(review),
             'loadable_asset_source_ref': dict(asset_ref),
@@ -187,13 +190,20 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
             'legal_verdict_claimed': False}
 
 
-def bind_asset(library, machine_class: str, review: dict, source_root: Path) -> dict:
+def bind_asset(library, machine_class: str, review: dict, source_root: Path,
+               source_identity_out: dict | None = None) -> dict:
     """Bind source-reviewed class to the exact live Native blueprint identity."""
-    bound = validate_review_sources(machine_class, review, source_root)
+    source_identities = {}
+    bound = validate_review_sources(machine_class, review, source_root,
+                                    source_identities)
     matches = [item for item in library.filter(bound['blueprint_id'])
                if item.id == bound['blueprint_id']]
     if len(matches) != 1:
         raise ValueError('Exact reviewed electric blueprint unavailable in Native library')
+    if _source_identities(bound, source_root) != source_identities:
+        raise ValueError('Reviewed electric source identity changed during Native lookup')
+    if source_identity_out is not None:
+        source_identity_out.update(source_identities)
     return {**bound, 'live_blueprint_verified': True}
 
 
@@ -213,8 +223,9 @@ def _require_current_sources(bound: dict, source_root: Path,
 
 def spawn_asset(world, machine_class: str, review: dict, source_root: Path, transform,
                 role_name: str | None = None):
-    bound = bind_asset(world.get_blueprint_library(), machine_class, review, source_root)
-    source_identities = _source_identities(bound, source_root)
+    source_identities = {}
+    bound = bind_asset(world.get_blueprint_library(), machine_class, review,
+                       source_root, source_identities)
     blueprint = world.get_blueprint_library().find(bound['blueprint_id'])
     if blueprint.id != bound['blueprint_id']:
         raise ValueError('Live blueprint identity changed')
