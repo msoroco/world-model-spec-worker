@@ -216,6 +216,19 @@ class SidewalkOffline(unittest.TestCase):
                 json.dumps({'video_frame':0,'native_frame':100,'monotonic_ns':3,'pedestrian_id':19})+'\n'+
                 json.dumps({'video_frame':1,'native_frame':101,'monotonic_ns':4,'pedestrian_id':19})+'\n')
             self.assertEqual(validate_source(output,expected_frames=2)['frames'],2)
+            for bad_count in (0, -1, True, 2.0):
+                with self.subTest(expected_frames=bad_count):
+                    with self.assertRaisesRegex(ValueError,'Positive original microphone frame count'):
+                        validate_source(output,expected_frames=bad_count)
+            for start, first in ((-1, 2), (1, -2), (0, 2)):
+                with self.subTest(start=start, first=first):
+                    changed_metadata = dict(metadata, start_monotonic_ns=start,
+                                            first_chunk_monotonic_ns=first)
+                    (output/'pedestrian-microphone.json').write_text(
+                        json.dumps(changed_metadata)+'\n')
+                    with self.assertRaisesRegex(ValueError,'integer clock/frame source missing'):
+                        validate_source(output,expected_frames=2)
+            (output/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
             frame_path = output/'pedestrian-microphone-frames.jsonl'
             original_rows = [json.loads(line) for line in frame_path.read_text().splitlines()]
             metadata['pedestrian_id'] = -1

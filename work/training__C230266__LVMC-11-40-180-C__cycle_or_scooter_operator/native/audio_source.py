@@ -31,6 +31,8 @@ def load_pcm(output, metadata):
 
 
 def validate_source(output, expected_frames=600):
+    if type(expected_frames) is not int or expected_frames <= 0:
+        raise ValueError('Positive original microphone frame count required')
     output = Path(output)
     metadata_path=output/'pedestrian-microphone.json'
     if not metadata_path.is_file():
@@ -66,6 +68,8 @@ def validate_source(output, expected_frames=600):
     rows = [json.loads(line) for line in (output / 'pedestrian-microphone-frames.jsonl').read_text().splitlines()]
     if (type(metadata.get('start_monotonic_ns')) is not int or
             type(metadata.get('first_chunk_monotonic_ns')) is not int or
+            metadata['start_monotonic_ns'] <= 0 or
+            metadata['first_chunk_monotonic_ns'] <= 0 or
             any(type(r.get(key)) is not int for r in rows
                 for key in ('video_frame', 'native_frame', 'monotonic_ns'))):
         raise ValueError('Original microphone integer clock/frame source missing')

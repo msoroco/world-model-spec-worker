@@ -1,4 +1,5 @@
 """Independent electric acceptance gate tests using synthetic review metadata."""
+import math
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -410,17 +411,26 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
 
     def test_each_mounted_operator_pose_joins_rotated_reviewed_offset(self):
         context = {'operator_attachment_mode': 'rigid_relative',
-                   'operator_mount_review': {'offset_xyz_m': [1.0, 0.0, 1.0]}}
+                   'operator_mount_review': {'offset_xyz_m': [1.0, 0.0, 1.0],
+                                             'yaw_deg': 5.0}}
         first = {'rider_xy_m': [10.0, 20.0], 'rider_z_m': 2.0,
                  'rider_yaw_deg': 0.0, 'operator_xy_m': [11.0, 20.0],
-                 'operator_z_m': 3.0}
+                 'operator_z_m': 3.0, 'operator_yaw_deg': 5.0}
         turned = {**first, 'rider_yaw_deg': 90.0,
-                  'operator_xy_m': [10.0, 21.0]}
+                  'operator_xy_m': [10.0, 21.0], 'operator_yaw_deg': 95.0}
         rows = [first] * 300 + [turned] * 300
         self.assertIsNone(check_mounted_pose_geometry(rows, context))
+        wrapped = {**first, 'rider_yaw_deg': 179.0,
+                   'operator_xy_m': [10.0 + math.cos(math.radians(179)),
+                                    20.0 + math.sin(math.radians(179))],
+                   'operator_yaw_deg': -176.0}
+        self.assertIsNone(check_mounted_pose_geometry([wrapped] * 600, context))
         for changed in ({'operator_xy_m': [11.0, 20.0]},
                         {'operator_z_m': 4.0},
                         {'rider_yaw_deg': float('nan')},
+                        {'operator_yaw_deg': 180.0},
+                        {'operator_yaw_deg': float('nan')},
+                        {'operator_yaw_deg': None},
                         {'operator_xy_m': None}):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
                 check_mounted_pose_geometry(rows[:-1] + [{**turned, **changed}], context)

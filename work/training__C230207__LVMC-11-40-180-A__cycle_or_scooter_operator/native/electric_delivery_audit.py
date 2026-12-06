@@ -322,9 +322,12 @@ def check_mounted_pose_geometry(poses, context):
     """Join every saved operator position to the reviewed rigid mount offset."""
     mount = context.get('operator_mount_review', {})
     offset = mount.get('offset_xyz_m') if isinstance(mount, dict) else None
+    mount_yaw = mount.get('yaw_deg') if isinstance(mount, dict) else None
     require(context.get('operator_attachment_mode') == 'rigid_relative' and
             isinstance(offset, list) and len(offset) == 3 and
             all(type(v) in (int, float) and math.isfinite(v) for v in offset) and
+            type(mount_yaw) in (int, float) and math.isfinite(mount_yaw) and
+            abs(mount_yaw) <= 180 and
             len(poses) == 600,
             'Original mounted electric operator geometry source missing')
     first_residual = None
@@ -334,11 +337,14 @@ def check_mounted_pose_geometry(poses, context):
         z = row.get('rider_z_m')
         op_z = row.get('operator_z_m')
         yaw = row.get('rider_yaw_deg')
+        op_yaw = row.get('operator_yaw_deg')
         require(isinstance(xy, list) and len(xy) == 2 and
                 isinstance(op_xy, list) and len(op_xy) == 2 and
                 all(type(v) in (int, float) and math.isfinite(v)
-                    for v in [*xy, *op_xy, z, op_z, yaw]),
+                    for v in [*xy, *op_xy, z, op_z, yaw, op_yaw]),
                 'Original mounted electric operator pose source missing')
+        require(abs(math.remainder(op_yaw - yaw - mount_yaw, 360)) <= 15,
+                'Original mounted electric operator yaw differs from reviewed placement')
         angle = math.radians(yaw)
         expected = (xy[0] + offset[0] * math.cos(angle) - offset[1] * math.sin(angle),
                     xy[1] + offset[0] * math.sin(angle) + offset[1] * math.cos(angle),
