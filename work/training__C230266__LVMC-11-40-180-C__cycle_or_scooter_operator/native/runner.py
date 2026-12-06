@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import queue
@@ -23,6 +24,15 @@ def camera_bytes(image, name, native_frame, width, height):
     if len(raw) != width * height * 4:
         raise RuntimeError('Original source camera BGRA payload mismatch: ' + name)
     return raw
+
+
+def actor_bbox_center_readback(actor):
+    center = actor.bounding_box.location
+    values = [center.x, center.y, center.z]
+    if any(type(value) not in (int, float) or not math.isfinite(value)
+           for value in values):
+        raise RuntimeError('Original actor bounding box center invalid')
+    return values
 
 
 def select_blueprint(matches, label):
@@ -275,6 +285,8 @@ def execute(config, output_dir, host, port):
                 ot=operator.get_transform()
                 bv,pv=bicycle.get_velocity(),pedestrian.get_velocity()
                 be,pe=bicycle.bounding_box.extent,pedestrian.bounding_box.extent
+                bc,pc=(actor_bbox_center_readback(actor)
+                       for actor in (bicycle,pedestrian))
                 actors.write(json.dumps({'video_frame':index,'native_frame':native_frame,
                     'time_s':time_s,'rider_id':bicycle.id,'pedestrian_id':pedestrian.id,
                     'rider_device_blueprint':bicycle.type_id,
@@ -288,6 +300,8 @@ def execute(config, output_dir, host, port):
                     'pedestrian_xyz_m':[pt.location.x,pt.location.y,pt.location.z],
                     'rider_bbox_extent_xyz_m':[be.x,be.y,be.z],
                     'pedestrian_bbox_extent_xyz_m':[pe.x,pe.y,pe.z],
+                    'rider_bbox_center_xyz_m':bc,
+                    'pedestrian_bbox_center_xyz_m':pc,
                     'rider_yaw_deg':bt.rotation.yaw,'pedestrian_yaw_deg':pt.rotation.yaw,
                     'rider_velocity_xyz_mps':[bv.x,bv.y,bv.z],
                     'pedestrian_velocity_xyz_mps':[pv.x,pv.y,pv.z],

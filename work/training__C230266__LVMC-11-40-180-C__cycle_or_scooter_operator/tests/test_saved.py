@@ -31,6 +31,8 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
             'rider_xyz_m':[rx,-4.5,0], 'pedestrian_xyz_m':[px,-5.7,0],
             'rider_bbox_extent_xyz_m':[.45,.3,.5],
             'pedestrian_bbox_extent_xyz_m':[.35,.3,.9],
+            'rider_bbox_center_xyz_m':[0.0,0.0,0.0],
+            'pedestrian_bbox_center_xyz_m':[0.0,0.0,0.0],
             'rider_velocity_xyz_mps':[0 if pause else 1.4,0,0],
             'pedestrian_velocity_xyz_mps':[.3,0,0],
             'rider_yaw_deg':0.0,'pedestrian_yaw_deg':0.0})

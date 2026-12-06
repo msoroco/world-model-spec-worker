@@ -1,7 +1,7 @@
 import json
 import unittest
 from pathlib import Path
-from runner import (RiderPolicy, camera_bytes, check, cleanup_native_attempt,
+from runner import (RiderPolicy, actor_bbox_center_readback, camera_bytes, check, cleanup_native_attempt,
                     select_blueprint, spawn_mounted_operator, verify_spawned_actor)
 from audio_source import validate_source
 import hashlib
@@ -17,6 +17,14 @@ verify_mounted_operator_source = SELECTED_MEASURE.verify_mounted_operator_source
 
 
 class SidewalkOffline(unittest.TestCase):
+    def test_actor_bbox_center_readback(self):
+        center = type('Center', (), {'x': 0.2, 'y': -0.1, 'z': 0.3})()
+        actor = type('Actor', (), {'bounding_box': type('Box', (), {'location': center})()})()
+        self.assertEqual(actor_bbox_center_readback(actor), [0.2, -0.1, 0.3])
+        center.y = float('nan')
+        with self.assertRaisesRegex(RuntimeError, 'bounding box center invalid'):
+            actor_bbox_center_readback(actor)
+
     def test_mounted_source_requires_distinct_actor_and_parent_per_frame(self):
         rows = [{'rider_id': 17, 'pedestrian_id': 19,
                  'mounted_operator_id': 23,

@@ -119,6 +119,8 @@ def measure(root, expected_frames=FRAMES):
             raise ValueError('Nonfinite original sidewalk participant source')
         if metadata['source_kind'] == 'live_external_microphone' and (
                 not finite_triplet(row.get('pedestrian_velocity_xyz_mps')) or
+                not finite_triplet(row.get('rider_bbox_center_xyz_m')) or
+                not finite_triplet(row.get('pedestrian_bbox_center_xyz_m')) or
                 any(type(row.get(name)) not in (int, float) or
                     not math.isfinite(row[name])
                     for name in ('rider_yaw_deg', 'pedestrian_yaw_deg'))):
