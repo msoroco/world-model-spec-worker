@@ -28,6 +28,22 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def strict_json(source_bytes):
+    """Reject ambiguous source fields and nonfinite numbers before review."""
+    def unique_fields(pairs):
+        fields = {}
+        for key, value in pairs:
+            require(key not in fields, 'Duplicate electric selection source field: ' + key)
+            fields[key] = value
+        return fields
+
+    def reject_constant(value):
+        raise ValueError('Nonfinite electric selection source number: ' + value)
+
+    return json.loads(source_bytes, object_pairs_hook=unique_fields,
+                      parse_constant=reject_constant)
+
+
 def valid_review_date(value):
     if not isinstance(value, str) or re.fullmatch(r'\d{4}-\d{2}-\d{2}', value) is None:
         return False
@@ -49,7 +65,7 @@ def registration_binding(path, expected_sha256, device_class, blueprint_id,
         source_bytes = Path(path).read_bytes()
         require(hashlib.sha256(source_bytes).hexdigest() == expected_sha256,
                 'Original Native blueprint registration source changed')
-        declaration = json.loads(source_bytes)
+        declaration = strict_json(source_bytes)
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError('Original Native blueprint registration declaration unreadable') from exc
     require(isinstance(declaration, dict) and
@@ -71,12 +87,12 @@ def validate(inventory_path, review_path):
     inventory_sha256 = hashlib.sha256(inventory_bytes).hexdigest()
     require(source_identity(inventory_path) == inventory_identity,
             'Original electric selection inventory changed during validation')
-    inventory = json.loads(inventory_bytes)
+    inventory = strict_json(inventory_bytes)
     review_bytes = review_path.read_bytes()
     review_sha256 = hashlib.sha256(review_bytes).hexdigest()
     require(source_identity(review_path) == review_identity,
             'Original electric selection review changed during validation')
-    review = json.loads(review_bytes)
+    review = strict_json(review_bytes)
     source_snapshot = {inventory_path: inventory_identity,
                        review_path: review_identity}
     for asset in inventory.get('assets', []) if isinstance(inventory, dict) else []:

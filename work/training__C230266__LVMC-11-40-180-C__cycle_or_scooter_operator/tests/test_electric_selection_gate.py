@@ -88,6 +88,35 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                 return validate(inventory, review_path)
 
             self.assertTrue(check()['source_review_passed'])
+            review_path.write_text(json.dumps(review)[:-1] + ', "reviewer": "forged"}')
+            with self.assertRaisesRegex(ValueError,
+                                        'Duplicate electric selection source field: reviewer'):
+                validate(inventory, review_path)
+            review_path.write_text(json.dumps(review)[:-1] + ', "probe": NaN}')
+            with self.assertRaisesRegex(ValueError,
+                                        'Nonfinite electric selection source number: NaN'):
+                validate(inventory, review_path)
+            review_path.write_text(json.dumps(review))
+            original_inventory = inventory.read_bytes()
+            inventory.write_bytes(original_inventory[:-1] + b', "assets": []}')
+            try:
+                with self.assertRaisesRegex(ValueError,
+                                            'Duplicate electric selection source field: assets'):
+                    validate(inventory, review_path)
+            finally:
+                inventory.write_bytes(original_inventory)
+            registration_path = Path(rows[0]['native_blueprint_registration']['source'])
+            original_registration = registration_path.read_bytes()
+            registration_path.write_bytes(original_registration[:-1] + b', "fixture_only": false}')
+            try:
+                with self.assertRaisesRegex(
+                        ValueError, 'Duplicate electric selection source field: fixture_only'):
+                    selection_gate.registration_binding(
+                        registration_path, sha(registration_path), rows[0]['device_class'],
+                        rows[0]['blueprint_id'], assets[0]['native_asset_sha256'])
+            finally:
+                registration_path.write_bytes(original_registration)
+            self.assertTrue(check()['source_review_passed'])
             original_audit = selection_gate.audit
             def replace_inventory_after_audit(path):
                 audited = original_audit(path)

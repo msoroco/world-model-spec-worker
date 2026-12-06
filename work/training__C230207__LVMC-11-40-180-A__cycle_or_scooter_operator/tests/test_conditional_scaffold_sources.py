@@ -1,5 +1,6 @@
 """Source identity checks for unselected electric construction bundles."""
 import importlib.util
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -73,6 +74,50 @@ class ConditionalSourceIdentityTests(unittest.TestCase):
                    *builder.FALLBACKS[1:])
         with patch.object(builder, 'OUT', output), patch.object(builder, 'FALLBACKS', invalid):
             with self.assertRaisesRegex(ValueError, 'candidate profile differs'):
+                builder.build()
+        self.assertFalse(output.exists())
+
+    def test_duplicate_embedded_config_field_publishes_no_scaffold(self):
+        output = self.root / 'conditional-scaffolds'
+        template = json.loads(builder.TEMPLATE.read_text())
+        for item in template['files']:
+            if item['path'] == 'config.json':
+                item['content'] = '{"candidate_id":"primary","candidate_id":"fallback1"}'
+                break
+        source = self.root / 'ambiguous-template.json'
+        source.write_text(json.dumps(template) + '\n')
+        with patch.object(builder, 'OUT', output), patch.object(builder, 'TEMPLATE', source):
+            with self.assertRaisesRegex(ValueError,
+                                        'Duplicate conditional construction source field'):
+                builder.build()
+        self.assertFalse(output.exists())
+
+    def test_two_embedded_config_sources_publish_no_scaffold(self):
+        output = self.root / 'conditional-scaffolds'
+        template = json.loads(builder.TEMPLATE.read_text())
+        original = next(item for item in template['files']
+                        if item['path'] == 'config.json')
+        template['files'].append(dict(original))
+        source = self.root / 'two-config-template.json'
+        source.write_text(json.dumps(template) + '\n')
+        with patch.object(builder, 'OUT', output), patch.object(builder, 'TEMPLATE', source):
+            with self.assertRaisesRegex(ValueError,
+                                        'Exactly one conditional construction config source'):
+                builder.build()
+        self.assertFalse(output.exists())
+
+    def test_nonfinite_embedded_config_publishes_no_scaffold(self):
+        output = self.root / 'conditional-scaffolds'
+        template = json.loads(builder.TEMPLATE.read_text())
+        for item in template['files']:
+            if item['path'] == 'config.json':
+                item['content'] = '{"requested_speed_mps":NaN}'
+                break
+        source = self.root / 'nonfinite-template.json'
+        source.write_text(json.dumps(template) + '\n')
+        with patch.object(builder, 'OUT', output), patch.object(builder, 'TEMPLATE', source):
+            with self.assertRaisesRegex(ValueError,
+                                        'Nonfinite conditional construction source number'):
                 builder.build()
         self.assertFalse(output.exists())
 

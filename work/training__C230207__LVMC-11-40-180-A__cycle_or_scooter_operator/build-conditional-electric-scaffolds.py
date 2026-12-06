@@ -36,6 +36,23 @@ def content_digest(content):
     return hashlib.sha256(content.encode('utf-8')).hexdigest()
 
 
+def strict_json(data):
+    """Reject ambiguous construction fields, including nested config fields."""
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('Duplicate conditional construction source field: ' + key)
+            result[key] = value
+        return result
+
+    def reject_constant(value):
+        raise ValueError('Nonfinite conditional construction source number: ' + value)
+
+    return json.loads(data, object_pairs_hook=unique_object,
+                      parse_constant=reject_constant)
+
+
 def source_identity(path):
     path = Path(path)
     before_link = path.lstat()
@@ -57,8 +74,8 @@ def source_identity(path):
 
 
 def construction_sources():
-    return [TEMPLATE, *(HERE / 'native' / name for name in SOURCES),
-            HERE / 'native/electric_runner.py']
+    return [HERE / 'build-conditional-electric-scaffolds.py', TEMPLATE,
+            *(HERE / 'native' / name for name in SOURCES)]
 
 
 def verify_sources(snapshot):
@@ -115,9 +132,12 @@ def build():
         selected_behavior_plan(config, behavior)
         validate_camera_plan(config)
     pending = {}
-    template = json.loads(TEMPLATE.read_text())
-    config_template = json.loads(next(item['content'] for item in template['files']
-                                      if item['path'] == 'config.json'))
+    template = strict_json(TEMPLATE.read_text())
+    config_sources = [item['content'] for item in template['files']
+                      if item['path'] == 'config.json']
+    if len(config_sources) != 1:
+        raise ValueError('Exactly one conditional construction config source required')
+    config_template = strict_json(config_sources[0])
     cases = []
     for kind in CLASSES:
         for behavior in BEHAVIORS:

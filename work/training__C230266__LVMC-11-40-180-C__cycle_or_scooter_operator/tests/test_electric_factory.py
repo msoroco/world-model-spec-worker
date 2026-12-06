@@ -1,4 +1,5 @@
 """Conditional construction preserves both device-class comparison designs."""
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -44,7 +45,8 @@ class ConditionalFactoryChecks(unittest.TestCase):
                     corrupted = True
                     content = 'corrupted construction\n'
                 return original_write(path, content, *write_args, **write_kwargs)
-            with mock.patch.object(factory, 'inline_bundle', return_value={'case_id': entry['case_id']}), \
+            with mock.patch.object(factory, 'validate_result_configs'), \
+                    mock.patch.object(factory, 'inline_bundle', return_value={'case_id': entry['case_id']}), \
                     mock.patch.object(Path, 'write_text', autospec=True,
                                       side_effect=corrupt_first_construction):
                 with self.assertRaisesRegex(ValueError, 'bundle changed during publication'):
@@ -66,7 +68,8 @@ class ConditionalFactoryChecks(unittest.TestCase):
                 if path.name == 'conditional-manifest.json':
                     (bundle_dir / 'probe-construction.json').write_bytes(b'changed after write\n')
                 return written
-            with mock.patch.object(factory, 'inline_bundle', return_value={'case_id': entry['case_id']}), \
+            with mock.patch.object(factory, 'validate_result_configs'), \
+                    mock.patch.object(factory, 'inline_bundle', return_value={'case_id': entry['case_id']}), \
                     mock.patch.object(Path, 'write_text', autospec=True,
                                       side_effect=change_earlier_output_at_manifest):
                 with self.assertRaisesRegex(ValueError, 'bundle changed before publication'):
@@ -235,6 +238,12 @@ class ConditionalFactoryChecks(unittest.TestCase):
             result = build(inventory)
             self.assertFalse(result['delivery_ready'])
             self.assertEqual(len(result['cases']), 6)
+            altered = copy.deepcopy(result)
+            altered['cases'][0]['config']['rider_target_speed_mps'] = 1.5
+            rejected_bundle = folder / 'tampered-bundles'
+            with self.assertRaisesRegex(ValueError, 'candidate behavior differs'):
+                write_inline_bundles(altered, rejected_bundle)
+            self.assertFalse(rejected_bundle.exists())
             import electric_runner
             with mock.patch.object(electric_runner, 'check', wraps=electric_runner.check) as checked:
                 build(inventory)

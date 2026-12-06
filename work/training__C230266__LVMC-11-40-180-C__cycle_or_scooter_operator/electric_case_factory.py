@@ -208,6 +208,32 @@ def write_verified(path, content):
         raise ValueError('Electric construction bundle changed during publication')
 
 
+def validate_result_configs(result):
+    """Recheck a supplied result before publishing its primary and fallbacks."""
+    entries = result.get('cases')
+    planned = json.loads((HERE / 'electric-alternative-plan.json').read_text())['cases']
+    case_ids = [item['case_id'] for item in planned]
+    if (not isinstance(entries, list) or len(entries) != len(case_ids) or
+            [entry.get('case_id') for entry in entries] != case_ids):
+        raise ValueError('Six exact electric construction cases required for bundle write')
+    from sys import path as sys_path
+    sys_path.insert(0, str(HERE / 'native'))
+    from electric_runner import check
+    for entry in entries:
+        config = entry.get('config')
+        if (not isinstance(config, dict) or
+                entry.get('status') != 'conditional_unselected' or
+                entry.get('device_class') != config.get('device_class') or
+                config.get('case_id') != entry['case_id'] or
+                config.get('supported_case_ids') != case_ids):
+            raise ValueError('Electric construction result binding differs before bundle write')
+        check(config)
+        for candidate_id, knobs, _ in FALLBACKS:
+            fallback = copy.deepcopy(config)
+            fallback.update(knobs, candidate_id=candidate_id)
+            check(fallback)
+
+
 def write_inline_bundles(result, directory):
     """Keep generated bundles and the diagnostic manifest outside work/."""
     directory = Path(directory).resolve()
@@ -218,6 +244,7 @@ def write_inline_bundles(result, directory):
     if not isinstance(snapshot, dict) or not snapshot:
         raise ValueError('Electric construction source snapshot required for bundle write')
     verify_construction_sources(snapshot, 'bundle write')
+    validate_result_configs(result)
     directory.mkdir(parents=True)
     try:
         cases = []

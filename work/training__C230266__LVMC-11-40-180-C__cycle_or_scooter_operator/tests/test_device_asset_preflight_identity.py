@@ -81,6 +81,15 @@ class AssetPreflightIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'source changed during audit'):
                 preflight.audit(self.inventory)
 
+    def test_ambiguous_inventory_rejected_before_asset_validation(self):
+        original = self.inventory.read_text().rstrip()
+        self.inventory.write_text(original[:-1] + ', "assets": []}')
+        with self.assertRaisesRegex(ValueError, 'Duplicate electric inventory field: assets'):
+            preflight.audit(self.inventory)
+        self.inventory.write_text(original[:-1] + ', "probe": NaN}')
+        with self.assertRaisesRegex(ValueError, 'Nonfinite electric inventory number: NaN'):
+            preflight.audit(self.inventory)
+
 
 if __name__ == '__main__':
     unittest.main()

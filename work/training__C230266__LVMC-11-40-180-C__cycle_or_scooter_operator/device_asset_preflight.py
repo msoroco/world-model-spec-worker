@@ -22,6 +22,22 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def strict_inventory_json(source_bytes):
+    def unique_fields(pairs):
+        fields = {}
+        for key, value in pairs:
+            if key in fields:
+                raise ValueError('Duplicate electric inventory field: ' + key)
+            fields[key] = value
+        return fields
+
+    def reject_constant(value):
+        raise ValueError('Nonfinite electric inventory number: ' + value)
+
+    return json.loads(source_bytes, object_pairs_hook=unique_fields,
+                      parse_constant=reject_constant)
+
+
 def source_identity(path):
     path = Path(path)
     before_entry, before_file = path.lstat(), path.stat()
@@ -84,7 +100,7 @@ def audit(inventory=None):
     electric = {name for name, kind in maps['special_type_map'].items()
                 if kind == 'electric'}
     inventory_identity = source_identity(inventory) if inventory is not None else None
-    supplied = [] if inventory is None else json.loads(Path(inventory).read_text())['assets']
+    supplied = [] if inventory is None else strict_inventory_json(Path(inventory).read_bytes())['assets']
     source_paths = {Path(entry[prefix + '_source']) for entry in supplied
                     for prefix in ('native_asset', 'legal_class', 'device_type', 'motor_power')}
     source_snapshot = {path: source_identity(path) for path in source_paths}
