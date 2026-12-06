@@ -28,7 +28,7 @@ def verify_measured_values(attempt, reported):
     return observed
 
 
-def verify_delivery_receipt_sources(attempt, receipt, electric=False):
+def verify_delivery_receipt_sources(attempt, receipt, receipt_path, case, electric=False):
     """Reject a receipt for another auditor or changed original video bytes."""
     base_auditor = sha(ROOT / 'delivery_audit.py')
     expected_auditor = sha(ROOT / ('electric_delivery_audit.py' if electric else
@@ -52,6 +52,21 @@ def verify_delivery_receipt_sources(attempt, receipt, electric=False):
     for name, key in (('raw.mkv', 'video_sha256'), ('trace.jsonl', 'trace_sha256')):
         if receipt.get(key) != sha(source(attempt, name)):
             raise ValueError('Individual delivery source changed: ' + name)
+    decode_path = Path(receipt_path).resolve().with_name(
+        'source-decode-' + case.rsplit('__', 1)[-1] + '.json')
+    if not decode_path.is_file() or receipt.get('source_decode_receipt_sha256') != sha(decode_path):
+        raise ValueError('Individual delivery full-decode receipt missing or changed')
+    decode = json.loads(decode_path.read_text())
+    media_auditor = sha(ROOT.parents[1] / 'runtime/scenario_pipeline/worker_exchange/media.py')
+    if (receipt.get('frames') != 600 or
+            receipt.get('source_decode_auditor_sha256') != media_auditor or
+            decode.get('format') != 'source-decode' or decode.get('passed') is not True or
+            decode.get('auditor_sha256') != media_auditor or
+            decode.get('video_sha256') != receipt['video_sha256'] or
+            decode.get('mapping_sha256') != sha(source(attempt, 'video_frames.jsonl')) or
+            decode.get('frames') != 600 or
+            decode.get('checks', {}).get('frame_count') != 'all-decoded-frames'):
+        raise ValueError('Individual delivery full-decode proof differs from current source')
     return {name: camera_receipts[name]['sha256'] for name in views}
 
 
@@ -98,7 +113,8 @@ def load(attempt, review_path, receipt_path, case, electric=False):
             receipt.get('passed') is not True or receipt.get('case_id') != case or
             receipt.get('source_result_sha256') != sha(result_path)):
         raise ValueError('Missing source-bound individual delivery audit')
-    video_hashes = verify_delivery_receipt_sources(attempt, receipt, electric=electric)
+    video_hashes = verify_delivery_receipt_sources(
+        attempt, receipt, receipt_path, case, electric=electric)
     paths = {name: source(attempt, filename) for name, filename in {
         'actors': 'sidewalk-actors.jsonl', 'cameras': 'camera-frames.jsonl',
         'video_frames': 'video_frames.jsonl',

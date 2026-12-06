@@ -5,8 +5,8 @@ import math
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from delivery_audit import (VIEWS, SOURCES, check_camera_pixels, check_sealed_sources, decode,
-                            require, sha, source)
+from delivery_audit import (VIEWS, SOURCES, check_camera_pixels, check_reviewed_behavior_frames,
+                            check_sealed_sources, decode, require, sha, source)
 from electric_finalize import validate_electric_recording
 from electric_runner import (selected_behavior_plan, selected_case_identity,
                              validate_camera_plan)
@@ -460,8 +460,9 @@ def audit(attempt, case):
     source_hashes = {name: sha(path) for name, path in paths.items()}
     video_hashes = {name + '.mkv': videos[name]['sha256'] for name in VIEWS}
     review_path = source(root, 'fremont-original-review.json')
-    review_original(json.loads(review_path.read_text()), kind, behavior, binding,
-                    source_hashes, video_hashes)
+    review = json.loads(review_path.read_text())
+    review_original(review, kind, behavior, binding, source_hashes, video_hashes)
+    reviewed_behavior = check_reviewed_behavior_frames(review, poses, context)
     result = json.loads(source(root, 'result.json').read_text())
     check_reported_measurements(result, observed)
     require(result.get('case_id') == case and result.get('maneuver_completed') is True and
@@ -482,6 +483,7 @@ def audit(attempt, case):
             'sidewalk_source': sidewalk_source,
             'candidate_source': candidate_source,
             'video_decode': videos, 'camera_pixel_binding': camera_pixels,
+            'reviewed_behavior_frames': reviewed_behavior,
             'review_sha256': sha(review_path),
             'legal_verdict_claimed': False}
 

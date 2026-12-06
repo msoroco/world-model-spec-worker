@@ -5,13 +5,28 @@ import subprocess
 import tempfile
 import unittest
 
-from delivery_audit import check_camera_pixels, decode
+from delivery_audit import check_camera_pixels, check_reviewed_behavior_frames, decode
 
 
 ROOT = Path(__file__).resolve().parents[4]
 
 
 class DeliveryCameraPixelTests(unittest.TestCase):
+    def test_review_names_both_moving_sidewalk_boundaries(self):
+        context = {'sidewalk_xy_m': [[0, 0], [10, 0], [10, 10], [0, 10]]}
+        poses = [{'rider_xy_m': [5, 5],
+                  'velocity_xy_mps': [1 if index in (1, 2, 3) else 0, 0]}
+                 for index in range(5)]
+        expected = {'first_moving_sidewalk_frame': 1,
+                    'last_moving_sidewalk_frame': 3}
+        self.assertEqual(check_reviewed_behavior_frames(
+            {'reviewed_frames': [1, 3]}, poses, context), expected)
+        for frames in ([1], [3], [0, 4], [True, 1, 3]):
+            with self.subTest(frames=frames), self.assertRaisesRegex(
+                    ValueError, 'boundary frames absent'):
+                check_reviewed_behavior_frames({'reviewed_frames': frames},
+                                               poses, context)
+
     def test_full_video_profile_requires_ffv1(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work',
                                          prefix='c230207-codec-') as directory:

@@ -2,12 +2,15 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 
-from measure import measure
+from geometry import SIGN_NAME
+from measure import inside, measure
 
 HERE = Path(__file__).resolve().parents[1]
 ROOT = HERE.parents[1]
@@ -117,6 +120,59 @@ def check_camera_pixels(path, size, frame_rows, name, frames=600):
             'acquisition_hashes_sha256': hashlib.sha256(''.join(expected).encode()).hexdigest()}
 
 
+def check_reviewed_behavior_frames(review, poses, context):
+    """Require visual review at both boundaries of observed sidewalk motion."""
+    moving = [index for index, row in enumerate(poses)
+              if inside(row['rider_xy_m'], context['sidewalk_xy_m']) and
+              math.hypot(*row['velocity_xy_mps']) > .25]
+    require(moving, 'Original moving sidewalk behavior source missing')
+    frames = review.get('reviewed_frames')
+    require(isinstance(frames, list) and
+            all(type(frame) is int and 0 <= frame < len(poses) for frame in frames) and
+            {moving[0], moving[-1]} <= set(frames),
+            'Original moving sidewalk boundary frames absent from pixel review')
+    return {'first_moving_sidewalk_frame': moving[0],
+            'last_moving_sidewalk_frame': moving[-1]}
+
+
+def check_original_road_context(road_text, context):
+    """Join the original OpenDRIVE sidewalk and sign to the measured context."""
+    try:
+        root = ET.fromstring(road_text)
+        roads = root.findall('road')
+        require(len(roads) == 1, 'Original bicycle road source differs')
+        road = roads[0]
+        geometry = road.find('planView/geometry')
+        lanes = road.findall('lanes/laneSection/right/lane')
+        sign = road.find('signals/signal')
+        require(road.get('id') == '1' and road.get('name') == 'Fremont Street' and
+                float(road.get('length')) == 160 and geometry is not None and
+                geometry.find('line') is not None and
+                all(float(geometry.get(key)) == value for key, value in
+                    (('x', -80), ('y', 0), ('hdg', 0), ('length', 160))) and
+                [(lane.get('id'), lane.get('type')) for lane in lanes] ==
+                [('-1', 'driving'), ('-2', 'sidewalk')] and
+                [float(lane.find('width').get('a')) for lane in lanes] == [3.5, 3.0] and
+                sign is not None and
+                all(sign.get(key) == value for key, value in
+                    (('id', '100'), ('name', SIGN_NAME), ('orientation', '+'),
+                     ('type', 'sidewalk_cycle_prohibition'),
+                     ('subtype', 'bicycle_ebicycle_escooter'))) and
+                float(sign.get('s')) == 25 and float(sign.get('t')) == -6.2 and
+                context.get('street_name') == road.get('name') and
+                context.get('sign_id') == sign.get('id') and
+                context.get('sign_text') == sign.get('name') and
+                context.get('sign_orientation') == 'positive_s' and
+                context.get('sign_x_m') == -55 and
+                context.get('sidewalk_xy_m') ==
+                [[-60, -6.5], [60, -6.5], [60, -3.5], [-60, -3.5]],
+                'Original bicycle road, sidewalk or sign source differs')
+    except (ET.ParseError, TypeError, AttributeError, ValueError) as error:
+        raise ValueError('Original bicycle road, sidewalk or sign source differs') from error
+    return {'road_id': 1, 'sidewalk_lane_id': -2, 'sidewalk_width_m': 3.0,
+            'sign_id': '100', 'sign_source_joined': True}
+
+
 def audit(root, case, diagnostic=False):
     require(case in (AID + '__controlled_1', AID + '__controlled_2'),
             'Wrong Fremont sidewalk delivery case')
@@ -143,6 +199,7 @@ def audit(root, case, diagnostic=False):
                 'source_join_frames': 600, 'synthetic_pixel_decode': video,
                 'physical_acceptance_claimed': False, 'legal_verdict_claimed': False}
     check_observed_behavior(observed, behavior)
+    road_context = check_original_road_context(paths['road.xodr'].read_text(), context)
     frame_rows = [json.loads(line) for line in paths['video_frames.jsonl'].read_text().splitlines()]
     videos = {name: decode(source(root, name + '.mkv'),
                            (1920, 1080) if name == 'overview' else (1280, 720))
@@ -161,6 +218,7 @@ def audit(root, case, diagnostic=False):
             'Original sidewalk, sign, device or posture review missing')
     require(review.get('observed_behavior') == behavior,
             'Original operator behavior differs from selected case')
+    reviewed_behavior = check_reviewed_behavior_frames(review, poses, context)
     require(review.get('video_sha256') == {name + '.mkv': videos[name]['sha256'] for name in VIEWS}
             and review.get('source_sha256') == {name: sha(path) for name, path in paths.items()},
             'Original source review hash differs')
@@ -180,6 +238,8 @@ def audit(root, case, diagnostic=False):
                        'physical_completion'],
             'source_sha256': {name: sha(path) for name, path in paths.items()},
             'video_decode': videos, 'camera_pixel_binding': camera_pixels,
+            'reviewed_behavior_frames': reviewed_behavior,
+            'road_context': road_context,
             'review_sha256': sha(review_path),
             'legal_verdict_claimed': False}
 

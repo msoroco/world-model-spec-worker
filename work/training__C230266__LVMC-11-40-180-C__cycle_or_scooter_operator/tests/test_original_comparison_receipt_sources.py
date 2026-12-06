@@ -23,8 +23,21 @@ class OriginalComparisonReceiptSourceTests(unittest.TestCase):
                            for i in range(2) for name in VIEWS]
             (attempt / 'camera-frames.jsonl').write_text(
                 ''.join(json.dumps(row) + '\n' for row in camera_rows))
+            (attempt / 'video_frames.jsonl').write_text('{"video_frame":0}\n')
+            case = ROOT.name + '__probe_a'
+            receipt_path = attempt / 'delivery-audit.json'
+            decode_path = attempt / 'source-decode-probe_a.json'
+            decode = {'format': 'source-decode', 'passed': True,
+                      'auditor_sha256': sha(ROOT.parents[1] / 'runtime/scenario_pipeline/worker_exchange/media.py'),
+                      'video_sha256': sha(attempt / 'raw.mkv'),
+                      'mapping_sha256': sha(attempt / 'video_frames.jsonl'),
+                      'frames': 600, 'checks': {'frame_count': 'all-decoded-frames'}}
+            decode_path.write_text(json.dumps(decode) + '\n')
             receipt = {
                 'auditor_sha256': sha(ROOT / 'delivery_audit.py'),
+                'frames': 600,
+                'source_decode_receipt_sha256': sha(decode_path),
+                'source_decode_auditor_sha256': decode['auditor_sha256'],
                 'camera_source_decodes': {name: {
                     'frames': 600, 'sha256': sha(attempt / (name + '.mkv')),
                     'frame_map_sha256': hashlib.sha256(json.dumps(
@@ -32,35 +45,44 @@ class OriginalComparisonReceiptSourceTests(unittest.TestCase):
                     for name in VIEWS},
                 'video_sha256': sha(attempt / 'raw.mkv'),
                 'trace_sha256': sha(attempt / 'trace.jsonl')}
-            self.assertEqual(set(verify_delivery_receipt_sources(attempt, receipt)), set(VIEWS))
+            def verify(value, electric=False):
+                return verify_delivery_receipt_sources(attempt, value, receipt_path, case,
+                                                       electric=electric)
+            self.assertEqual(set(verify(receipt)), set(VIEWS))
             electric_receipt = {**receipt,
                 'auditor_sha256': sha(ROOT / 'electric_delivery_audit.py'),
                 'base_auditor_sha256': sha(ROOT / 'delivery_audit.py')}
-            self.assertEqual(set(verify_delivery_receipt_sources(
-                attempt, electric_receipt, electric=True)), set(VIEWS))
+            self.assertEqual(set(verify(electric_receipt, electric=True)), set(VIEWS))
             with self.assertRaisesRegex(ValueError, 'implementation differs'):
-                verify_delivery_receipt_sources(attempt, electric_receipt)
+                verify(electric_receipt)
             with self.assertRaisesRegex(ValueError, 'implementation differs'):
-                verify_delivery_receipt_sources(attempt, receipt, electric=True)
+                verify(receipt, electric=True)
             with self.assertRaisesRegex(ValueError, 'implementation differs'):
-                verify_delivery_receipt_sources(attempt, {
-                    **electric_receipt, 'base_auditor_sha256': '0' * 64}, electric=True)
+                verify({**electric_receipt, 'base_auditor_sha256': '0' * 64}, electric=True)
             (attempt / 'approach.mkv').write_bytes(b'changed')
             with self.assertRaisesRegex(ValueError, 'camera source changed'):
-                verify_delivery_receipt_sources(attempt, receipt)
+                verify(receipt)
             receipt['camera_source_decodes']['approach']['sha256'] = sha(attempt / 'approach.mkv')
             camera_rows[-1]['rgb_sha256'] = 'changed'
             (attempt / 'camera-frames.jsonl').write_text(
                 ''.join(json.dumps(row) + '\n' for row in camera_rows))
             with self.assertRaisesRegex(ValueError, 'camera source changed'):
-                verify_delivery_receipt_sources(attempt, receipt)
+                verify(receipt)
             camera_rows[-1]['rgb_sha256'] = '1'
             (attempt / 'camera-frames.jsonl').write_text(
                 ''.join(json.dumps(row) + '\n' for row in camera_rows))
             with self.assertRaisesRegex(ValueError, 'implementation differs'):
-                verify_delivery_receipt_sources(attempt, {**receipt, 'auditor_sha256': '0' * 64})
+                verify({**receipt, 'auditor_sha256': '0' * 64})
             with self.assertRaisesRegex(ValueError, 'camera receipts incomplete'):
-                verify_delivery_receipt_sources(attempt, {**receipt, 'camera_source_decodes': {}})
+                verify({**receipt, 'camera_source_decodes': {}})
             (attempt / 'raw.mkv').write_bytes(b'changed')
             with self.assertRaisesRegex(ValueError, 'Individual delivery source changed'):
-                verify_delivery_receipt_sources(attempt, receipt)
+                verify(receipt)
+            (attempt / 'raw.mkv').write_bytes(b'raw')
+            with self.assertRaisesRegex(ValueError, 'full-decode receipt missing or changed'):
+                verify({**receipt, 'video_sha256': sha(attempt / 'raw.mkv'),
+                        'source_decode_receipt_sha256': '0' * 64})
+            decode['mapping_sha256'] = '0' * 64
+            decode_path.write_text(json.dumps(decode) + '\n')
+            with self.assertRaisesRegex(ValueError, 'full-decode proof differs'):
+                verify({**receipt, 'source_decode_receipt_sha256': sha(decode_path)})
