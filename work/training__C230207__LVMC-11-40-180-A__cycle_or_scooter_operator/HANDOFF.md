@@ -769,3 +769,11 @@ All 93 Native tests pass. Each of the eight selected bicycle constructions passe
 No original electric asset or registry bytes, independent class/type/power and rider mount review, original electric capture, physical observation or legal review has been supplied. C230207 and C230266 remain the two partials; 251 of 253 assignments are ready. The batch-wide strict gate has not run, and no original physical or legal acceptance is claimed.
 
 The refreshed selected bicycle source comparison proof also passes its fixed-condition, behavior-contrast and negative checks (`selected-source-sync-comparison.log`, SHA-256 `6bb10c55a40c90bbdb9ef89a351dc6d0e6a6c77114795fff6b11296a2433dfcb`).
+
+## 2026-12-05 original bicycle observed behavior audit
+
+The independent original bicycle delivery audit now requires a complete Native posture source on all 600 frames and a positive moving sidewalk interval whose measured mounted or dismounted frames exactly match the selected walking or riding behavior. It rejects unverified posture, incomplete counts and behavior reversal before decoding original videos. Diagnostic selftests retain their synthetic-only path and make no physical claim.
+
+All 94 Native tests pass, including new positive and negative behavior counts. Both bicycle delivery diagnostic selftests, the ordinary and electric synthetic comparison proofs, six conditional electric fallback comparison pairs, and pinned CPU preflight pass. Scoped `worker_check.py --complete` passes. Exact scoped `--complete --require-delivery-ready` exits 1 because this package remains partial. The audit SHA-256 is `a1f91e45b636a3c5ffc43e774d27c9ba0b2f477a54c210669d7e4dd4d7f44ff4`; exact test and proof log hashes are in `result.json` under `original_bicycle_observed_behavior_gate`.
+
+Original loadable electric bicycle and scooter assets and registry bytes, independent class/type/power and rider-mount review, original electric capture and physical review remain unfinished. C230266 is the other partial, so 251 of 253 assignments report ready and the batch-wide strict gate has not run. No original physical or legal outcome is claimed.

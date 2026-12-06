@@ -2,7 +2,9 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
+import subprocess
 
 CHECKS = ('native_source', 'all_participants', 'time_join',
           'full_video_decode', 'actual_pixels', 'physical_completion')
@@ -27,8 +29,14 @@ def check_result(result, case):
         raise ValueError('Original sidewalk pass incomplete')
     measured = result.get('measured_values', {})
     if (measured.get('rider_id') is None or measured.get('pedestrian_id') is None
-            or not isinstance(measured.get('minimum_lateral_footprint_gap_m'), (int, float))):
+            or type(measured.get('minimum_lateral_footprint_gap_m')) not in (int, float)
+            or not math.isfinite(measured['minimum_lateral_footprint_gap_m'])):
         raise ValueError('Missing original source: rider and pedestrian measurements')
+    overlap = measured.get('first_footprint_overlap_frame')
+    ahead = measured.get('first_full_ahead_frame')
+    if (type(overlap) is not int or type(ahead) is not int or
+            not 0 <= overlap < ahead < 600):
+        raise ValueError('Original sidewalk measured full pass missing')
     if result.get('physical_acceptance_claimed') is not False or result.get('legal_verdict_claimed') is not False:
         raise ValueError('Source finalizer preaccepted sidewalk outcome')
     if {row.get('name') for row in result.get('recording_evidence', [])} != {
@@ -81,6 +89,45 @@ def check_source_rows(actors, cameras, frames, audio_frames):
             raise ValueError('Original sidewalk camera/frame join differs at ' + str(index))
 
 
+def verify_camera_source(path, camera_rows, width, height, expected_frames=600):
+    """Decode every lossless BGRA frame and join it to Native camera bytes."""
+    probe = subprocess.run(
+        ['ffprobe', '-v', 'error', '-count_frames', '-select_streams', 'v:0',
+         '-show_entries', 'stream=codec_name,nb_read_frames,width,height,r_frame_rate',
+         '-of', 'json', str(path)], capture_output=True, text=True, timeout=180)
+    if probe.returncode:
+        raise ValueError('Original source camera probe failed')
+    streams = json.loads(probe.stdout).get('streams', [])
+    if (len(streams) != 1 or streams[0].get('codec_name') != 'ffv1' or
+            streams[0].get('nb_read_frames') != str(expected_frames) or
+            streams[0].get('r_frame_rate') != '20/1' or
+            (streams[0].get('width'), streams[0].get('height')) != (width, height)):
+        raise ValueError('Original source camera profile differs')
+    if len(camera_rows) != expected_frames:
+        raise ValueError('Original source camera frame map incomplete')
+    process = subprocess.Popen(
+        ['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error',
+         '-i', str(path), '-f', 'rawvideo', '-pix_fmt', 'bgra', '-threads', '1', '-'],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        size = width * height * 4
+        for index, row in enumerate(camera_rows):
+            pixels = process.stdout.read(size)
+            if (len(pixels) != size or row.get('video_frame') != index or
+                    hashlib.sha256(pixels).hexdigest() != row.get('rgb_sha256')):
+                raise ValueError('Original source camera pixels differ at ' + str(index))
+        if process.stdout.read(1) or process.wait(timeout=300):
+            raise ValueError('Original source camera full decode failed')
+    finally:
+        if process.poll() is None:
+            process.kill()
+        process.communicate(timeout=30)
+    return {'frames': expected_frames, 'sha256': sha(path),
+            'frame_map_sha256': hashlib.sha256(json.dumps(
+                [row['rgb_sha256'] for row in camera_rows],
+                separators=(',', ':')).encode()).hexdigest()}
+
+
 def check_saved_measurements(attempt, reported):
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parent / 'native'))
@@ -110,6 +157,10 @@ def audit(args):
              'microphone_frames': source(attempt, 'pedestrian-microphone-frames.jsonl'),
              'map': source(attempt, 'sidewalk-map-readback.json'),
              'road': source(attempt, 'road.xodr')}
+    views = (('overview', 1920, 1080), ('approach', 1280, 720),
+             ('reference_corner', 1280, 720), ('driver_reference', 1280, 720))
+    for name, _, _ in views:
+        paths[name + '_video'] = source(attempt, name + '.mkv')
     microphone = json.loads(paths['microphone'].read_text())
     paths['pcm'] = source(attempt, microphone['pcm_path'])
     check_review(json.loads(source(attempt, args.review).read_text()), args.case, paths)
@@ -118,6 +169,9 @@ def audit(args):
     frames = [json.loads(line) for line in paths['video_frames'].read_text().splitlines()]
     audio_frames = [json.loads(line) for line in paths['microphone_frames'].read_text().splitlines()]
     check_source_rows(actors, cameras, frames, audio_frames)
+    camera_decodes = {name: verify_camera_source(
+        paths[name + '_video'], [row for row in cameras if row['camera'] == name],
+        width, height) for name, width, height in views}
     for row in result['recording_evidence']:
         source(attempt, row['reference'])
     trace, video = source(attempt, args.trace), source(attempt, args.video)
@@ -134,6 +188,7 @@ def audit(args):
              'auditor_sha256': sha(Path(__file__).resolve()),
              'source_decode_receipt_sha256': sha(decode),
              'source_decode_auditor_sha256': verified['auditor_sha256'],
+             'camera_source_decodes': camera_decodes,
              'human_review_sha256': sha(source(attempt, args.review))}
     output.write_text(json.dumps(proof, indent=2) + '\n')
     return proof
@@ -145,7 +200,9 @@ def selftest(case, negative):
               'maneuver_completed': True, 'physical_acceptance_claimed': False,
               'legal_verdict_claimed': False,
               'measured_values': {'minimum_lateral_footprint_gap_m': 1.0,
-                                  'rider_id': 17, 'pedestrian_id': 19},
+                                  'rider_id': 17, 'pedestrian_id': 19,
+                                  'first_footprint_overlap_frame': 100,
+                                  'first_full_ahead_frame': 200},
               'recording_evidence': [{'name': name} for name in
                   ('rider_and_pedestrian_footprints', 'pedestrian_location_audio',
                    'sidewalk_map_context', 'four_source_views')]}
@@ -154,7 +211,8 @@ def selftest(case, negative):
         check_result(sample, case)
         raise AssertionError('Synthetic sidewalk source accepted')
     check_result(sample, case)
-    for key, value in (('maneuver_completed', False), ('recording_evidence', []),
+    for key, value in (('maneuver_completed', False),
+                       ('recording_evidence', []),
                        ('measured_values', {})):
         changed = {**sample, key: value}
         try:
