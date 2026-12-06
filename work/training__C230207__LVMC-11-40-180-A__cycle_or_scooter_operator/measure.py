@@ -79,9 +79,38 @@ def full_footprint_inside(row, polygon):
     def world(local_x, local_y):
         return (x + local_x * cosine - local_y * sine,
                 y + local_x * sine + local_y * cosine)
-    return all(inside(world(offset[0] + dx, offset[1] + dy), polygon)
-               for dx in (-extent[0], extent[0])
-               for dy in (-extent[1], extent[1]))
+    corners = [world(offset[0] + dx, offset[1] + dy)
+               for dx, dy in ((-extent[0], -extent[1]),
+                              (extent[0], -extent[1]),
+                              (extent[0], extent[1]),
+                              (-extent[0], extent[1]))]
+    if not all(inside(corner, polygon) for corner in corners):
+        return False
+
+    def orientation(a, b, c):
+        return ((b[0] - a[0]) * (c[1] - a[1]) -
+                (b[1] - a[1]) * (c[0] - a[0]))
+
+    def on_segment(a, b, c):
+        return (min(a[0], b[0]) <= c[0] <= max(a[0], b[0]) and
+                min(a[1], b[1]) <= c[1] <= max(a[1], b[1]))
+
+    def crosses(a, b, c, d):
+        ab_c, ab_d = orientation(a, b, c), orientation(a, b, d)
+        cd_a, cd_b = orientation(c, d, a), orientation(c, d, b)
+        return ((ab_c == 0 and on_segment(a, b, c)) or
+                (ab_d == 0 and on_segment(a, b, d)) or
+                (cd_a == 0 and on_segment(c, d, a)) or
+                (cd_b == 0 and on_segment(c, d, b)) or
+                (((ab_c > 0 and ab_d < 0) or
+                  (ab_c < 0 and ab_d > 0)) and
+                 ((cd_a > 0 and cd_b < 0) or
+                  (cd_a < 0 and cd_b > 0))))
+
+    return not any(
+        crosses(corners[i], corners[(i + 1) % 4],
+                polygon[j], polygon[(j + 1) % len(polygon)])
+        for i in range(4) for j in range(len(polygon)))
 
 
 def _unique_json_object(pairs):

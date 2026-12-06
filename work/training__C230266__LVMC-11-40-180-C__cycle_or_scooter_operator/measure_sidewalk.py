@@ -120,8 +120,10 @@ def measure(root, expected_frames=FRAMES):
         row_time = row.get('time_s')
         if (type(row.get('video_frame')) is not int or
                 type(frame.get('video_frame')) is not int or
+                type(frame.get('carla_frame')) is not int or
                 type(row.get('native_frame')) is not int or
                 row['video_frame']!=i or frame['video_frame']!=i or
+                frame['carla_frame']!=frame['native_frame'] or
                 row['native_frame']!=frame['native_frame'] or
                 mic['native_frame']!=frame['native_frame'] or
                 mic['pedestrian_id']!=ped_id or

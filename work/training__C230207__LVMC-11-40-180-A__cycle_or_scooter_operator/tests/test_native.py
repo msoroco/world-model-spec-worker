@@ -59,6 +59,14 @@ class FakeWorld:
 
 
 class NativeDraft(unittest.TestCase):
+    def test_footprint_edge_cannot_cross_concave_sidewalk_gap(self):
+        sidewalk = [[0, 0], [5, 0], [5, 5], [4, 5],
+                    [4, 1], [1, 1], [1, 5], [0, 5]]
+        row = {'rider_xy_m': [2.5, 2.5],
+               'rider_bbox_extent_xyz_m': [2, .5, .5],
+               'rider_bbox_center_xyz_m': [0, 0, 0], 'rider_yaw_deg': 0}
+        self.assertFalse(full_footprint_inside(row, sidewalk))
+
     def test_bicycle_box_readback_and_sidewalk_edge(self):
         vector = lambda x, y, z: type('Vector', (), {'x': x, 'y': y, 'z': z})()
         bicycle = type('Bicycle', (), {'bounding_box': type('Box', (), {

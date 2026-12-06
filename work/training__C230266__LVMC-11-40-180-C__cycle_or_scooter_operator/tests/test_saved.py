@@ -122,6 +122,10 @@ class SavedSidewalkSource(unittest.TestCase):
                      'time join differs'),
                     ('video_frames.jsonl', 1, 'video_frame', True,
                      'time join differs'),
+                    ('video_frames.jsonl', 1, 'carla_frame', 10002,
+                     'time join differs'),
+                    ('video_frames.jsonl', 1, 'carla_frame', 10001.0,
+                     'time join differs'),
                     ('camera-frames.jsonl', 0, 'video_frame', 0.0,
                      'camera frame join differs'),
                     ('camera-frames.jsonl', 0, 'native_frame', 10000.0,
@@ -196,6 +200,8 @@ class SavedSidewalkSource(unittest.TestCase):
                 for index in range(311,len(rows)):
                     row=json.loads(rows[index])
                     row['native_frame']+=1
+                    if 'carla_frame' in row:
+                        row['carla_frame']=row['native_frame']
                     if 'camera_native_frames' in row:
                         row['camera_native_frames']={name:row['native_frame']
                                                      for name in NAMES}
