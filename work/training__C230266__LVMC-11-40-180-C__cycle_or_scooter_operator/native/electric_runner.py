@@ -4,6 +4,8 @@ import hashlib
 import json
 import math
 import os
+import re
+from datetime import date
 from pathlib import Path
 import queue
 import subprocess
@@ -26,6 +28,16 @@ CANDIDATE_BEHAVIOR = {
 }
 ROAD = HERE / ('authored-road.xodr' if (HERE / 'authored-road.xodr').is_file()
                else 'road.xodr')
+
+
+def valid_review_date(value):
+    if not isinstance(value, str) or re.fullmatch(r'\d{4}-\d{2}-\d{2}', value) is None:
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
 
 
 def camera_specs(config):
@@ -246,6 +258,7 @@ def capture_review_required(config):
             review['reviewer'].strip().casefold() ==
             review['asset_author'].strip().casefold() or
             not isinstance(review.get('method'), str) or not review['method'].strip() or
+            not valid_review_date(review.get('review_date')) or
             not isinstance(assets, list) or len(assets) != 2 or
             not isinstance(rows, list) or len(rows) != 2 or
             not all(isinstance(item, dict) for item in assets + rows) or

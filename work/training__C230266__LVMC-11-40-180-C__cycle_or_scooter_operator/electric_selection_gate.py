@@ -7,6 +7,8 @@ import argparse
 import hashlib
 import json
 import math
+import re
+from datetime import date
 from pathlib import Path
 
 from device_asset_preflight import audit
@@ -23,6 +25,16 @@ def sha(path):
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def valid_review_date(value):
+    if not isinstance(value, str) or re.fullmatch(r'\d{4}-\d{2}-\d{2}', value) is None:
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
 
 
 def registration_binding(path, expected_sha256, device_class, blueprint_id,
@@ -65,11 +77,17 @@ def validate(inventory_path, review_path):
             'Original electric review binds another assignment')
     require(review.get('inventory_sha256') == inventory_sha256,
             'Original electric review binds stale inventory')
-    require(review.get('reviewer') and review.get('method') and
-            review.get('reviewer') != review.get('asset_author'),
-            'Independent reviewer and method required')
+    reviewer, author, method = (review.get('reviewer'), review.get('asset_author'),
+                                review.get('method'))
+    require(isinstance(reviewer, str) and reviewer.strip() and
+            isinstance(author, str) and author.strip() and
+            isinstance(method, str) and method.strip() and
+            valid_review_date(review.get('review_date')) and
+            reviewer.strip().casefold() != author.strip().casefold(),
+            'Independent reviewer, method and real review date required')
     rows = review.get('classes')
     require(isinstance(rows, list) and len(rows) == 2 and
+            all(isinstance(row, dict) for row in rows) and
             {row.get('device_class') for row in rows} == set(CLASSES),
             'Separate original source review required for both electric classes')
     assets = {row['device_class']: row for row in inventory['assets']}
@@ -88,7 +106,9 @@ def validate(inventory_path, review_path):
                 row.get('motor_power_reviewed') is True,
                 'Independent electric type, power and class review incomplete: ' + device_class)
         findings = row.get('source_findings')
-        require(isinstance(findings, dict) and row.get('limitations'),
+        require(isinstance(findings, dict) and
+                isinstance(row.get('limitations'), str) and
+                row['limitations'].strip(),
                 'Original source findings and limitations required: ' + device_class)
         refs = row.get('source_sha256') or {}
         for prefix in SOURCES:

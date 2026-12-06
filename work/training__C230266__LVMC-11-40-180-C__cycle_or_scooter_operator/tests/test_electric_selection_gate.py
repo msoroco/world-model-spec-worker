@@ -77,7 +77,8 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             review = {'format': 'c230266-original-electric-source-review-v1',
                       'assignment_id': PACKAGE.name, 'inventory_sha256': sha(inventory),
                       'reviewer': 'fixture reviewer', 'asset_author': 'fixture author',
-                      'method': 'synthetic shape test only', 'classes': rows}
+                      'method': 'synthetic shape test only',
+                      'review_date': '2026-12-05', 'classes': rows}
             review_path = folder / 'review.json'
 
             def check(value=review):
@@ -269,8 +270,36 @@ class ElectricSelectionGateChecks(unittest.TestCase):
                 build(inventory, review_path)
             with self.assertRaisesRegex(ValueError, 'Independent reviewer'):
                 check({**review, 'reviewer': review['asset_author']})
+            for changed in (
+                    {**review, 'asset_author': None},
+                    {**review, 'asset_author': '  '},
+                    {**review, 'reviewer': ' FIXTURE AUTHOR '},
+                    {**review, 'reviewer': ['fixture reviewer']},
+                    {**review, 'method': ['synthetic shape test only']},
+                    {**review, 'method': '  '}):
+                with self.subTest(changed=changed):
+                    with self.assertRaisesRegex(ValueError, 'Independent reviewer'):
+                        check(changed)
+            for invalid_date in (None, 0, True, '2026-02-30', '2026-1-2',
+                                 '2026-12-05T00:00:00'):
+                with self.subTest(review_date=invalid_date):
+                    changed = {**review, 'review_date': invalid_date}
+                    with self.assertRaisesRegex(ValueError, 'real review date'):
+                        check(changed)
+                    review_path.write_text(json.dumps(changed))
+                    with self.assertRaisesRegex(ValueError, 'Independent two-class'):
+                        capture_review_required({**reviewed_config,
+                                                 'electric_source_review_sha256': sha(review_path)})
+            review_path.write_bytes(original_review)
             with self.assertRaisesRegex(ValueError, 'both electric classes'):
                 check({**review, 'classes': rows[:1]})
+            with self.assertRaisesRegex(ValueError, 'both electric classes'):
+                check({**review, 'classes': [rows[0], 'electric_scooter']})
+            for limitations in (['synthetic'], '  ', None):
+                with self.subTest(limitations=limitations):
+                    with self.assertRaisesRegex(ValueError, 'findings and limitations'):
+                        check({**review, 'classes': [
+                            {**rows[0], 'limitations': limitations}, rows[1]]})
             with self.assertRaisesRegex(ValueError, 'provenance review incomplete'):
                 check({**review, 'classes': [{**rows[0], 'synthetic_or_placeholder': True}, rows[1]]})
             with self.assertRaisesRegex(ValueError, 'review source changed'):

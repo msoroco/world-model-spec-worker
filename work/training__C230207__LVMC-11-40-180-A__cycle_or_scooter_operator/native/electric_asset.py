@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+from datetime import date
 from pathlib import Path
 
 
@@ -24,6 +26,16 @@ ORDINARY_BICYCLES = frozenset({
 def review_digest(review: dict) -> str:
     return hashlib.sha256(json.dumps(review, sort_keys=True, separators=(',', ':'))
                           .encode('utf-8')).hexdigest()
+
+
+def _valid_review_date(value) -> bool:
+    if not isinstance(value, str) or re.fullmatch(r'\d{4}-\d{2}-\d{2}', value) is None:
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
 
 
 def _evidence_source(name: str, evidence, bound: dict, source_bytes: dict) -> str:
@@ -64,7 +76,7 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
             or not isinstance(reviewer, str) or not reviewer.strip()
             or not isinstance(author, str) or not author.strip()
             or reviewer.strip().casefold() == author.strip().casefold()
-            or not review.get('review_date')
+            or not _valid_review_date(review.get('review_date'))
             or review.get('classification_conclusion') != machine_class):
         raise ValueError('Independent class-specific asset review required')
     if not review.get('power_source_evidence') or not review.get('device_geometry_evidence'):

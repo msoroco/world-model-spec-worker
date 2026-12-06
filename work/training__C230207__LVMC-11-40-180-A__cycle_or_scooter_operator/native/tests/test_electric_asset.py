@@ -15,6 +15,7 @@ SPEC = importlib.util.spec_from_file_location('c230207_electric_asset', MODULE)
 electric_asset = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(electric_asset)
 from electric_source_preflight import preflight
+import electric_source_preflight as source_preflight
 from electric_runner import CAMERAS, execute
 
 CAMERA_PLAN = [{'name': name, 'width': width, 'height': height}
@@ -153,6 +154,13 @@ class ElectricAssetTests(unittest.TestCase):
         changed.pop('asset_author')
         with self.assertRaisesRegex(ValueError, 'Independent class-specific'):
             electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
+
+    def test_review_date_must_be_a_real_iso_calendar_day(self):
+        for invalid in (0, 1, True, '2026-02-30', '2026-1-2', '2026-12-05T00:00:00', ''):
+            with self.subTest(review_date=invalid):
+                changed = {**self.review, 'review_date': invalid}
+                with self.assertRaisesRegex(ValueError, 'Independent class-specific'):
+                    electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
 
     def test_registry_declaration_must_bind_blueprint_and_asset_bytes(self):
         registration_ref = self.review['native_blueprint_registration']
@@ -383,6 +391,36 @@ class ElectricAssetTests(unittest.TestCase):
         self.assertFalse(report['live_blueprints_verified'])
         self.assertFalse(report['review_authenticity_verified'])
         self.assertFalse(report['physical_acceptance_claimed'])
+        original_read_bytes = Path.read_bytes
+        changed_review = {'done': False}
+
+        def change_review_after_read(path):
+            data = original_read_bytes(path)
+            if path == bicycle_path and not changed_review['done']:
+                changed_review['done'] = True
+                path.write_bytes(data + b'changed after initial read\n')
+            return data
+
+        with patch.object(Path, 'read_bytes', change_review_after_read):
+            with self.assertRaisesRegex(ValueError, 'review changed during both-class preflight'):
+                preflight(paths, self.root)
+        self.assertTrue(changed_review['done'])
+        bicycle_path.write_text(json.dumps(self.review) + '\n')
+        original_mounted_plan = source_preflight.mounted_operator_plan
+
+        def change_first_class_after_validation(review, binding, root):
+            mount = original_mounted_plan(review, binding, root)
+            if review['machine_class'] == 'electric_bicycle':
+                (self.root / 'review.txt').write_text('changed after first class validation\n')
+            return mount
+
+        with patch.object(source_preflight, 'mounted_operator_plan',
+                          change_first_class_after_validation):
+            with self.assertRaisesRegex(ValueError, 'source changed during both-class preflight'):
+                preflight(paths, self.root)
+        (self.root / 'review.txt').write_text(
+            'motor review: motor and battery\nframe review: cycle frame and pedals\n'
+            'synthetic rider placement diagram\n')
         scooter_source.write_text('Changed synthetic fixture.\n')
         with self.assertRaisesRegex(ValueError, 'hash changed'):
             preflight(paths, self.root)

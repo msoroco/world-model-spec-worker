@@ -4,6 +4,7 @@ Passing this preflight proves referenced bytes and review schema only. A local
 Native blueprint readback and original pixel review are separate requirements.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -15,12 +16,16 @@ def preflight(review_paths: dict, source_root: Path) -> dict:
     classes = ('electric_bicycle', 'electric_scooter')
     if set(review_paths) != set(classes):
         raise ValueError('Both exact electric class reviews required')
+    source_root = Path(source_root).resolve()
     bindings = {}
+    review_snapshots = {}
     for kind in classes:
         path = Path(review_paths[kind]).resolve()
         if not path.is_file():
             raise ValueError(f'Missing {kind} class review file')
-        review = json.loads(path.read_text())
+        review_bytes = path.read_bytes()
+        review_snapshots[path] = hashlib.sha256(review_bytes).hexdigest()
+        review = json.loads(review_bytes)
         bindings[kind] = validate_review_sources(kind, review, source_root)
         bindings[kind]['rider_mount_review'] = mounted_operator_plan(review, bindings[kind], source_root)
     if bindings[classes[0]]['blueprint_id'] == bindings[classes[1]]['blueprint_id']:
@@ -28,6 +33,15 @@ def preflight(review_paths: dict, source_root: Path) -> dict:
     if (bindings[classes[0]]['loadable_asset_source_ref']['sha256'] ==
             bindings[classes[1]]['loadable_asset_source_ref']['sha256']):
         raise ValueError('Distinct electric classes require distinct loadable asset source bytes')
+    for path, expected in review_snapshots.items():
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+            raise ValueError('Electric class review changed during both-class preflight')
+    for binding in bindings.values():
+        for relative, expected in binding['review_source_sha256'].items():
+            path = (source_root / relative).resolve()
+            if (source_root not in path.parents or not path.is_file() or
+                    hashlib.sha256(path.read_bytes()).hexdigest() != expected):
+                raise ValueError('Electric class source changed during both-class preflight')
     return {'format': 'worker-c230207-electric-source-preflight-v1',
             'source_material_validated': True,
             'live_blueprints_verified': False,
