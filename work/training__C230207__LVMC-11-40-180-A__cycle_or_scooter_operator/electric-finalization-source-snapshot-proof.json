@@ -1,0 +1,84 @@
+{
+  "change": "Pins saved measurement inputs and reviewed asset bytes across electric validation and sidewalk finalization; removes derived outputs if a source changes during finalization.",
+  "checks": [
+    {
+      "command": ".venv-cpu/bin/python -B -m unittest discover -s work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/native/tests -p test_electric_finalize.py -v",
+      "exit_code": 0,
+      "log": "finalization-snapshot-focused.log",
+      "sha256": "f32a148ad52b725b1ebbd7782b54bc060124be846455d4a93d1bffed84a899fc"
+    },
+    {
+      "command": ".venv-cpu/bin/python -B -m unittest discover -s work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/native/tests -v",
+      "exit_code": 0,
+      "log": "finalization-snapshot-native.log",
+      "sha256": "25c4423b7f6063d243411c509fbf4019404963260938d23ba3ef57564b644138"
+    },
+    {
+      "command": ".venv-cpu/bin/python -B -m unittest discover -s work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/tests -v",
+      "exit_code": 0,
+      "log": "finalization-snapshot-owner.log",
+      "sha256": "1616676e09791241734a06e6d7c706df95a374cb75506030079f9b4b215da742"
+    },
+    {
+      "command": ".venv-cpu/bin/python -B runtime.py preflight",
+      "exit_code": 0,
+      "log": "finalization-snapshot-preflight.log",
+      "sha256": "5f85c20f6a45d61e511b48d21f297b905bc9a45f2bc87386fe056544139dc7a9"
+    },
+    {
+      "command": ".venv-cpu/bin/python -B work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/prove-electric-finalize.py",
+      "exit_code": 0,
+      "log": "finalization-snapshot-prove-electric-finalize.log",
+      "sha256": "69579af0200f4199e393fea7837090152091c51bd50a7a1bdc7042cc17f26add"
+    },
+    {
+      "command": ".venv-cpu/bin/python -B work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/prove-electric-comparison.py",
+      "exit_code": 0,
+      "log": "finalization-snapshot-prove-electric-comparison.log",
+      "sha256": "ca36d38ba3a3e60e390f61caba48f52dd5544ad3b0687f2f6434b244f59b287b"
+    },
+    {
+      "command": ".venv-cpu/bin/python -B work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/prove-conditional-electric-scaffolds.py",
+      "exit_code": 0,
+      "log": "finalization-snapshot-prove-conditional-electric-scaffolds.log",
+      "sha256": "24861fdbdd90c036281f92e3bc8d2e1ce343a01f240433795ef91e598f75af41"
+    },
+    {
+      "command": ".venv-cpu/bin/python -B work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/prove-conditional-electric-saved-fallbacks.py",
+      "exit_code": 0,
+      "log": "finalization-snapshot-prove-conditional-electric-saved-fallbacks.log",
+      "sha256": "7c676d040978da9894a124636a240047c9db2393471f28f2bdc3e41c1c199368"
+    },
+    {
+      "command": ".venv-cpu/bin/python -B work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/prove-conditional-electric-fallback-comparisons.py",
+      "exit_code": 0,
+      "log": "finalization-snapshot-prove-conditional-electric-fallback-comparisons.log",
+      "sha256": "6411f68bfd4da1013a68a9eee81a2407fb1dfcc6f453298f52e96d2b84316e34"
+    },
+    {
+      "command": ".venv-cpu/bin/python -B worker_check.py --assignment training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator --complete",
+      "exit_code": 0,
+      "log": "finalization-snapshot-complete.log",
+      "sha256": "a63a84c3224926207f751a3bc43fe930eb4cd98fe7ade49afbb6382511284d0c"
+    },
+    {
+      "command": ".venv-cpu/bin/python -B worker_check.py --assignment training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator --complete --require-delivery-ready",
+      "exit_code": 1,
+      "log": "finalization-snapshot-strict.log",
+      "sha256": "43074c0eaed5ec5723a17a7291dd6aaf59fb0d559598b753d03e7611f5d4ae93"
+    }
+  ],
+  "format": "worker-c230207-electric-finalization-source-snapshot-proof-v1",
+  "negative_tests": [
+    "reviewed asset source changed after electric validation",
+    "saved poses changed while sidewalk finalizer runs, with derived output cleanup",
+    "reviewed asset source symlink changed during sidewalk finalization"
+  ],
+  "physical_acceptance_claimed": false,
+  "scoped_strict_failure": "Preparation acceptance failed: partial/missing packages remain",
+  "source_sha256": {
+    "native/electric_finalize.py": "bb31628cbb08f08ed312e807d19ae7b107057c96e6f6f7f87013a2f55e9aa8f8",
+    "native/tests/test_electric_finalize.py": "34b97b6bc3d64758f46f24f1132ee881d52a7952dd01b5793de91834a9330606"
+  },
+  "synthetic_only": true
+}

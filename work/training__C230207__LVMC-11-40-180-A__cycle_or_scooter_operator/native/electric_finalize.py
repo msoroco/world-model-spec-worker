@@ -9,9 +9,11 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 
 from finalize import (finalize as finalize_sidewalk, required,
-                      sidewalk_riding_observation as base_sidewalk_riding_observation)
+                      sidewalk_riding_observation as base_sidewalk_riding_observation,
+                      SOURCES)
 from electric_asset import review_digest, validate_review_sources
 from electric_runner import mounted_operator_plan
 
@@ -47,6 +49,42 @@ def validate_candidate_config(config, native):
 def sidewalk_riding_observation(observed, config):
     """Expose the unchanged sidewalk measurement method for electric cases."""
     return base_sidewalk_riding_observation(observed, config)
+
+
+def snapshot_finalization_sources(attempt):
+    """Pin saved measurement inputs and reviewed asset bytes across finalization."""
+    attempt = Path(attempt).resolve()
+    names = ('config.json', 'restriction-context.json', 'measurement-contract.json',
+             'acquisition-provenance.json', *SOURCES)
+    paths = [required(attempt, name) for name in names]
+    config = json.loads(paths[0].read_bytes())
+    review = config.get('electric_asset_review')
+    root_text = config.get('electric_asset_source_root')
+    if root_text is None:
+        root_text = os.environ.get('CARLA_ELECTRIC_ASSET_SOURCE_ROOT')
+    if not isinstance(root_text, str) or not Path(root_text).is_absolute():
+        raise ValueError('Saved electric asset source root missing during finalization')
+    source_root = Path(root_text)
+    resolved_root = source_root.resolve()
+    if not isinstance(review, dict) or not isinstance(review.get('source_refs'), list):
+        raise ValueError('Saved electric asset review missing during finalization')
+    for ref in review['source_refs']:
+        relative = ref.get('path') if isinstance(ref, dict) else None
+        if not isinstance(relative, str) or not relative:
+            raise ValueError('Saved electric asset source path missing during finalization')
+        path = source_root / relative
+        resolved = path.resolve()
+        if resolved_root not in resolved.parents or not path.is_file():
+            raise ValueError('Saved electric asset source unavailable during finalization')
+        paths.append(path)
+    return {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
+
+
+def verify_finalization_sources(snapshot):
+    for name, expected in snapshot.items():
+        path = Path(name)
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+            raise ValueError('Electric saved source changed during finalization: ' + name)
 
 
 def validate_electric_recording(attempt):
@@ -226,8 +264,20 @@ def validate_electric_recording(attempt):
 
 
 def finalize(attempt, output):
+    sources = snapshot_finalization_sources(attempt)
     binding = validate_electric_recording(attempt)
+    verify_finalization_sources(sources)
     report = finalize_sidewalk(attempt, output)
+    try:
+        verify_finalization_sources(sources)
+    except ValueError:
+        # The sidewalk finalizer may already have written these derived files.
+        Path(output).unlink(missing_ok=True)
+        (Path(attempt) / 'result.json').unlink(missing_ok=True)
+        observations = Path(attempt) / 'recorded-observations'
+        if observations.is_dir() and not observations.is_symlink():
+            shutil.rmtree(observations)
+        raise
     report['electric_asset_binding'] = binding
     Path(output).write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
     return report

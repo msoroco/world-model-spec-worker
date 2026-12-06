@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from electric_finalize import validate_electric_recording
+from electric_finalize import finalize, validate_electric_recording
 from electric_asset import review_digest
 
 
@@ -58,6 +58,61 @@ class ElectricFinalizeTests(unittest.TestCase):
         (self.root / 'acquisition-provenance.json').write_text(json.dumps(self.provenance) + '\n')
         (self.root / 'bicycle-poses.jsonl').write_text(
             ''.join(json.dumps(self.row) + '\n' for _ in range(count)))
+
+    def write_finalization_sources(self):
+        (self.root / 'measurement-contract.json').write_text('{}\n')
+        for name in ('video_frames.jsonl', 'road.xodr', 'trace.jsonl'):
+            (self.root / name).write_text('Synthetic finalization source.\n')
+
+    def test_finalization_source_snapshot_rejects_drift(self):
+        self.write_finalization_sources()
+        output = self.root / 'electric-result.json'
+        with patch('electric_finalize.finalize_sidewalk', return_value={'case_id': 'fixture'}):
+            self.assertEqual(finalize(self.root, output)['electric_asset_binding']['native_actor_id'], 42)
+
+        original_validate = validate_electric_recording
+
+        def change_after_validation(attempt):
+            binding = original_validate(attempt)
+            (self.root / 'asset-source.txt').write_text('Changed during validation.\n')
+            return binding
+
+        with patch('electric_finalize.validate_electric_recording', side_effect=change_after_validation), \
+                patch('electric_finalize.finalize_sidewalk', return_value={'case_id': 'fixture'}):
+            with self.assertRaisesRegex(ValueError, 'source changed during finalization'):
+                finalize(self.root, output)
+        self.root.joinpath('asset-source.txt').write_text(
+            'Synthetic class and power review fixture only.\nsynthetic review fixture\nsynthetic rider position\n')
+
+        def change_during_sidewalk(attempt, result_path):
+            (self.root / 'bicycle-poses.jsonl').write_text('Changed during measurement.\n')
+            Path(result_path).write_text('Unverified derived result.\n')
+            (self.root / 'result.json').write_text('Unverified derived result.\n')
+            observations = self.root / 'recorded-observations'
+            observations.mkdir()
+            (observations / 'cycle_pose.jsonl').write_text('Unverified observation.\n')
+            return {'case_id': 'fixture'}
+
+        with patch('electric_finalize.finalize_sidewalk', side_effect=change_during_sidewalk):
+            with self.assertRaisesRegex(ValueError, 'source changed during finalization'):
+                finalize(self.root, output)
+        self.assertFalse(output.exists())
+        self.assertFalse((self.root / 'result.json').exists())
+        self.assertFalse((self.root / 'recorded-observations').exists())
+
+        self.write_sources()
+        alternate = self.root / 'alternate-asset-source.txt'
+        alternate.write_text('Substituted through a source link.\n')
+
+        def switch_asset_link(attempt, result_path):
+            source = self.root / 'asset-source.txt'
+            source.unlink()
+            source.symlink_to(alternate)
+            return {'case_id': 'fixture'}
+
+        with patch('electric_finalize.finalize_sidewalk', side_effect=switch_asset_link):
+            with self.assertRaisesRegex(ValueError, 'source changed during finalization'):
+                finalize(self.root, output)
 
     def test_positive_original_actor_and_source_join(self):
         binding = validate_electric_recording(self.root)

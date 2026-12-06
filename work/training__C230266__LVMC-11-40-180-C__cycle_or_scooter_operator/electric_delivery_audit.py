@@ -683,11 +683,68 @@ def validate(attempt, case, review_name):
             'original_rider_signal_playback': playback}
 
 
+def snapshot_electric_sources(attempt, review_name):
+    """Pin the saved and reviewed electric bytes consumed by this audit."""
+    attempt = Path(attempt).resolve()
+    names = ('config.json', 'result.json', 'electric-device-evidence.json',
+             'rider-signal-playback.jsonl', 'sidewalk-actors.jsonl',
+             'pedestrian-microphone.json', 'pedestrian-microphone-frames.jsonl',
+             review_name)
+    paths = [attempt / name for name in names]
+    for name in names:
+        source(attempt, name)
+    config = json.loads((attempt / 'config.json').read_bytes())
+    paths.extend((HERE / 'electric-alternative-plan.json',
+                  HERE / 'native/authored-road.xodr'))
+    for prefix in SOURCES:
+        value = config.get(prefix + '_source')
+        if not isinstance(value, str) or not Path(value).is_file():
+            raise ValueError('Original electric selected source missing: ' + prefix)
+        paths.append(Path(value))
+    for key in ('electric_source_inventory_path', 'electric_source_review_path'):
+        value = config.get(key)
+        if not isinstance(value, str) or not Path(value).is_file():
+            raise ValueError('Original electric reviewed source missing: ' + key)
+        paths.append(Path(value))
+    inventory = json.loads(Path(config['electric_source_inventory_path']).read_bytes())
+    review = json.loads(Path(config['electric_source_review_path']).read_bytes())
+    for asset in inventory.get('assets', []):
+        for prefix in (*SOURCES, 'rider_mount'):
+            value = asset.get(prefix + '_source') if isinstance(asset, dict) else None
+            if not isinstance(value, str) or not Path(value).is_file():
+                raise ValueError('Original electric reviewed source missing: ' + prefix)
+            paths.append(Path(value))
+    for row in review.get('classes', []):
+        registration = row.get('native_blueprint_registration') if isinstance(row, dict) else None
+        value = registration.get('source') if isinstance(registration, dict) else None
+        if not isinstance(value, str) or not Path(value).is_file():
+            raise ValueError('Original electric Native registration source missing')
+        paths.append(Path(value))
+    return {str(path): {'resolved': str(path.resolve()), 'sha256': sha(path)}
+            for path in paths}
+
+
+def verify_electric_source_snapshot(snapshot):
+    for name, expected in snapshot.items():
+        path = Path(name)
+        if (not path.is_file() or str(path.resolve()) != expected['resolved'] or
+                sha(path) != expected['sha256']):
+            raise ValueError('Original electric source changed during delivery audit: ' + name)
+
+
 def audit(args):
+    snapshot = snapshot_electric_sources(args.attempt, args.review)
     binding = validate(args.attempt, args.case, args.review)
+    verify_electric_source_snapshot(snapshot)
     result = json.loads(source(Path(args.attempt).resolve(), 'result.json').read_text())
     verify_measured_values(args.attempt, result.get('measured_values'))
     proof = base_audit(args)
+    try:
+        verify_electric_source_snapshot(snapshot)
+    except ValueError:
+        Path(args.output).unlink(missing_ok=True)
+        Path(args.output).with_name('source-decode-' + args.case.rsplit('__', 1)[-1] + '.json').unlink(missing_ok=True)
+        raise
     proof['base_auditor_sha256'] = proof['auditor_sha256']
     proof['auditor_sha256'] = sha(Path(__file__).resolve())
     proof['electric_source_binding'] = binding

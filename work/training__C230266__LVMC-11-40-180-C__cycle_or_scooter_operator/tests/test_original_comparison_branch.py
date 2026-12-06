@@ -136,6 +136,9 @@ class OriginalComparisonBranchTests(unittest.TestCase):
             args = SimpleNamespace(attempt=str(root), case='source-shaped-test',
                                    review='unused', output=str(root / 'audit.json'))
             with mock.patch.object(electric_delivery_audit, 'validate', return_value={}), \
+                    mock.patch.object(electric_delivery_audit, 'snapshot_electric_sources',
+                                      return_value={}), \
+                    mock.patch.object(electric_delivery_audit, 'verify_electric_source_snapshot'), \
                     mock.patch.object(electric_delivery_audit, 'base_audit',
                                       return_value={'passed': True,
                                                     'auditor_sha256': 'source-shaped-test'}):
