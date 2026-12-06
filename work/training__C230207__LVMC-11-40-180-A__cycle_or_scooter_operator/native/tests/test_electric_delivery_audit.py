@@ -185,6 +185,7 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
         for path, tag, attributes in (
                 ('road/lanes/laneSection/left', 'lane', {'id': '1', 'type': 'driving'}),
                 ('road/planView', 'geometry', {'s': '40', 'x': '-40'}),
+                ('road/planView/geometry', 'arc', {'curvature': '.1'}),
                 ('road/lanes/laneSection/right/lane[@id="-2"]', 'width',
                  {'sOffset': '1', 'a': '2'})):
             with self.subTest(path=path, tag=tag), self.assertRaises(ValueError):
@@ -467,8 +468,15 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
                                               [{**rows[300], **changed}] + rows[301:])
 
     def test_original_trace_join_rejects_type_confused_frames_and_clocks(self):
-        trace = [{'frame': 1000+i, 'time_s': i/20} for i in range(600)]
-        poses = [{'native_frame': 1000+i, 'time_s': i/20} for i in range(600)]
+        trace = [{'frame': 1000+i, 'time_s': i/20,
+                  'position_m': [i * .1, 2.0, 1.0],
+                  'velocity_mps': [2.0, 0.0, 0.0], 'heading_deg': 0.0}
+                 for i in range(600)]
+        poses = [{'native_frame': 1000+i, 'time_s': i/20,
+                  'rider_xy_m': [i * .1, 2.0], 'rider_z_m': 1.0,
+                  'velocity_xy_mps': [2.0, 0.0],
+                  'rider_velocity_z_mps': 0.0, 'rider_yaw_deg': 0.0}
+                 for i in range(600)]
         self.assertIsNone(check_saved_trace_join(trace, poses))
         for changed in ({'frame': True}, {'frame': 1299},
                         {'time_s': True}, {'time_s': float('nan')},
@@ -480,6 +488,19 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'actor and trace join failed'):
             changed_poses = poses[:300] + [{**poses[300], 'time_s': True}] + poses[301:]
             check_saved_trace_join(trace, changed_poses)
+        for changed in ({'position_m': [99.0, 2.0, 1.0]},
+                        {'velocity_mps': [0.0, 0.0, 0.0]},
+                        {'heading_deg': 90.0}):
+            with self.subTest(changed=changed), self.assertRaisesRegex(
+                    ValueError, 'trace and device state differ'):
+                changed_trace = trace[:300] + [{**trace[300], **changed}] + trace[301:]
+                check_saved_trace_join(changed_trace, poses)
+        for changed in ({'position_m': [True, 2.0, 1.0]},
+                        {'velocity_mps': [float('nan'), 0.0, 0.0]}):
+            with self.subTest(changed=changed), self.assertRaisesRegex(
+                    ValueError, 'trace and device state source missing'):
+                changed_trace = trace[:300] + [{**trace[300], **changed}] + trace[301:]
+                check_saved_trace_join(changed_trace, poses)
 
     def test_original_device_and_operator_heights_reject_vertical_jumps(self):
         rows = [{'time_s': i / 20, 'rider_z_m': 1.0, 'operator_z_m': 2.0,

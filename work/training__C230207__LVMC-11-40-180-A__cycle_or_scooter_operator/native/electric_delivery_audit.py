@@ -41,7 +41,8 @@ def check_original_sidewalk_source(context, road_text):
                 road.get('junction') == '-1' and
                 float(road.get('length')) == 160 and geometry is not None and
                 len(road.findall('planView/geometry')) == 1 and
-                geometry.find('line') is not None and
+                len(geometry) == 1 and geometry[0].tag == 'line' and
+                len(geometry[0]) == 0 and
                 all(float(geometry.get(key)) == value for key, value in
                     (('s', 0), ('x', -80), ('y', 0), ('hdg', 0), ('length', 160))) and
                 len(sections) == 1 and float(sections[0].get('s')) == 0 and
@@ -419,6 +420,29 @@ def check_saved_trace_join(trace, poses):
                 trace_row['time_s'] >= 0 and pose_row['time_s'] >= 0 and
                 abs(trace_row['time_s'] - pose_row['time_s']) < 1e-6,
                 'Original electric actor and trace join failed')
+        trace_position = trace_row.get('position_m')
+        trace_velocity = trace_row.get('velocity_mps')
+        pose_position = pose_row.get('rider_xy_m')
+        pose_velocity = pose_row.get('velocity_xy_mps')
+        require(isinstance(trace_position, list) and len(trace_position) == 3 and
+                isinstance(trace_velocity, list) and len(trace_velocity) == 3 and
+                isinstance(pose_position, list) and len(pose_position) == 2 and
+                isinstance(pose_velocity, list) and len(pose_velocity) == 2 and
+                all(type(value) in (int, float) and math.isfinite(value)
+                    for value in (*trace_position, *trace_velocity,
+                                  *pose_position, *pose_velocity,
+                                  pose_row.get('rider_z_m'),
+                                  pose_row.get('rider_velocity_z_mps'),
+                                  trace_row.get('heading_deg'),
+                                  pose_row.get('rider_yaw_deg'))),
+                'Original electric trace and device state source missing')
+        require(math.dist(trace_position,
+                          [*pose_position, pose_row['rider_z_m']]) < 1e-6 and
+                math.dist(trace_velocity,
+                          [*pose_velocity, pose_row['rider_velocity_z_mps']]) < 1e-6 and
+                abs(math.remainder(trace_row['heading_deg'] -
+                                   pose_row['rider_yaw_deg'], 360)) < 1e-6,
+                'Original electric trace and device state differ')
 
 
 def check_saved_vertical_continuity(poses):

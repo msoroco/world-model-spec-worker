@@ -173,6 +173,12 @@ class SavedSidewalkSource(unittest.TestCase):
                             pcm_encoding='hex_s16le_diagnostic')
             (root/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
             self.assertEqual(measure(root)['source_kind'],'synthetic_cpu')
+            for encoding in (None, 'raw_s16le'):
+                metadata['pcm_encoding']=encoding
+                (root/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
+                with self.assertRaisesRegex(ValueError,'encoding must be explicit'):
+                    measure(root)
+            metadata['pcm_encoding']='hex_s16le_diagnostic'
             metadata['source_kind']='live_external_microphone'
             (root/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
             with self.assertRaisesRegex(ValueError,'cannot claim original'):

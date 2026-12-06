@@ -66,6 +66,8 @@ def validate_source(output, expected_frames=600):
             raise ValueError('Original microphone source path differs')
     elif metadata.get('pcm_path') != 'pedestrian-microphone.hex':
         raise ValueError('Diagnostic microphone source path differs')
+    elif metadata.get('pcm_encoding') != 'hex_s16le_diagnostic':
+        raise ValueError('Diagnostic microphone encoding must be explicit')
     raw = output / metadata['pcm_path']
     if not raw.is_file() or raw.is_symlink():
         raise ValueError('Original pedestrian microphone source missing')

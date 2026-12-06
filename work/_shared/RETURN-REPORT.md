@@ -1,3 +1,21 @@
+## 2026-12-06 C230207 saved trace and device state join
+
+The original electric delivery auditor now compares every Native trace position, velocity and heading with the saved device pose, alongside the existing frame and clock join. It rejects missing, type-confused, nonfinite and mismatched state. Source-shaped regressions pass; both 600-frame synthetic diagnostic traces pass after adding diagnostic z values in scratch. Native 128 tests and owner 20 tests pass. The 16 conditional primary/fallback constructions were rebuilt and pass offline checks; 12 saved fallback diagnostics and six comparisons pass. CPU preflight and scoped static check pass. Proof `trace-state-proof.json` SHA-256 `e1311799694f78f6c3fc2e2d0f6198e4c35347547d3fc2201af05b909e53a7f8` indexes source and normalized logs.
+
+Exact scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` stays partial. Original reviewed electric device assets, Native captures and independent physical/legal reviews remain unfinished. C230266 is the other partial; 251 of 253 are ready. The batch-wide strict gate has not run.
+
+## 2026-12-06 C230207 straight road source geometry
+
+The original electric delivery auditor now requires the sealed road geometry to contain exactly one line element. It rejects an additional arc that would make the measured straight sidewalk polygon inconsistent with the road source. The source-shaped regression passes. Native 128 tests and owner 20 tests pass; 16 rebuilt conditional primary/fallback constructions pass offline checks, 12 saved fallback diagnostics pass, and six comparisons pass. CPU preflight and scoped static check pass. Proof `road-geometry-proof.json` SHA-256 `69d29d97e7e44c2b2b90b904ff21d10d631d95b82c35ce6fa328654f1c83c56f` indexes source and normalized logs.
+
+Exact scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` stays partial. Original reviewed electric device assets, Native captures and independent physical/legal reviews remain unfinished. C230266 is the other partial; 251 of 253 are ready. The batch-wide strict gate has not run.
+
+## 2026-12-06 C230266 unambiguous saved microphone JSON
+
+The live and Native microphone validators now reject duplicate JSON fields in saved metadata and every frame-map row. Source-shaped tests reject duplicate pedestrian identity and Native frame declarations. Owner 149 tests and Native 22 tests pass. All 12 selected primary/fallback constructions were refreshed with the embedded validator and passed offline, compatibility and recorded-only saved processing; receipt index `microphone-unique-json-refresh-proof.json` SHA-256 `05226ea2e8bfbda259218c8c88877739e1f78a1dfa8cd8fd8ba23fc99d164f1b`. Root construction and draft construction hashes were refreshed. Conditional checks pass for 24 offline constructions, 18 saved diagnostics and 12 comparisons. CPU preflight and scoped static check pass. Validation proof `microphone-unique-json-validation-proof.json` SHA-256 `109f7e036ef1ba446544718d1c4efd5fe4c6d30a23a8b33278ae3b23c427adc5` indexes sources and normalized logs.
+
+Exact scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` stays partial. Original reviewed electric devices, Native captures, independent reviews and physical/legal acceptance remain unfinished. C230207 is the other partial; 251 of 253 are ready. The batch-wide strict gate has not run.
+
 ## 2026-12-06 C230207 unambiguous Native registration JSON
 
 The original electric asset preflight now rejects duplicate fields in the source-hashed Native blueprint registration, including blueprint identity, machine class and fixture status. A matching hash cannot make an ambiguous registration acceptable. The source-shaped regression passes; Native 128 tests and owner 20 tests pass. The 16 conditional primary/fallback constructions were rebuilt and pass offline checks; 12 saved fallback diagnostics and six comparisons pass. CPU preflight and scoped static check pass. Proof `registry-unique-proof.json` SHA-256 `6c62abdc3ecb8b71f3fd494643791954eaa7274787956d2949b8fafeceeee48d` indexes source and normalized logs.
