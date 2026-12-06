@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import math
 from pathlib import Path
 import sys
 
@@ -34,6 +35,30 @@ def attempt_source(root, name):
     if path.is_symlink() or root not in resolved.parents or not resolved.is_file():
         raise ValueError('Electric comparison attempt-local source missing: ' + name)
     return resolved
+
+
+def fixed_operator_approach(walk_attempt, ride_attempt):
+    approaches = []
+    for root in (walk_attempt, ride_attempt):
+        path = attempt_source(root, 'bicycle-poses.jsonl')
+        with path.open() as rows:
+            poses = [json.loads(rows.readline()) for _ in range(80)]
+        points = [pose.get('operator_xy_m') for pose in poses]
+        if any(not isinstance(point, list) or len(point) != 2 or
+               any(type(value) not in (int, float) or not math.isfinite(value)
+                   for value in point) for point in points):
+            raise ValueError('Electric comparison original operator approach source invalid')
+        approaches.append(points)
+    differences = [abs(walk[0] - ride[0]) for walk, ride in zip(*approaches)]
+    lateral_offsets = [walk[1] - ride[1] for walk, ride in zip(*approaches)]
+    lateral_drift = max(abs(offset - lateral_offsets[0]) for offset in lateral_offsets)
+    if differences[0] > 0.25:
+        raise ValueError('Electric comparison original operator start station differs')
+    if max(differences) > 0.25:
+        raise ValueError('Electric comparison original operator shared approach differs')
+    if lateral_drift > 0.25:
+        raise ValueError('Electric comparison original walking lateral offset drifts')
+    return differences[0], max(differences), lateral_drift
 
 
 def audit(walk_attempt, ride_attempt, machine_class):
@@ -91,6 +116,9 @@ def audit(walk_attempt, ride_attempt, machine_class):
         return (attempt_source(root, 'bicycle-poses.jsonl'),
                 attempt_source(root, 'restriction-context.json'),
                 attempt_source(root, 'video_frames.jsonl'))
+    (operator_start_difference, operator_approach_difference,
+     operator_lateral_drift) = fixed_operator_approach(
+        walk_attempt, ride_attempt)
     ordinary = ordinary_pre_audit()(sources(walk_attempt), sources(ride_attempt))
     return {**ordinary, 'format': 'worker-electric-comparison-source-preaudit-v1',
             'preaudit_only': True,
@@ -102,6 +130,10 @@ def audit(walk_attempt, ride_attempt, machine_class):
             'fixed_native_context_checked': True,
             'fixed_saved_road_checked': all(path.is_file() for path in road_paths),
             'fixed_capture_policy_checked': True,
+            'original_operator_start_station_difference_m': operator_start_difference,
+            'original_operator_shared_approach_max_station_difference_m':
+                operator_approach_difference,
+            'original_walking_lateral_offset_max_drift_m': operator_lateral_drift,
             'exact_authored_case_plan_checked': True,
             'diagnostic_fixture': provenance[0]['diagnostic_fixture'],
             'physical_acceptance_claimed': False,

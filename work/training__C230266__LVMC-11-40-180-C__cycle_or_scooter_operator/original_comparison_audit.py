@@ -140,6 +140,7 @@ def fixed_original_geometry(a, b):
         raise ValueError('Comparison original actor paths incomplete')
     maxima = {'rider_start_m': 0.0, 'pedestrian_start_m': 0.0,
               'pedestrian_path_m': 0.0, 'rider_approach_m': 0.0,
+              'pedestrian_velocity_mps': 0.0, 'rider_approach_velocity_mps': 0.0,
               'pedestrian_heading_deg': 0.0, 'rider_approach_heading_deg': 0.0,
               'pedestrian_extent_m': 0.0, 'rider_extent_m': 0.0}
     maxima.update(pedestrian_center_offset_m=0.0, rider_center_offset_m=0.0)
@@ -154,6 +155,16 @@ def fixed_original_geometry(a, b):
                     any(type(v) not in (int, float) or not math.isfinite(v) for v in x + y)):
                 raise ValueError('Comparison original actor coordinates invalid')
             distances[actor] = math.dist(x, y)
+            if actor == 'pedestrian' or frame < 80:
+                velocities = [row.get(actor + '_velocity_xyz_mps')
+                              for row in (first, second)]
+                if any(not isinstance(velocity, list) or len(velocity) != 3 or
+                       any(type(value) not in (int, float) or not math.isfinite(value)
+                           for value in velocity) for velocity in velocities):
+                    raise ValueError('Comparison original actor velocity invalid')
+                velocity_key = ('pedestrian_velocity_mps' if actor == 'pedestrian'
+                                else 'rider_approach_velocity_mps')
+                maxima[velocity_key] = max(maxima[velocity_key], math.dist(*velocities))
             extents = [row.get(actor + '_bbox_extent_xyz_m') for row in (first, second)]
             if any(not isinstance(box, list) or len(box) != 3 or
                    any(type(value) not in (int, float) or not math.isfinite(value) or
@@ -192,6 +203,10 @@ def fixed_original_geometry(a, b):
         raise ValueError('Comparison original pedestrian path differs')
     if maxima['rider_approach_m'] > 0.5:
         raise ValueError('Comparison original shared rider approach differs')
+    if maxima['pedestrian_velocity_mps'] > 0.5:
+        raise ValueError('Comparison original pedestrian velocity differs')
+    if maxima['rider_approach_velocity_mps'] > 0.5:
+        raise ValueError('Comparison original shared rider approach velocity differs')
     if maxima['pedestrian_heading_deg'] > 10 or maxima['rider_approach_heading_deg'] > 10:
         raise ValueError('Comparison original actor heading differs')
     if maxima['pedestrian_extent_m'] > 0.1 or maxima['rider_extent_m'] > 0.1:
@@ -353,6 +368,7 @@ def selftest(pair, negative):
                             'rider_xyz_m': [rider_x(frame), 0.0, 0.0],
                             'rider_velocity_xyz_mps': [0.0, 0.0, 0.0] if
                             pause and 80 <= frame < 85 else [1.0, 0.0, 0.0],
+                            'pedestrian_velocity_xyz_mps': [0.0, 0.0, 0.0],
                             'pedestrian_xyz_m': [100.0, 0.0, 0.0],
                             'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
                             'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],

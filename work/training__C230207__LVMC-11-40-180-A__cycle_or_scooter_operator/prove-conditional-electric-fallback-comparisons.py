@@ -84,6 +84,39 @@ def main():
                     comparison.get('physical_acceptance_claimed') is not False or
                     comparison.get('machine_class') != kind):
                 raise ValueError('Synthetic comparison receipt incomplete')
+            poses_path = ride / 'bicycle-poses.jsonl'
+            pose_lines = poses_path.read_text().splitlines()
+            original_lines = list(pose_lines)
+            first = json.loads(pose_lines[0])
+            first['operator_xy_m'][0] += 0.4
+            pose_lines[0] = json.dumps(first)
+            poses_path.write_text('\n'.join(pose_lines) + '\n')
+            try:
+                expect_rejection(audit, walk, ride, kind,
+                                 'original operator start station differs')
+            finally:
+                poses_path.write_text('\n'.join(original_lines) + '\n')
+            pose_lines = list(original_lines)
+            middle = json.loads(pose_lines[40])
+            middle['operator_xy_m'][0] += 0.4
+            pose_lines[40] = json.dumps(middle)
+            poses_path.write_text('\n'.join(pose_lines) + '\n')
+            try:
+                expect_rejection(audit, walk, ride, kind,
+                                 'original operator shared approach differs')
+            finally:
+                pose_lines = original_lines
+                poses_path.write_text('\n'.join(original_lines) + '\n')
+            pose_lines = list(original_lines)
+            middle = json.loads(pose_lines[40])
+            middle['operator_xy_m'][1] += 0.4
+            pose_lines[40] = json.dumps(middle)
+            poses_path.write_text('\n'.join(pose_lines) + '\n')
+            try:
+                expect_rejection(audit, walk, ride, kind,
+                                 'original walking lateral offset drifts')
+            finally:
+                poses_path.write_text('\n'.join(original_lines) + '\n')
             ride_config['requested_speed_mps'] = walk_config['requested_speed_mps'] + 0.1
             (ride / 'config.json').write_text(json.dumps(ride_config, indent=2) + '\n')
             expect_rejection(audit, walk, ride, kind,
@@ -103,6 +136,9 @@ def main():
                            'comparison_passed': True,
                            'changed_speed_rejected': True,
                            'changed_start_rejected': True,
+                           'changed_operator_start_rejected': True,
+                           'changed_operator_approach_rejected': True,
+                           'changed_walking_lateral_offset_rejected': True,
                            'selected_for_delivery': False,
                            'physical_acceptance_claimed': False})
     receipt = {'format': 'c230207-conditional-electric-fallback-comparisons-cpu-v1',

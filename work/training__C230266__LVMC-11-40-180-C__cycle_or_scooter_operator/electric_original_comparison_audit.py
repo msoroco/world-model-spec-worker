@@ -34,6 +34,7 @@ def fixed_original_geometry(a, b):
         raise ValueError('Electric comparison lacks complete original actor paths')
     maxima = {'rider_start_m': 0.0, 'pedestrian_start_m': 0.0,
               'pedestrian_path_m': 0.0, 'rider_approach_m': 0.0,
+              'pedestrian_velocity_mps': 0.0, 'rider_approach_velocity_mps': 0.0,
               'pedestrian_heading_deg': 0.0, 'rider_approach_heading_deg': 0.0,
               'pedestrian_extent_m': 0.0, 'rider_extent_m': 0.0}
     maxima.update(pedestrian_center_offset_m=0.0, rider_center_offset_m=0.0)
@@ -49,6 +50,15 @@ def fixed_original_geometry(a, b):
                         for v in x + y)):
                 raise ValueError('Electric comparison original actor coordinates invalid')
             distances[name] = math.dist(x, y)
+            if name == 'pedestrian' or frame < SHARED_APPROACH_FRAMES:
+                velocities = [row.get(name + '_velocity_xyz_mps') for row in (left, right)]
+                if any(not isinstance(velocity, list) or len(velocity) != 3 or
+                       any(type(value) not in (int, float) or not math.isfinite(value)
+                           for value in velocity) for velocity in velocities):
+                    raise ValueError('Electric comparison original actor velocity invalid')
+                velocity_key = ('pedestrian_velocity_mps' if name == 'pedestrian'
+                                else 'rider_approach_velocity_mps')
+                maxima[velocity_key] = max(maxima[velocity_key], math.dist(*velocities))
             extents = [row.get(name + '_bbox_extent_xyz_m') for row in (left, right)]
             if any(not isinstance(box, list) or len(box) != 3 or
                    any(type(value) not in (int, float) or not math.isfinite(value) or
@@ -87,6 +97,10 @@ def fixed_original_geometry(a, b):
         raise ValueError('Electric comparison changed original pedestrian path')
     if maxima['rider_approach_m'] > SHARED_PATH_TOLERANCE_M:
         raise ValueError('Electric comparison changed original shared rider approach')
+    if maxima['pedestrian_velocity_mps'] > 0.5:
+        raise ValueError('Electric comparison changed original pedestrian velocity')
+    if maxima['rider_approach_velocity_mps'] > 0.5:
+        raise ValueError('Electric comparison changed original shared rider approach velocity')
     if maxima['pedestrian_heading_deg'] > 10 or maxima['rider_approach_heading_deg'] > 10:
         raise ValueError('Electric comparison changed original actor heading')
     if maxima['pedestrian_extent_m'] > 0.1 or maxima['rider_extent_m'] > 0.1:

@@ -45,6 +45,7 @@ def synthetic_item(config, measured):
              'rider_xyz_m': [rider_x(frame), 0.0, 0.0],
              'rider_velocity_xyz_mps': [0.0, 0.0, 0.0] if
              pause_requested and 80 <= frame < 85 else [1.0, 0.0, 0.0],
+             'pedestrian_velocity_xyz_mps': [0.0, 0.0, 0.0],
              'pedestrian_xyz_m': [100.0, 0.0, 0.0],
              'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
              'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],
@@ -146,6 +147,12 @@ def main():
             wrong_path = copy.deepcopy(b)
             wrong_path['actors'][20]['rider_xyz_m'] = [200.0, 0.0, 0.0]
             expect_rejection(pair, a, wrong_path, 'shared rider approach')
+            wrong_velocity = copy.deepcopy(b)
+            wrong_velocity['actors'][40]['rider_velocity_xyz_mps'] = [2.0, 0.0, 0.0]
+            expect_rejection(pair, a, wrong_velocity, 'shared rider approach velocity')
+            wrong_pedestrian_velocity = copy.deepcopy(b)
+            wrong_pedestrian_velocity['actors'][100]['pedestrian_velocity_xyz_mps'] = [2.0, 0.0, 0.0]
+            expect_rejection(pair, a, wrong_pedestrian_velocity, 'pedestrian velocity')
             wrong_heading = copy.deepcopy(b)
             wrong_heading['actors'][100]['pedestrian_yaw_deg'] = 25.0
             expect_rejection(pair, a, wrong_heading, 'actor heading')
@@ -167,6 +174,8 @@ def main():
                 'changed_request_rejected': True,
                 'changed_speaker_rejected': True,
                 'changed_approach_rejected': True,
+                'changed_rider_approach_velocity_rejected': True,
+                'changed_pedestrian_velocity_rejected': True,
                 'changed_heading_rejected': True,
                 'changed_footprint_rejected': True,
                 'changed_pause_source_rejected': True,

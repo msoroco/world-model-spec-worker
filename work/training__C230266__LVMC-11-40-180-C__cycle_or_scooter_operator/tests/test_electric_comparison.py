@@ -65,6 +65,7 @@ class ElectricComparisonChecks(unittest.TestCase):
                                         'rider_xyz_m': [rider_x(frame), 0.0, 0.0],
                                         'rider_velocity_xyz_mps': [0.0, 0.0, 0.0] if
                                         pause_requested and 80 <= frame < 85 else [1.0, 0.0, 0.0],
+                                        'pedestrian_velocity_xyz_mps': [0.0, 0.0, 0.0],
                                         'pedestrian_xyz_m': [100.0, 0.0, 0.0],
                                         'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
                                         'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],
@@ -107,6 +108,13 @@ class ElectricComparisonChecks(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'exact plan'):
                     compare(pair, a, {**b, 'config': {**cb, 'target_request': ca['target_request']}})
                 self.assertIn('original_fixed_geometry_max_difference_m', compare(pair, a, b))
+                for frame, key, error in (
+                        (40, 'rider_velocity_xyz_mps', 'shared rider approach velocity'),
+                        (100, 'pedestrian_velocity_xyz_mps', 'pedestrian velocity')):
+                    changed_rows = [dict(row) for row in b['actors']]
+                    changed_rows[frame][key] = [2.0, 0.0, 0.0]
+                    with self.subTest(pair=pair, velocity=key), self.assertRaisesRegex(ValueError, error):
+                        compare(pair, a, {**b, 'actors': changed_rows})
                 for frame, key, error in ((0, 'rider_xyz_m', 'start geometry'),
                                           (0, 'pedestrian_xyz_m', 'start geometry'),
                                           (300, 'pedestrian_xyz_m', 'pedestrian path'),

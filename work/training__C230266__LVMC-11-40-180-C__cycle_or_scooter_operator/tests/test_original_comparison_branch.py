@@ -42,6 +42,7 @@ def attempt(suffix, signal, pause):
                     'rider_xyz_m': [rider_x(frame), 0.0, 0.0],
                     'rider_velocity_xyz_mps': [0.0, 0.0, 0.0] if
                     pause and 80 <= frame < 85 else [1.0, 0.0, 0.0],
+                    'pedestrian_velocity_xyz_mps': [0.0, 0.0, 0.0],
                     'pedestrian_xyz_m': [100.0, 0.0, 0.0],
                     'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
                     'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],
@@ -230,6 +231,17 @@ class OriginalComparisonBranchTests(unittest.TestCase):
             bad = copy.deepcopy(b)
             bad['actors'][frame][actor][0] += 2.0
             with self.subTest(frame=frame, actor=actor), self.assertRaisesRegex(ValueError, expected):
+                compare('signal', a, bad)
+
+    def test_fixed_original_velocities_reject_saved_readback_drift(self):
+        a, b = attempt('probe_a', True, True), attempt('probe_b', False, True)
+        self.assertTrue(compare('signal', a, b)['passed'])
+        for frame, key, expected in (
+                (40, 'rider_velocity_xyz_mps', 'shared rider approach velocity'),
+                (100, 'pedestrian_velocity_xyz_mps', 'pedestrian velocity')):
+            bad = copy.deepcopy(b)
+            bad['actors'][frame][key] = [2.0, 0.0, 0.0]
+            with self.subTest(frame=frame, key=key), self.assertRaisesRegex(ValueError, expected):
                 compare('signal', a, bad)
 
     def test_pulse_must_precede_pass_with_margin(self):
