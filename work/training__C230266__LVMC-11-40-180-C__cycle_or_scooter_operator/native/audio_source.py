@@ -131,8 +131,8 @@ class LiveMicrophone:
                 self.error = repr(exc)
 
         self.thread = threading.Thread(target=copy_pcm, daemon=True)
-        self.thread.start()
         try:
+            self.thread.start()
             deadline = time.monotonic() + 10
             while self.first_chunk_ns is None and time.monotonic() < deadline:
                 if self.process.poll() is not None or self.error:
@@ -152,7 +152,7 @@ class LiveMicrophone:
                 self.process.kill()
             self.process.wait(timeout=20)
             self.process = None
-        if self.thread is not None:
+        if self.thread is not None and self.thread.ident is not None:
             self.thread.join(timeout=20)
             if self.thread.is_alive():
                 raise RuntimeError('Original microphone copy did not stop')

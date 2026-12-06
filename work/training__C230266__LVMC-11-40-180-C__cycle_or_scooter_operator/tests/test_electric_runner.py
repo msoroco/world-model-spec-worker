@@ -378,6 +378,7 @@ class ElectricRunnerChecks(unittest.TestCase):
         class CopyThread:
             def __init__(self):
                 self.joined = False
+                self.ident = 1
 
             def join(self, timeout=None):
                 self.joined = True

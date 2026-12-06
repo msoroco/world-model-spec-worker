@@ -471,6 +471,22 @@ def check_exact_source_config(config, case, kind, behavior):
     validate_camera_plan(config)
 
 
+def delivery_source_identity(path):
+    """Read a saved source while pinning its path and file identity."""
+    require(path.is_file() and not path.is_symlink(),
+            'Original electric source changed during delivery audit: ' + str(path))
+    resolved = str(path.resolve())
+    before = path.stat()
+    digest = sha(path)
+    after = path.stat()
+    fields = ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
+    require(not path.is_symlink() and str(path.resolve()) == resolved and
+            all(getattr(before, field) == getattr(after, field) for field in fields),
+            'Original electric source changed during delivery audit: ' + str(path))
+    return {'resolved': resolved, 'sha256': digest,
+            **{field: getattr(after, field) for field in fields}}
+
+
 def snapshot_delivery_sources(attempt):
     """Pin the saved recording, reviews, pixels, and reviewed asset sources."""
     root = Path(attempt).resolve()
@@ -480,15 +496,13 @@ def snapshot_delivery_sources(attempt):
     for name in names:
         source(root, name)
         paths.append(root / name)
-    return {str(path): {'resolved': str(path.resolve()), 'sha256': sha(path)}
-            for path in paths}
+    return {str(path): delivery_source_identity(path) for path in paths}
 
 
 def verify_delivery_sources(snapshot):
     for name, expected in snapshot.items():
         path = Path(name)
-        if (not path.is_file() or str(path.resolve()) != expected['resolved'] or
-                sha(path) != expected['sha256']):
+        if delivery_source_identity(path) != expected:
             raise ValueError('Original electric source changed during delivery audit: ' + name)
 
 

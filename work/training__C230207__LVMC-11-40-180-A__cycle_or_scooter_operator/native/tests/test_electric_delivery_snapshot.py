@@ -1,4 +1,5 @@
 """The original electric audit rejects changed sources before accepting pixels."""
+import os
 import tempfile
 from pathlib import Path
 import unittest
@@ -8,6 +9,28 @@ import electric_delivery_audit as delivery
 
 
 class ElectricDeliverySnapshotTests(unittest.TestCase):
+    def test_same_byte_replacement_after_validation_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            names = (*delivery.SOURCES, 'config.json', 'result.json',
+                     'capture-seal.json', 'fremont-original-review.json',
+                     *(name + '.mkv' for name in delivery.VIEWS))
+            for name in names:
+                (root / name).write_bytes(b'original')
+            case = delivery.ASSIGNMENT + '__electric_bicycle_walk_cycle'
+
+            def replace_saved_video(_root):
+                replacement = root / 'replacement'
+                replacement.write_bytes((root / 'overview.mkv').read_bytes())
+                os.replace(replacement, root / 'overview.mkv')
+                return {'machine_class': 'electric_bicycle'}
+
+            with patch.object(delivery, 'snapshot_finalization_sources', return_value={}), \
+                    patch.object(delivery, 'validate_electric_recording',
+                                 side_effect=replace_saved_video):
+                with self.assertRaisesRegex(ValueError, 'source changed during delivery audit'):
+                    delivery.audit(root, case)
+
     def test_saved_source_change_after_validation_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
