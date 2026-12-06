@@ -100,6 +100,20 @@ class ElectricComparisonChecks(unittest.TestCase):
                 changed_rows[100]['pedestrian_xyz_m'] = [float('nan'), 0.0, 0.0]
                 with self.assertRaisesRegex(ValueError, 'coordinates invalid'):
                     compare(pair, a, {**b, 'actors': changed_rows})
+                for frame, key, value, error in (
+                        (100, 'pedestrian_yaw_deg', 25.0, 'actor heading'),
+                        (20, 'rider_yaw_deg', 25.0, 'actor heading'),
+                        (100, 'pedestrian_bbox_extent_xyz_m', [0.6, 0.3, 0.9], 'actor footprint'),
+                        (20, 'rider_bbox_extent_xyz_m', [1.3, 0.4, 0.8], 'actor footprint'),
+                        (100, 'pedestrian_bbox_center_xyz_m', [0.2, 0.0, 0.0], 'footprint center'),
+                        (20, 'rider_bbox_center_xyz_m', [0.2, 0.0, 0.0], 'footprint center')):
+                    changed_rows = [dict(row) for row in b['actors']]
+                    changed_rows[frame][key] = value
+                    with self.subTest(pair=pair, source=key), self.assertRaisesRegex(ValueError, error):
+                        compare(pair, a, {**b, 'actors': changed_rows})
+                wrapped = [dict(row) for row in b['actors']]
+                wrapped[20]['rider_yaw_deg'] = 359.0
+                self.assertTrue(compare(pair, a, {**b, 'actors': wrapped})['passed'])
 
     def test_electric_binding_rejects_stale_actor_and_source(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:

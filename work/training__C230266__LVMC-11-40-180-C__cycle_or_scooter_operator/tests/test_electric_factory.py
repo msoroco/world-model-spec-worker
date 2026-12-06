@@ -118,7 +118,10 @@ class ConditionalFactoryChecks(unittest.TestCase):
                 def item(config, measured):
                     actors = [{'video_frame': frame,
                                'rider_xyz_m': [frame * .07, -4.5, 1.0],
-                               'pedestrian_xyz_m': [frame * .04, -5.7, 1.0]}
+                               'pedestrian_xyz_m': [frame * .04, -5.7, 1.0],
+                               'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
+                               'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],
+                               'pedestrian_bbox_extent_xyz_m': [0.3, 0.3, 0.9]}
                               for frame in range(600)]
                     return {'config': config, 'result': {'measured_values': measured},
                             'review': {'rider_speaker_placement_reviewed': True,

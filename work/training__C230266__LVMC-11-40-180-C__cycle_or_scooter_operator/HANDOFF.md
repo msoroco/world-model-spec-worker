@@ -942,3 +942,23 @@ The selected original signal/yield pair audit now compares the recorded pedestri
 All 104 assignment tests and 12 conditional electric comparison diagnostics pass. Pinned CPU preflight and scoped static `--complete` pass. The exact scoped strict gate exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` remains partial. The current proof is `original-pair-heading-footprint-proof.json` (SHA-256 `da3992dc012f5a3957dcbb18c3263d742b40faa92bb978cd364c852d5ad7550d`), and the manifest SHA-256 is `e667a2496b128b8b929cb5a2b741a75d53d83b4900d7a8fef7fd553104fa6736`.
 
 Original reviewed electric device and registry bytes, independent class/power/mount review, selected Native captures and physical review remain unfinished. C230207 is the other partial, so the batch-wide strict gate has not run. No original physical or legal acceptance is claimed.
+
+## 2026-12-05 conditional electric original pair geometry check
+
+The original electric signal/yield pair auditor now holds each actor's recorded bounding-box extents fixed across attempts, the pedestrian heading fixed through all 600 frames, and the rider heading fixed through the first 80 shared-approach frames. This binds the compared source geometry to the footprint meter while allowing the later rider response to differ. Four changed-heading/footprint negatives and a 360-degree heading-wrap positive pass for each exact electric pair. All 12 conditional fallback pairs also reject changed heading and footprint sources.
+
+All 104 assignment tests and 12 fallback comparison proofs pass. Pinned CPU preflight and scoped static `--complete` pass. Exact scoped strict exits 1 at `Preparation acceptance failed: partial/missing packages remain`; C230266 stays partial. Current source and receipt hashes are in `electric-pair-heading-footprint-proof.json` (SHA-256 `c87c0080ae576e4c7718cbd243ece12e99734bcb15c04f4a962c14a0ebe609de`). The electric auditor SHA-256 is `879e4437f1952b7531d5825390eb781e491f3133807cbc303bdfd164c08ea619`; the fallback comparison proof SHA-256 is `11889e0f025ab0a86e0dddd4b57a3f367f9f9833e4c1f822d8516e9f4a6d730b`.
+
+Original reviewed electric bicycle and scooter device and registry bytes, independent class/power/mount review, selected Native captures and physical review remain unfinished. C230207 is the other partial. The batch-wide strict gate has not run; no original physical or legal acceptance is claimed.
+
+## 2026-12-05 original pair bounding-box center comparison
+
+The saved sidewalk meter uses each actor’s bounding-box center offset when present. The selected signal/yield comparison and conditional electric comparison now hold the recorded rider and pedestrian center offsets fixed across original attempts, with a 0.1 m tolerance matching the existing extent comparison. When an older source omits an offset, the comparison uses the meter’s zero-offset default. Changed rider and pedestrian center offsets are rejected in CPU tests for both pair types; headings, extents, source positions and declared signal/yield differences retain their existing checks.
+
+All 104 assignment tests, twelve conditional electric fallback comparisons, both selected positive/negative pair selftests and pinned preflight pass. Scoped static `--complete` passes. Exact scoped `--require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; C230266 remains partial. Current hashes and logs are in `original-pair-center-offset-proof.json` (SHA-256 `5031f20691bceb8849b6ffd8fab530d917250b79bd6cf66a5d14ea0b7a91d24c`); the refreshed execution manifest SHA-256 is `5a5664ae2b83d120ec5084eaa855733a6cd6afd5cbfa74e9c8b29915561e94b9`.
+
+Original reviewed electric device and registry bytes, independent class/power/mount review, selected Native captures and physical review remain unfinished. C230207 is the other partial. The batch-wide strict gate has not run; no original physical or legal acceptance is claimed.
+
+### Next construction repair
+
+The selected ordinary `runner.py` and its embedded construction copies currently save actor bounding-box extents and yaw, but do not save bounding-box center offsets. `native/measure_sidewalk.py` uses a zero-offset default for those rows. Electric capture already saves the offsets. The next CPU repair is to record Native rider and pedestrian center readbacks in the selected ordinary runner, regenerate every selected primary and fallback construction that embeds it, refresh their construction hashes and affected offline/compatibility/saved proofs, and rerun the scoped gate. Keep the current partial status until that proof chain passes.

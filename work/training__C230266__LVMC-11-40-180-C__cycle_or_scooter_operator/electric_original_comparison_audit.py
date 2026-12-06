@@ -31,7 +31,10 @@ def fixed_original_geometry(a, b):
     if not isinstance(first, list) or not isinstance(second, list) or len(first) != 600 or len(second) != 600:
         raise ValueError('Electric comparison lacks complete original actor paths')
     maxima = {'rider_start_m': 0.0, 'pedestrian_start_m': 0.0,
-              'pedestrian_path_m': 0.0, 'rider_approach_m': 0.0}
+              'pedestrian_path_m': 0.0, 'rider_approach_m': 0.0,
+              'pedestrian_heading_deg': 0.0, 'rider_approach_heading_deg': 0.0,
+              'pedestrian_extent_m': 0.0, 'rider_extent_m': 0.0}
+    maxima.update(pedestrian_center_offset_m=0.0, rider_center_offset_m=0.0)
     for frame, (left, right) in enumerate(zip(first, second)):
         if left.get('video_frame') != frame or right.get('video_frame') != frame:
             raise ValueError('Electric comparison original actor frame order differs')
@@ -44,6 +47,32 @@ def fixed_original_geometry(a, b):
                         for v in x + y)):
                 raise ValueError('Electric comparison original actor coordinates invalid')
             distances[name] = math.dist(x, y)
+            extents = [row.get(name + '_bbox_extent_xyz_m') for row in (left, right)]
+            if any(not isinstance(box, list) or len(box) != 3 or
+                   any(type(value) not in (int, float) or not math.isfinite(value) or
+                       value <= 0 for value in box) for box in extents):
+                raise ValueError('Electric comparison original actor footprint invalid')
+            maxima[name + '_extent_m'] = max(
+                maxima[name + '_extent_m'], math.dist(*extents))
+            offsets = [row.get(name + '_bbox_center_xyz_m', [0, 0, 0])
+                       for row in (left, right)]
+            if any(not isinstance(offset, list) or len(offset) != 3 or
+                   any(type(value) not in (int, float) or not math.isfinite(value)
+                       for value in offset) for offset in offsets):
+                raise ValueError('Electric comparison original actor center offset invalid')
+            maxima[name + '_center_offset_m'] = max(
+                maxima[name + '_center_offset_m'], math.dist(*offsets))
+            headings = [row.get(name + '_yaw_deg') for row in (left, right)]
+            if any(type(value) not in (int, float) or not math.isfinite(value)
+                   for value in headings):
+                raise ValueError('Electric comparison original actor heading invalid')
+            difference = abs((headings[0] - headings[1] + 180) % 360 - 180)
+            if name == 'pedestrian':
+                maxima['pedestrian_heading_deg'] = max(
+                    maxima['pedestrian_heading_deg'], difference)
+            elif frame < SHARED_APPROACH_FRAMES:
+                maxima['rider_approach_heading_deg'] = max(
+                    maxima['rider_approach_heading_deg'], difference)
         if frame == 0:
             maxima['rider_start_m'] = distances['rider']
             maxima['pedestrian_start_m'] = distances['pedestrian']
@@ -56,6 +85,13 @@ def fixed_original_geometry(a, b):
         raise ValueError('Electric comparison changed original pedestrian path')
     if maxima['rider_approach_m'] > SHARED_PATH_TOLERANCE_M:
         raise ValueError('Electric comparison changed original shared rider approach')
+    if maxima['pedestrian_heading_deg'] > 10 or maxima['rider_approach_heading_deg'] > 10:
+        raise ValueError('Electric comparison changed original actor heading')
+    if maxima['pedestrian_extent_m'] > 0.1 or maxima['rider_extent_m'] > 0.1:
+        raise ValueError('Electric comparison changed original actor footprint')
+    if (maxima['pedestrian_center_offset_m'] > 0.1 or
+            maxima['rider_center_offset_m'] > 0.1):
+        raise ValueError('Electric comparison changed original actor footprint center')
     return maxima
 
 

@@ -79,6 +79,7 @@ def fixed_original_geometry(a, b):
               'pedestrian_path_m': 0.0, 'rider_approach_m': 0.0,
               'pedestrian_heading_deg': 0.0, 'rider_approach_heading_deg': 0.0,
               'pedestrian_extent_m': 0.0, 'rider_extent_m': 0.0}
+    maxima.update(pedestrian_center_offset_m=0.0, rider_center_offset_m=0.0)
     for frame, (first, second) in enumerate(zip(left, right)):
         if first.get('video_frame') != frame or second.get('video_frame') != frame:
             raise ValueError('Comparison original actor frame order differs')
@@ -97,6 +98,14 @@ def fixed_original_geometry(a, b):
                 raise ValueError('Comparison original actor footprint invalid')
             maxima[actor + '_extent_m'] = max(
                 maxima[actor + '_extent_m'], math.dist(*extents))
+            offsets = [row.get(actor + '_bbox_center_xyz_m', [0, 0, 0])
+                       for row in (first, second)]
+            if any(not isinstance(offset, list) or len(offset) != 3 or
+                   any(type(value) not in (int, float) or not math.isfinite(value)
+                       for value in offset) for offset in offsets):
+                raise ValueError('Comparison original actor center offset invalid')
+            maxima[actor + '_center_offset_m'] = max(
+                maxima[actor + '_center_offset_m'], math.dist(*offsets))
             headings = [row.get(actor + '_yaw_deg') for row in (first, second)]
             if any(type(value) not in (int, float) or not math.isfinite(value)
                    for value in headings):
@@ -124,6 +133,9 @@ def fixed_original_geometry(a, b):
         raise ValueError('Comparison original actor heading differs')
     if maxima['pedestrian_extent_m'] > 0.1 or maxima['rider_extent_m'] > 0.1:
         raise ValueError('Comparison original actor footprint differs')
+    if (maxima['pedestrian_center_offset_m'] > 0.1 or
+            maxima['rider_center_offset_m'] > 0.1):
+        raise ValueError('Comparison original actor footprint center differs')
     return maxima
 
 

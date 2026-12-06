@@ -133,6 +133,12 @@ class OriginalComparisonBranchTests(unittest.TestCase):
         changed['actors'][20]['rider_bbox_extent_xyz_m'][0] += 0.2
         with self.assertRaisesRegex(ValueError, 'actor footprint differs'):
             compare('signal', a, changed)
+        for frame, actor in ((100, 'pedestrian'), (20, 'rider')):
+            changed = copy.deepcopy(b)
+            changed['actors'][frame][actor + '_bbox_center_xyz_m'] = [0.2, 0.0, 0.0]
+            with self.subTest(actor=actor), self.assertRaisesRegex(
+                    ValueError, 'actor footprint center differs'):
+                compare('signal', a, changed)
         wrapped = copy.deepcopy(b)
         wrapped['actors'][20]['rider_yaw_deg'] = 359.0
         self.assertTrue(compare('signal', a, wrapped)['passed'])

@@ -39,7 +39,10 @@ def synthetic_item(config, measured):
         'actors': [
             {'video_frame': frame,
              'rider_xyz_m': [float(frame), 0.0, 0.0],
-             'pedestrian_xyz_m': [100.0, 0.0, 0.0]}
+             'pedestrian_xyz_m': [100.0, 0.0, 0.0],
+             'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
+             'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],
+             'pedestrian_bbox_extent_xyz_m': [0.3, 0.3, 0.9]}
             for frame in range(600)
         ],
         'source_result_sha256': 'synthetic-result',
@@ -137,6 +140,12 @@ def main():
             wrong_path = copy.deepcopy(b)
             wrong_path['actors'][20]['rider_xyz_m'] = [200.0, 0.0, 0.0]
             expect_rejection(pair, a, wrong_path, 'shared rider approach')
+            wrong_heading = copy.deepcopy(b)
+            wrong_heading['actors'][100]['pedestrian_yaw_deg'] = 25.0
+            expect_rejection(pair, a, wrong_heading, 'actor heading')
+            wrong_footprint = copy.deepcopy(b)
+            wrong_footprint['actors'][20]['rider_bbox_extent_xyz_m'][0] += 0.3
+            expect_rejection(pair, a, wrong_footprint, 'actor footprint')
             rows.append({
                 'comparison_id': pair,
                 'candidate_id': candidate_id,
@@ -149,6 +158,8 @@ def main():
                 'changed_request_rejected': True,
                 'changed_speaker_rejected': True,
                 'changed_approach_rejected': True,
+                'changed_heading_rejected': True,
+                'changed_footprint_rejected': True,
             })
     if len(rows) != 12:
         raise ValueError('Four comparisons across three fallbacks required')

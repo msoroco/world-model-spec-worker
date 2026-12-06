@@ -21,6 +21,16 @@ CAMERAS = ({'name': 'overview', 'width': 1920, 'height': 1080},
            {'name': 'driver_reference', 'width': 1280, 'height': 720})
 
 
+def attempt_source(root, name):
+    """Bind a saved comparison source to its own attempt directory."""
+    root = Path(root).resolve()
+    path = root / name
+    resolved = path.resolve()
+    if path.is_symlink() or root not in resolved.parents or not resolved.is_file():
+        raise ValueError('comparison attempt-local source missing: ' + name)
+    return resolved
+
+
 def audit(walk_sources, ride_sources):
     contexts = [json.loads(Path(sources[1]).read_text()) for sources in
                 (walk_sources, ride_sources)]
@@ -32,12 +42,24 @@ def audit(walk_sources, ride_sources):
         raise ValueError('comparison deliberate behavior source missing')
     outputs = [measure(*sources) for sources in (walk_sources, ride_sources)]
     walk, ride = outputs
-    first_poses = [json.loads(Path(sources[0]).read_text().splitlines()[0])
-                   for sources in (walk_sources, ride_sources)]
-    start_separation_m = math.dist(first_poses[0]['rider_xy_m'],
-                                   first_poses[1]['rider_xy_m'])
+    pose_rows = [[json.loads(line) for line in Path(sources[0]).read_text().splitlines()]
+                 for sources in (walk_sources, ride_sources)]
+    start_separation_m = math.dist(pose_rows[0][0]['rider_xy_m'],
+                                   pose_rows[1][0]['rider_xy_m'])
     if start_separation_m > 0.25:
         raise ValueError('comparison original bicycle start geometry differs')
+    shared_approach_max_m = 0.0
+    for frame, (walk_pose, ride_pose) in enumerate(zip(*pose_rows)):
+        if frame >= 80:
+            break
+        points = [row.get('rider_xy_m') for row in (walk_pose, ride_pose)]
+        if any(not isinstance(point, list) or len(point) != 2 or
+               any(type(value) not in (int, float) or not math.isfinite(value)
+                   for value in point) for point in points):
+            raise ValueError('comparison original shared approach source invalid')
+        shared_approach_max_m = max(shared_approach_max_m, math.dist(*points))
+    if shared_approach_max_m > 0.5:
+        raise ValueError('comparison original shared approach differs')
     if walk['frames'] != ride['frames'] or walk['frames'] != 600:
         raise ValueError('comparison capture duration differs')
     if not walk['operator_cycle_association_source_complete']:
@@ -51,12 +73,14 @@ def audit(walk_sources, ride_sources):
         raise ValueError('comparison observed posture contrast differs')
     return {'format': 'worker-comparison-source-preaudit', 'passed': True,
             'physical_acceptance_claimed': False,
-            'fixed_conditions': list(FIXED) + ['600 frames', '20 Hz', 'four synchronized cameras'],
+            'fixed_conditions': list(FIXED) + ['600 frames', '20 Hz', 'four synchronized cameras',
+                                                'first 80 source-measured approach frames'],
             'deliberate_difference': 'walk_cycle versus mounted_sidewalk',
             'walk_mounted_moving_sidewalk_frames': walk['mounted_moving_sidewalk_frames'],
             'ride_mounted_moving_sidewalk_frames': ride['mounted_moving_sidewalk_frames'],
             'walk_operator_cycle_max_separation_m': walk['operator_cycle_separation_max_m'],
             'original_bicycle_start_separation_m': start_separation_m,
+            'original_shared_approach_max_separation_m': shared_approach_max_m,
             'physical_review_required': True,
             'visual_posture_source_required': True,
             'geographic_identity_source_required': True}
@@ -67,8 +91,9 @@ def audit_pair_policy(walk_root, ride_root):
     roots = (Path(walk_root).resolve(), Path(ride_root).resolve())
     if roots[0] == roots[1]:
         raise ValueError('comparison requires independent original attempts')
-    configs = [json.loads((root / 'config.json').read_text()) for root in roots]
-    contexts = [json.loads((root / 'restriction-context.json').read_text()) for root in roots]
+    configs = [json.loads(attempt_source(root, 'config.json').read_text()) for root in roots]
+    contexts = [json.loads(attempt_source(root, 'restriction-context.json').read_text())
+                for root in roots]
     for i, config in enumerate(configs, start=1):
         if (config.get('case_id') != HERE.name + f'__controlled_{i}' or
                 config.get('controlled_behavior') !=
@@ -85,9 +110,10 @@ def audit_pair_policy(walk_root, ride_root):
     if any(configs[0].get(key) != configs[1].get(key) for key in CAPTURE_FIXED):
         raise ValueError('comparison fixed capture policy differs')
     roads = [root / 'road.xodr' for root in roots]
-    if any(path.exists() for path in roads):
-        if not all(path.is_file() for path in roads):
+    if any(path.exists() or path.is_symlink() for path in roads):
+        if not all(path.exists() or path.is_symlink() for path in roads):
             raise ValueError('comparison paired saved road source missing')
+        roads = [attempt_source(root, 'road.xodr') for root in roots]
         if (hashlib.sha256(roads[0].read_bytes()).digest() !=
                 hashlib.sha256(roads[1].read_bytes()).digest()):
             raise ValueError('comparison fixed saved road differs')
@@ -96,8 +122,9 @@ def audit_pair_policy(walk_root, ride_root):
         if (contexts[0].get(key) is None or contexts[1].get(key) is None or
                 contexts[0][key] != contexts[1][key]):
             raise ValueError('comparison fixed Native survey differs: ' + key)
-    paths = [(root / 'bicycle-poses.jsonl', root / 'restriction-context.json',
-              root / 'video_frames.jsonl') for root in roots]
+    paths = [(attempt_source(root, 'bicycle-poses.jsonl'),
+              attempt_source(root, 'restriction-context.json'),
+              attempt_source(root, 'video_frames.jsonl')) for root in roots]
     source_check = audit(*paths)
     return {'source_comparison': source_check,
             'fixed_capture_policy_checked': True,

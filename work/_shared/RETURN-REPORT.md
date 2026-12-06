@@ -2107,3 +2107,39 @@ The selected original signal/yield pair audit now compares the recorded pedestri
 All 104 assignment tests and 12 conditional electric comparison diagnostics pass. Pinned CPU preflight and scoped static `--complete` pass. The exact scoped strict gate exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` remains partial. The current proof is `original-pair-heading-footprint-proof.json` (SHA-256 `da3992dc012f5a3957dcbb18c3263d742b40faa92bb978cd364c852d5ad7550d`), and the manifest SHA-256 is `e667a2496b128b8b929cb5a2b741a75d53d83b4900d7a8fef7fd553104fa6736`.
 
 Original reviewed electric device and registry bytes, independent class/power/mount review, selected Native captures and physical review remain unfinished. C230207 is the other partial, so the batch-wide strict gate has not run. No original physical or legal acceptance is claimed.
+
+## 2026-12-05 selected original shared approach source check
+
+The selected walking/riding bicycle comparison now checks the first 80 recorded rider positions across both original attempts. It holds the shared approach within 0.5 m, in addition to the existing 0.25 m start check, while leaving the later deliberate posture and motion contrast to the source meter and physical review. A diagnostic source pair passes; a one-metre change at approach frame 40 is rejected even though both start positions match. The comparison audit and proof log hashes are refreshed in `execution-manifest.json`.
+
+The 98 Native unit tests and six conditional electric fallback comparisons pass. Pinned CPU preflight and scoped static `--complete` pass. Exact scoped strict exits 1 at `Preparation acceptance failed: partial/missing packages remain`; C230207 remains partial. Current hashes and logs are in `original-shared-approach-proof.json` (SHA-256 `b1625824230c2972b474583815e0abd9f26a90fa1a309b488d73cf776a43e0ce`); manifest SHA-256 is `4df069b8f8b6a298c12ba3051877d6ab181035ab4904190d873e5f82eabfdbe0`.
+
+Original reviewed electric bicycle and scooter asset and registry bytes, independent class/power/mount review, selected Native captures, physical observation and legal review remain unfinished. C230266 is the other partial. The batch-wide strict gate has not run; no original physical or legal acceptance is claimed.
+
+## 2026-12-05 conditional electric original pair geometry check
+
+The original electric signal/yield pair auditor now holds each actor's recorded bounding-box extents fixed across attempts, the pedestrian heading fixed through all 600 frames, and the rider heading fixed through the first 80 shared-approach frames. This binds the compared source geometry to the footprint meter while allowing the later rider response to differ. Four changed-heading/footprint negatives and a 360-degree heading-wrap positive pass for each exact electric pair. All 12 conditional fallback pairs also reject changed heading and footprint sources.
+
+All 104 assignment tests and 12 fallback comparison proofs pass. Pinned CPU preflight and scoped static `--complete` pass. Exact scoped strict exits 1 at `Preparation acceptance failed: partial/missing packages remain`; C230266 stays partial. Current source and receipt hashes are in `electric-pair-heading-footprint-proof.json` (SHA-256 `c87c0080ae576e4c7718cbd243ece12e99734bcb15c04f4a962c14a0ebe609de`). The electric auditor SHA-256 is `879e4437f1952b7531d5825390eb781e491f3133807cbc303bdfd164c08ea619`; the fallback comparison proof SHA-256 is `11889e0f025ab0a86e0dddd4b57a3f367f9f9833e4c1f822d8516e9f4a6d730b`.
+
+Original reviewed electric bicycle and scooter device and registry bytes, independent class/power/mount review, selected Native captures and physical review remain unfinished. C230207 is the other partial. The batch-wide strict gate has not run; no original physical or legal acceptance is claimed.
+
+## 2026-12-05 selected comparison attempt-local source binding
+
+The selected walking/riding original pair policy now binds config, context, bicycle poses, frame map, and optional OpenDRIVE road to each saved attempt directory. Symlinks to a matching file in the other attempt are rejected before the source comparison; the five negative branches pass, alongside the positive pair and existing source and policy negatives. This prevents a pair from borrowing another attempt’s files while appearing to satisfy fixed conditions.
+
+All 98 Native unit tests, six conditional electric fallback comparisons, pinned CPU preflight, and scoped static `--complete` pass. The exact scoped strict check exits 1 at `Preparation acceptance failed: partial/missing packages remain`; C230207 stays partial. Source, manifest, log hashes and commands are in `attempt-local-comparison-source-proof.json` (SHA-256 `c75f50d245ae8be9d30c86782fcc8504d1d5c407b574a31c17261aca9f512f63`). The comparison script and proof log hashes are refreshed in `execution-manifest.json` (SHA-256 `8b33fa737f206274319cf5657ed77a40e30bd3692c8298a26b01c55090a0d03b`).
+
+Original reviewed electric bicycle and scooter asset and Native registry bytes, independent class/power/mount review, selected Native captures, physical observation and legal review remain unfinished. C230266 is the other partial. The batch-wide strict gate has not run; no original physical or legal acceptance is claimed.
+
+## 2026-12-05 original pair bounding-box center comparison
+
+The saved sidewalk meter uses each actor’s bounding-box center offset when present. The selected signal/yield comparison and conditional electric comparison now hold the recorded rider and pedestrian center offsets fixed across original attempts, with a 0.1 m tolerance matching the existing extent comparison. When an older source omits an offset, the comparison uses the meter’s zero-offset default. Changed rider and pedestrian center offsets are rejected in CPU tests for both pair types; headings, extents, source positions and declared signal/yield differences retain their existing checks.
+
+All 104 assignment tests, twelve conditional electric fallback comparisons, both selected positive/negative pair selftests and pinned preflight pass. Scoped static `--complete` passes. Exact scoped `--require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; C230266 remains partial. Current hashes and logs are in `original-pair-center-offset-proof.json` (SHA-256 `5031f20691bceb8849b6ffd8fab530d917250b79bd6cf66a5d14ea0b7a91d24c`); the refreshed execution manifest SHA-256 is `5a5664ae2b83d120ec5084eaa855733a6cd6afd5cbfa74e9c8b29915561e94b9`.
+
+Original reviewed electric device and registry bytes, independent class/power/mount review, selected Native captures and physical review remain unfinished. C230207 is the other partial. The batch-wide strict gate has not run; no original physical or legal acceptance is claimed.
+
+### Next construction repair
+
+The selected ordinary `runner.py` and its embedded construction copies currently save actor bounding-box extents and yaw, but do not save bounding-box center offsets. `native/measure_sidewalk.py` uses a zero-offset default for those rows. Electric capture already saves the offsets. The next CPU repair is to record Native rider and pedestrian center readbacks in the selected ordinary runner, regenerate every selected primary and fallback construction that embeds it, refresh their construction hashes and affected offline/compatibility/saved proofs, and rerun the scoped gate. Keep the current partial status until that proof chain passes.

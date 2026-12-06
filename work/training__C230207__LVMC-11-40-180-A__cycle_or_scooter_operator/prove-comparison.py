@@ -48,6 +48,14 @@ def main():
     displaced_pose.write_text('\n'.join(json.dumps(row) for row in displaced_rows) + '\n')
     displaced_start = reject(audit, walk, (displaced_pose, ride[1], ride[2]),
                              'comparison original bicycle start geometry differs')
+    changed_approach_rows = [json.loads(line) for line in ride[0].read_text().splitlines()]
+    changed_approach_rows[40]['rider_xy_m'][0] += 1.0
+    changed_approach_rows[40]['operator_xy_m'][0] += 1.0
+    changed_approach = ride[0].parent / 'changed-shared-approach.jsonl'
+    changed_approach.write_text('\n'.join(json.dumps(row) for row in changed_approach_rows) + '\n')
+    changed_shared_approach = reject(
+        audit, walk, (changed_approach, ride[1], ride[2]),
+        'comparison original shared approach differs')
     ride_rows = ride[0].read_text().splitlines()
     altered = json.loads(ride_rows[100])
     altered['mounted_posture'] = 'unverified'
@@ -58,9 +66,37 @@ def main():
                                'comparison observed posture contrast differs')
     policy = module.audit_pair_policy(walk[0].parent, ride[0].parent)
     assert policy['fixed_capture_policy_checked'] and not policy['physical_acceptance_claimed']
+    outside = ride[0].parent / 'outside-comparison-source'
+    outside.mkdir(exist_ok=True)
+    local_source_rejections = {}
+    for name in ('config.json', 'restriction-context.json',
+                 'bicycle-poses.jsonl', 'video_frames.jsonl'):
+        original = walk[0].parent / name
+        external = outside / name
+        external.write_bytes(original.read_bytes())
+        original.unlink()
+        original.symlink_to(external)
+        try:
+            local_source_rejections[name] = reject(
+                module.audit_pair_policy, walk[0].parent, ride[0].parent,
+                'comparison attempt-local source missing: ' + name)
+        finally:
+            original.unlink()
+            original.write_bytes(external.read_bytes())
     walk_road, ride_road = (walk[0].parent / 'road.xodr', ride[0].parent / 'road.xodr')
     walk_road.write_text('<OpenDRIVE name="walk"/>\n')
     ride_road.write_text('<OpenDRIVE name="ride"/>\n')
+    external_road = outside / 'road.xodr'
+    external_road.write_bytes(walk_road.read_bytes())
+    walk_road.unlink()
+    walk_road.symlink_to(external_road)
+    try:
+        local_source_rejections['road.xodr'] = reject(
+            module.audit_pair_policy, walk[0].parent, ride[0].parent,
+            'comparison attempt-local source missing: road.xodr')
+    finally:
+        walk_road.unlink()
+        walk_road.write_bytes(external_road.read_bytes())
     changed_road = reject(module.audit_pair_policy, walk[0].parent, ride[0].parent,
                           'fixed saved road differs')
     ride_road.unlink()
@@ -107,9 +143,11 @@ def main():
             'source_pre_audit': passed, 'negative_wrong_sign': wrong_sign,
             'negative_unverified_posture': unverified_posture,
             'negative_displaced_original_start': displaced_start,
+            'negative_changed_shared_approach': changed_shared_approach,
             'negative_wrong_behavior': wrong_behavior,
             'negative_missing_operator': missing_operator,
             'pair_policy': policy,
+            'negative_nonlocal_attempt_sources': local_source_rejections,
             'negative_changed_duration': changed_duration,
             'negative_changed_native_sign': changed_native_sign,
             'negative_changed_saved_road': changed_road,
