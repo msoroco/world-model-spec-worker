@@ -22,6 +22,7 @@ def attempt(suffix, signal, pause):
         'target_request': {'signal_requested': signal, 'pause_requested': pause},
     }
     measured = {
+        'first_footprint_overlap_frame': 300,
         'first_full_ahead_frame': 400,
         'first_rider_pause_frame': 80 if pause else None,
         'first_microphone_pulse_video_frame_approx': 80 if signal else None,
@@ -164,6 +165,20 @@ class OriginalComparisonBranchTests(unittest.TestCase):
         a, c = attempt('probe_a', True, True), attempt('probe_c', True, False)
         a['actors'][82].pop('rider_velocity_xyz_mps')
         with self.assertRaisesRegex(ValueError, 'lacks sustained source evidence'):
+            compare('yield', a, c)
+
+    def test_requested_yield_pause_precedes_pedestrian_overlap(self):
+        a, b = attempt('probe_a', True, True), attempt('probe_b', False, True)
+        self.assertTrue(compare('signal', a, b)['passed'])
+        for overlap in (None, 84, True):
+            changed = copy.deepcopy(b)
+            changed['result']['measured_values']['first_footprint_overlap_frame'] = overlap
+            with self.subTest(overlap=overlap), self.assertRaisesRegex(
+                    ValueError, 'does not precede pedestrian overlap'):
+                compare('signal', a, changed)
+        a, c = attempt('probe_a', True, True), attempt('probe_c', True, False)
+        a['result']['measured_values']['first_footprint_overlap_frame'] = 83
+        with self.assertRaisesRegex(ValueError, 'does not precede pedestrian overlap'):
             compare('yield', a, c)
 
     def test_stationary_yield_velocity_must_match_saved_position(self):

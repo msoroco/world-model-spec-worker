@@ -26,6 +26,10 @@ def sha(path):
 
 
 def synthetic_item(config, measured):
+    pause_requested = config['target_request']['pause_requested']
+    def rider_x(frame):
+        return float(frame if not pause_requested or frame < 80 else
+                     80 if frame < 85 else frame - 4)
     return {
         'config': config,
         'result': {'measured_values': measured},
@@ -38,7 +42,9 @@ def synthetic_item(config, measured):
         'map': {'lane_id': -2},
         'actors': [
             {'video_frame': frame,
-             'rider_xyz_m': [float(frame), 0.0, 0.0],
+             'rider_xyz_m': [rider_x(frame), 0.0, 0.0],
+             'rider_velocity_xyz_mps': [0.0, 0.0, 0.0] if
+             pause_requested and 80 <= frame < 85 else [1.0, 0.0, 0.0],
              'pedestrian_xyz_m': [100.0, 0.0, 0.0],
              'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
              'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],
@@ -146,6 +152,9 @@ def main():
             wrong_footprint = copy.deepcopy(b)
             wrong_footprint['actors'][20]['rider_bbox_extent_xyz_m'][0] += 0.3
             expect_rejection(pair, a, wrong_footprint, 'actor footprint')
+            wrong_pause = copy.deepcopy(a)
+            wrong_pause['actors'][82]['rider_velocity_xyz_mps'] = [0.1, 0.0, 0.0]
+            expect_rejection(pair, wrong_pause, b, 'lacks sustained source evidence')
             rows.append({
                 'comparison_id': pair,
                 'candidate_id': candidate_id,
@@ -160,6 +169,7 @@ def main():
                 'changed_approach_rejected': True,
                 'changed_heading_rejected': True,
                 'changed_footprint_rejected': True,
+                'changed_pause_source_rejected': True,
             })
     if len(rows) != 12:
         raise ValueError('Four comparisons across three fallbacks required')

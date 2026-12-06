@@ -65,6 +65,9 @@ def verify_sustained_yield_pause(item):
         raise ValueError('Original yield pause outside requested source window')
     if first + 5 > window[1]:
         raise ValueError('Original yield pause lacks sustained source evidence')
+    overlap = item['result']['measured_values'].get('first_footprint_overlap_frame')
+    if type(overlap) is not int or first + 5 > overlap:
+        raise ValueError('Original yield pause does not precede pedestrian overlap')
     start_position = None
     previous_position = None
     for frame in range(first, first + 5):
@@ -326,7 +329,8 @@ def selftest(pair, negative):
         config['target_request'] = {
             'signal_requested': config['signal_frame'] is not None,
             'pause_requested': config['pause_window_frames'][0] < config['pause_window_frames'][1]}
-    measured_a = {'first_full_ahead_frame': 400, 'first_rider_pause_frame': 80,
+    measured_a = {'first_footprint_overlap_frame': 300,
+                  'first_full_ahead_frame': 400, 'first_rider_pause_frame': 80,
                   'first_microphone_pulse_video_frame_approx': 80,
                   'pulse_precedes_overlap_with_engineering_margin': True}
     measured_b = dict(measured_a)

@@ -116,8 +116,14 @@ class ConditionalFactoryChecks(unittest.TestCase):
                 else:
                     mb['first_rider_pause_frame'] = None
                 def item(config, measured):
+                    pause_requested = config['target_request']['pause_requested']
+                    def rider_x(frame):
+                        return (frame if not pause_requested or frame < 80 else
+                                80 if frame < 85 else frame - 4) * .07
                     actors = [{'video_frame': frame,
-                               'rider_xyz_m': [frame * .07, -4.5, 1.0],
+                               'rider_xyz_m': [rider_x(frame), -4.5, 1.0],
+                               'rider_velocity_xyz_mps': [0.0, 0.0, 0.0] if
+                               pause_requested and 80 <= frame < 85 else [1.4, 0.0, 0.0],
                                'pedestrian_xyz_m': [frame * .04, -5.7, 1.0],
                                'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
                                'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],

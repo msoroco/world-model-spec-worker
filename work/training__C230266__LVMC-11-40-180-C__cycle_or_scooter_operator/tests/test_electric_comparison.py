@@ -9,10 +9,22 @@ import unittest
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE))
-from electric_original_comparison_audit import AID, PAIRS, bind_electric, compare
+from electric_original_comparison_audit import (
+    AID, PAIRS, bind_electric, compare, receipt_from_loaded_source)
 
 
 class ElectricComparisonChecks(unittest.TestCase):
+    def test_receipt_second_read_matches_loaded_source(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            path = Path(folder) / 'delivery-receipt.json'
+            content = b'{"passed":true}'
+            path.write_bytes(content)
+            item = {'delivery_receipt_sha256': hashlib.sha256(content).hexdigest()}
+            self.assertEqual(receipt_from_loaded_source(path, item), {'passed': True})
+            path.write_bytes(b'{"passed":false}')
+            with self.assertRaisesRegex(ValueError, 'changed after source validation'):
+                receipt_from_loaded_source(path, item)
+
     def test_all_pairs_and_fixed_context_rejections(self):
         for pair, (first, second, changed) in PAIRS.items():
             with self.subTest(pair=pair):
@@ -38,6 +50,10 @@ class ElectricComparisonChecks(unittest.TestCase):
                 else:
                     mb['first_rider_pause_frame'] = None
                 def item(config, measured):
+                    pause_requested = config['target_request']['pause_requested']
+                    def rider_x(frame):
+                        return float(frame if not pause_requested or frame < 80 else
+                                     80 if frame < 85 else frame - 4)
                     return {'config': config, 'result': {'measured_values': measured},
                             'review': {'rider_speaker_placement_reviewed': True,
                                        'rider_speaker_device_sha256': '1' * 64},
@@ -46,7 +62,9 @@ class ElectricComparisonChecks(unittest.TestCase):
                                 'pcm_path': 'pedestrian-microphone.s16le'},
                             'road_sha256': 'road', 'map': {'lane_id': -2},
                             'actors': [{'video_frame': frame,
-                                        'rider_xyz_m': [float(frame), 0.0, 0.0],
+                                        'rider_xyz_m': [rider_x(frame), 0.0, 0.0],
+                                        'rider_velocity_xyz_mps': [0.0, 0.0, 0.0] if
+                                        pause_requested and 80 <= frame < 85 else [1.0, 0.0, 0.0],
                                         'pedestrian_xyz_m': [100.0, 0.0, 0.0],
                                         'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
                                         'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],
@@ -72,6 +90,11 @@ class ElectricComparisonChecks(unittest.TestCase):
                 late_pause = {**ma, 'first_rider_pause_frame': 350}
                 with self.assertRaisesRegex(ValueError, 'requested yield pause timing differs'):
                     compare(pair, {**a, 'result': {'measured_values': late_pause}}, b)
+                changed_rows = [dict(row) for row in a['actors']]
+                changed_rows[82] = {**changed_rows[82],
+                                    'rider_velocity_xyz_mps': [0.1, 0.0, 0.0]}
+                with self.assertRaisesRegex(ValueError, 'lacks sustained source evidence'):
+                    compare(pair, {**a, 'actors': changed_rows}, b)
                 with self.assertRaisesRegex(ValueError, 'fixed source context'):
                     compare(pair, a, {**b, 'road_sha256': 'different'})
                 with self.assertRaisesRegex(ValueError, 'fixed microphone acquisition'):
@@ -181,6 +204,22 @@ class ElectricComparisonChecks(unittest.TestCase):
                 'result': {'measured_values': no_signal},
                 'delivery_receipt': no_signal_receipt}),
                 item['review']['electric_device_evidence_sha256'])
+            with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as other_folder:
+                for name in ('electric-device-evidence.json', 'pedestrian-microphone.json',
+                             'rider-signal-playback.jsonl', 'review.json'):
+                    with self.subTest(borrowed_source=name):
+                        local = attempt / name
+                        original = local.read_bytes()
+                        borrowed = Path(other_folder) / name
+                        borrowed.write_bytes(original)
+                        local.unlink()
+                        local.symlink_to(borrowed)
+                        try:
+                            with self.assertRaisesRegex(ValueError, 'Missing original source'):
+                                bind_electric(attempt, item)
+                        finally:
+                            local.unlink()
+                            local.write_bytes(original)
             with self.assertRaisesRegex(ValueError, 'source rows'):
                 bind_electric(attempt, {**item, 'actors': [{'rider_id': 8,
                     'rider_device_blueprint': 'vehicle.custom.ebike'}]})

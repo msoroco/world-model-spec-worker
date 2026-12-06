@@ -4,12 +4,14 @@ This tool cannot confer source class review or delivery readiness. It runs only
 after each original attempt has a source-bound individual delivery receipt.
 """
 import argparse
+import hashlib
 import json
 import math
 import re
 from pathlib import Path
 
-from original_comparison_audit import load, sha
+from delivery_audit import source as attempt_source
+from original_comparison_audit import load, sha, verify_sustained_yield_pause
 
 ROOT = Path(__file__).resolve().parent
 AID = ROOT.name
@@ -96,9 +98,8 @@ def fixed_original_geometry(a, b):
 
 
 def bind_electric(attempt, item):
-    path = Path(attempt).resolve() / 'electric-device-evidence.json'
-    if not path.is_file():
-        raise ValueError('Missing original electric device binding')
+    attempt = Path(attempt).resolve()
+    path = attempt_source(attempt, 'electric-device-evidence.json')
     evidence = json.loads(path.read_text())
     config = item['config']
     if (evidence.get('source_kind') != 'original_native_electric_device_binding' or
@@ -122,18 +123,17 @@ def bind_electric(attempt, item):
         raise ValueError('Electric source rows or independent class/type/power review missing')
     receipt = item.get('delivery_receipt')
     measured = item['result']['measured_values']
-    microphone = json.loads((Path(attempt) / 'pedestrian-microphone.json').read_text())
+    microphone = json.loads(attempt_source(attempt, 'pedestrian-microphone.json').read_text())
     item['microphone_contract'] = {
         key: microphone.get(key) for key in
         ('device', 'sample_rate_hz', 'channels', 'pcm_path')}
-    playback_path = Path(attempt) / 'rider-signal-playback.jsonl'
-    if (not playback_path.is_file() or
-            item['review'].get('rider_signal_playback_sha256') != sha(playback_path)):
+    playback_path = attempt_source(attempt, 'rider-signal-playback.jsonl')
+    if item['review'].get('rider_signal_playback_sha256') != sha(playback_path):
         raise ValueError('Original electric rider signal playback review source differs')
     if (not isinstance(receipt, dict) or
             receipt.get('auditor_sha256') != sha(ROOT / 'electric_delivery_audit.py') or
             receipt.get('electric_source_reviewed') is not True or
-            receipt.get('human_review_sha256') != sha(Path(attempt) / item['review_name']) or
+            receipt.get('human_review_sha256') != sha(attempt_source(attempt, item['review_name'])) or
             receipt.get('electric_source_binding', {}).get('case_id') != config.get('case_id') or
             receipt.get('electric_source_binding', {}).get('device_class') != config.get('device_class') or
             receipt.get('electric_source_binding', {}).get('electric_evidence_sha256') != sha(path) or
@@ -154,6 +154,13 @@ def bind_electric(attempt, item):
             sha(playback_path)):
         raise ValueError('Individual electric delivery receipt lacks original source binding')
     return sha(path)
+
+
+def receipt_from_loaded_source(path, item):
+    content = Path(path).read_bytes()
+    if hashlib.sha256(content).hexdigest() != item['delivery_receipt_sha256']:
+        raise ValueError('Individual electric delivery receipt changed after source validation')
+    return json.loads(content)
 
 
 def compare(pair, a, b):
@@ -213,11 +220,12 @@ def compare(pair, a, b):
         if pulse is not None and (type(pulse) is not int or
                                   not 0 <= pulse or pulse + 20 >= overlap):
             raise ValueError('Original electric pulse did not precede overlap')
-    for config, measured in ((ac, am), (bc, bm)):
+    for item, config, measured in ((a, ac, am), (b, bc, bm)):
         pause = measured.get('first_rider_pause_frame')
         if config['target_request']['pause_requested']:
             if type(pause) is not int or not 80 <= pause < 110 or pause >= measured['first_footprint_overlap_frame']:
                 raise ValueError('Original electric requested yield pause timing differs')
+            verify_sustained_yield_pause(item)
         elif pause is not None:
             raise ValueError('Original electric no-yield attempt includes rider pause')
     if changed == 'signal_frame':
@@ -254,8 +262,8 @@ def main():
              electric=True)
     b = load(args.attempt_b, args.review_b, args.receipt_b, AID + '__' + second,
              electric=True)
-    a['delivery_receipt'] = json.loads(Path(args.receipt_a).read_text())
-    b['delivery_receipt'] = json.loads(Path(args.receipt_b).read_text())
+    a['delivery_receipt'] = receipt_from_loaded_source(args.receipt_a, a)
+    b['delivery_receipt'] = receipt_from_loaded_source(args.receipt_b, b)
     a['review_name'] = args.review_a
     b['review_name'] = args.review_b
     a['electric_evidence_sha256'] = bind_electric(args.attempt_a, a)
