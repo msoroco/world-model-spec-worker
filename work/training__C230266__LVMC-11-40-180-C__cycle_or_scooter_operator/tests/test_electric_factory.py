@@ -16,6 +16,30 @@ from electric_original_comparison_audit import PAIRS, compare
 
 
 class ConditionalFactoryChecks(unittest.TestCase):
+    def test_corrupt_bundle_write_removes_fresh_directory(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            folder = Path(folder)
+            source = folder / 'source.txt'
+            source.write_text('reviewed source\n')
+            bundle_dir = folder / 'bundles'
+            entry = {'case_id': PACKAGE.name + '__probe', 'config': {}}
+            result = {'cases': [entry],
+                      'source_snapshot': {str(source): factory.source_identity(source)}}
+            original_write = Path.write_text
+            corrupted = False
+            def corrupt_first_construction(path, content, *write_args, **write_kwargs):
+                nonlocal corrupted
+                if path.parent == bundle_dir and not corrupted:
+                    corrupted = True
+                    content = 'corrupted construction\n'
+                return original_write(path, content, *write_args, **write_kwargs)
+            with mock.patch.object(factory, 'inline_bundle', return_value={'case_id': entry['case_id']}), \
+                    mock.patch.object(Path, 'write_text', autospec=True,
+                                      side_effect=corrupt_first_construction):
+                with self.assertRaisesRegex(ValueError, 'bundle changed during publication'):
+                    write_inline_bundles(result, bundle_dir)
+            self.assertFalse(bundle_dir.exists())
+
     def test_cli_bundle_failure_does_not_publish_result(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
             folder = Path(folder)
@@ -35,6 +59,8 @@ class ConditionalFactoryChecks(unittest.TestCase):
             folder = Path(folder)
             output = folder / 'conditional-result.json'
             manifest = folder / 'bundles' / 'conditional-manifest.json'
+            source = folder / 'source.txt'
+            source.write_text('reviewed source\n')
             args = ['electric_case_factory.py', '--inventory', str(folder / 'inventory.json'),
                     '--output', str(output), '--bundle-dir', str(folder / 'bundles')]
             def stage_bundle(_result, _directory):
@@ -42,12 +68,81 @@ class ConditionalFactoryChecks(unittest.TestCase):
                 return manifest
             with mock.patch.object(sys, 'argv', args), \
                     mock.patch.object(factory, 'build', return_value={'cases': [],
-                                                                      'status': 'conditional_unselected'}), \
+                                                                      'status': 'conditional_unselected',
+                                                                      'source_snapshot': {
+                                                                          str(source): factory.source_identity(source)}}), \
                     mock.patch.object(factory, 'write_inline_bundles',
                                       side_effect=stage_bundle):
                 factory.main()
             self.assertEqual(json.loads(output.read_text())['status'],
                              'conditional_unselected')
+
+    def test_cli_late_source_change_restores_result_and_bundle(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            folder = Path(folder)
+            output = folder / 'conditional-result.json'
+            output.write_text('prior result\n')
+            source = folder / 'source.txt'
+            source.write_text('reviewed source\n')
+            bundle_dir = folder / 'bundles'
+            manifest = bundle_dir / 'conditional-manifest.json'
+            args = ['electric_case_factory.py', '--inventory', str(folder / 'inventory.json'),
+                    '--output', str(output), '--bundle-dir', str(bundle_dir)]
+            def stage_bundle(_result, _directory):
+                bundle_dir.mkdir()
+                manifest.write_text('conditional manifest\n')
+                return manifest
+            original_write = Path.write_text
+            def change_source_after_result(path, content, *write_args, **write_kwargs):
+                written = original_write(path, content, *write_args, **write_kwargs)
+                if path == output:
+                    source.write_bytes(b'changed source\n')
+                return written
+            result = {'cases': [], 'status': 'conditional_unselected',
+                      'source_snapshot': {str(source): factory.source_identity(source)}}
+            with mock.patch.object(sys, 'argv', args), \
+                    mock.patch.object(factory, 'build', return_value=result), \
+                    mock.patch.object(factory, 'write_inline_bundles',
+                                      side_effect=stage_bundle), \
+                    mock.patch.object(Path, 'write_text', autospec=True,
+                                      side_effect=change_source_after_result):
+                with self.assertRaisesRegex(ValueError, 'during result publication'):
+                    factory.main()
+            self.assertEqual(output.read_text(), 'prior result\n')
+            self.assertFalse(bundle_dir.exists())
+
+    def test_cli_corrupt_result_restores_prior_result_and_bundle(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            folder = Path(folder)
+            output = folder / 'conditional-result.json'
+            output.write_text('prior result\n')
+            source = folder / 'source.txt'
+            source.write_text('reviewed source\n')
+            bundle_dir = folder / 'bundles'
+            manifest = bundle_dir / 'conditional-manifest.json'
+            args = ['electric_case_factory.py', '--inventory', str(folder / 'inventory.json'),
+                    '--output', str(output), '--bundle-dir', str(bundle_dir)]
+            def stage_bundle(_result, _directory):
+                bundle_dir.mkdir()
+                manifest.write_text('conditional manifest\n')
+                return manifest
+            original_write = Path.write_text
+            def corrupt_result(path, content, *write_args, **write_kwargs):
+                if path == output:
+                    content = 'corrupted result\n'
+                return original_write(path, content, *write_args, **write_kwargs)
+            result = {'cases': [], 'status': 'conditional_unselected',
+                      'source_snapshot': {str(source): factory.source_identity(source)}}
+            with mock.patch.object(sys, 'argv', args), \
+                    mock.patch.object(factory, 'build', return_value=result), \
+                    mock.patch.object(factory, 'write_inline_bundles',
+                                      side_effect=stage_bundle), \
+                    mock.patch.object(Path, 'write_text', autospec=True,
+                                      side_effect=corrupt_result):
+                with self.assertRaisesRegex(ValueError, 'result changed during publication'):
+                    factory.main()
+            self.assertEqual(output.read_text(), 'prior result\n')
+            self.assertFalse(bundle_dir.exists())
 
     def test_conditional_electric_semantic_proposals_cover_exact_cases(self):
         plan = json.loads((PACKAGE / 'electric-alternative-plan.json').read_text())

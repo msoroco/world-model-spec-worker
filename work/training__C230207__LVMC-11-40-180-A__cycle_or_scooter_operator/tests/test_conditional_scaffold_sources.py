@@ -114,6 +114,23 @@ class ConditionalSourceIdentityTests(unittest.TestCase):
         self.assertEqual([path for path in output.rglob('*') if path.is_file()],
                          [existing])
 
+    def test_corrupt_construction_write_removes_fresh_output(self):
+        output = self.root / 'conditional-scaffolds'
+        original_write = Path.write_text
+        corrupted = False
+        def corrupt_first_write(path, content, *args, **kwargs):
+            nonlocal corrupted
+            if path.is_relative_to(output) and not corrupted:
+                corrupted = True
+                content = 'corrupted construction\n'
+            return original_write(path, content, *args, **kwargs)
+        with patch.object(builder, 'OUT', output), \
+                patch.object(Path, 'write_text', autospec=True,
+                             side_effect=corrupt_first_write):
+            with self.assertRaisesRegex(ValueError, 'output changed during publication'):
+                builder.build()
+        self.assertFalse(output.exists())
+
 
 if __name__ == '__main__':
     unittest.main()

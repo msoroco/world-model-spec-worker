@@ -197,6 +197,13 @@ def inline_bundle(entry):
             'status': 'conditional_unselected'}
 
 
+def write_verified(path, content):
+    """Reject a bundle write that differs from the in-memory construction."""
+    path.write_text(content)
+    if path.read_bytes() != content.encode('utf-8'):
+        raise ValueError('Electric construction bundle changed during publication')
+
+
 def write_inline_bundles(result, directory):
     """Keep generated bundles and the diagnostic manifest outside work/."""
     directory = Path(directory).resolve()
@@ -213,7 +220,7 @@ def write_inline_bundles(result, directory):
         for entry in result['cases']:
             construction = inline_bundle(entry)
             path = directory / (entry['case_id'].rsplit('__', 1)[-1] + '-construction.json')
-            path.write_text(json.dumps(construction, indent=2) + '\n')
+            write_verified(path, json.dumps(construction, indent=2) + '\n')
             candidates = []
             for candidate_id, knobs, trigger in FALLBACKS:
                 alternate = copy.deepcopy(entry)
@@ -223,7 +230,7 @@ def write_inline_bundles(result, directory):
                 variant['changed_knobs'] = knobs
                 variant_path = directory / (entry['case_id'].rsplit('__', 1)[-1]
                                             + '-' + candidate_id + '-construction.json')
-                variant_path.write_text(json.dumps(variant, indent=2) + '\n')
+                write_verified(variant_path, json.dumps(variant, indent=2) + '\n')
                 candidates.append({'id': candidate_id,
                                    'construction': variant_path.name,
                                    'construction_sha256': sha(variant_path),
@@ -235,7 +242,7 @@ def write_inline_bundles(result, directory):
                           'candidates': candidates})
         verify_construction_sources(snapshot, 'bundle write')
         manifest = directory / 'conditional-manifest.json'
-        manifest.write_text(json.dumps({'format': 'worker-conditional-electric-manifest-v1',
+        write_verified(manifest, json.dumps({'format': 'worker-conditional-electric-manifest-v1',
             'assignment_id': HERE.name, 'status': 'conditional_unselected',
             'cases': cases, 'delivery_ready': False}, indent=2) + '\n')
         verify_construction_sources(snapshot, 'bundle write')
@@ -255,8 +262,22 @@ def main():
     result = build(args.inventory, args.review)
     if args.bundle_dir:
         manifest = write_inline_bundles(result, args.bundle_dir)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(result, indent=2) + '\n')
+    previous = args.output.read_bytes() if args.output.exists() else None
+    try:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(result, indent=2) + '\n'
+        args.output.write_text(payload)
+        if args.output.read_bytes() != payload.encode('utf-8'):
+            raise ValueError('Electric construction result changed during publication')
+        verify_construction_sources(result['source_snapshot'], 'result publication')
+    except Exception:
+        if previous is None:
+            args.output.unlink(missing_ok=True)
+        else:
+            args.output.write_bytes(previous)
+        if args.bundle_dir and manifest.parent.exists():
+            shutil.rmtree(manifest.parent)
+        raise
     if args.bundle_dir:
         print(json.dumps({'conditional_manifest': str(manifest)}))
     print(json.dumps({'cases': len(result['cases']), 'status': result['status']}))

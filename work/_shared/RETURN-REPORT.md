@@ -1,3 +1,23 @@
+## 2026-12-06 C230266 conditional bundle output readback
+
+C230266 now verifies intended bytes for every conditional electric bundle file; a corrupted write removes the incomplete bundle. Seven focused and 138 owner tests, CPU preflight and scoped static check pass. The asset preflight still reports both original electric device classes missing. Exact scoped strict exits 1 because the package remains partial. Proof: `work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/factory-bundle-readback-proof.json` (`68fdb77ffa0dbb3af78ef12a2dc86e42a4a1debb19cf7205adc712d9b496255d`). C230266 and C230207 remain the two partials of 253; the batch-wide strict gate has not run. No original capture or physical/legal acceptance is claimed.
+
+## 2026-12-06 C230207 conditional scaffold output readback
+
+C230207 now verifies every generated conditional scaffold file after publication and rolls back a corrupted write. All 16 rebuilt offline candidates, seven focused, 20 owner and 124 Native tests, CPU preflight and scoped static check pass. Exact scoped strict exits 1 because the package remains partial. Proof: `work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/scaffold-readback-proof.json` (`02026a552ffde9ecf3b09d7ba932c011045ee511201e4be20786efd5515e5010`). C230207 and C230266 remain the two partials of 253; the batch-wide strict gate has not run. No original capture or physical/legal acceptance is claimed.
+
+## 2026-12-06 C230266 conditional planning result readback
+
+C230266 now rejects a corrupted conditional planning-result write and restores the prior result and new bundle. Six focused and 137 owner tests, CPU preflight and scoped static check pass. The current candidate catalog and reviewed bindings remain unchanged, and the source asset preflight reports both original electric device classes missing. Exact scoped strict exits 1 because the package remains partial. Proof: `work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/factory-result-readback-proof.json` (`11f8c84501cfa8ec56d1af906ff8a1e09120edbbf3eac6acaadf8a0608a456e5`). C230266 and C230207 remain the two partials of 253; the batch-wide strict gate has not run. No original capture or physical/legal acceptance is claimed.
+
+## 2026-12-06 C230266 conditional planning result source check
+
+C230266 now rechecks electric construction sources after publishing its conditional planning result; a late source change restores the prior result and removes the new bundle. Five focused and 136 owner tests, CPU preflight and scoped static check pass. Exact scoped strict exits 1 because the package remains partial. Proof: `work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/factory-result-publication-proof.json` (`a8111a686a00693ce2310cac1c4f0d593296f101bb4bbaba4e10623ee9273224`). C230266 and C230207 remain the two partials of 253; the batch-wide strict gate has not run. No original capture or physical/legal acceptance is claimed.
+
+## 2026-12-06 C230266 standalone asset audit source identity
+
+C230266 now rejects same-byte replacement of Native asset and inventory files during its standalone two-class preflight. Two focused and 135 owner tests, selftest, CPU preflight and scoped static check pass. The catalog still reports both original electric classes missing; exact scoped strict exits 1 and status remains partial. Proof: `work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/asset-audit-identity-proof.json` (`16d7312a833403d29a01442f6b6febdb4e955471f6fd3807dd29e79bb6328ce0`). C230266 and C230207 remain the two partials of 253; the batch-wide strict gate has not run. No original capture or physical/legal acceptance is claimed.
+
 ## 2026-12-06 C230207 both-class electric source identity
 
 C230207 now rejects same-byte replacement of review and referenced source files across both electric class preflight checks. Its 16 conditional constructions were rebuilt and pass offline; 124 Native tests, 19 owner tests, CPU preflight and scoped static check pass. Exact scoped strict exits 1 and status remains partial. Proof: `work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/both-class-identity-proof.json` (`6a9610ccd78804ce061ddfc3a5958d1678ed713aceecb4e8792bd468f29506a5`). C230207 and C230266 remain the two partials of 253; the batch-wide strict gate has not run. No original capture or physical/legal acceptance is claimed.

@@ -239,6 +239,7 @@ def build():
     try:
         for path, content in pending.items():
             if path.is_file() and path.read_text() == content:
+                originals.append((path, path.read_bytes()))
                 continue
             parent = path.parent
             while not parent.exists():
@@ -247,6 +248,9 @@ def build():
             path.parent.mkdir(parents=True, exist_ok=True)
             originals.append((path, path.read_bytes() if path.exists() else None))
             path.write_text(content)
+        for path, content in pending.items():
+            if path.read_bytes() != content.encode('utf-8'):
+                raise ValueError('Conditional construction output changed during publication')
         verify_sources(source_snapshot)
     except Exception:
         for path, original in reversed(originals):
