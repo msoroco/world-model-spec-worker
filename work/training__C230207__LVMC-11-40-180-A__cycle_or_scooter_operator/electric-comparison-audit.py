@@ -102,7 +102,7 @@ def verify_attempt_snapshot(snapshot, attempt_root=None, identities=None):
 
 
 def snapshot_asset_identities(root):
-    """Pin reviewed asset link targets as well as their saved bytes."""
+    """Pin reviewed asset path entries as well as their saved bytes."""
     config = strict_json(attempt_source(root, 'config.json').read_text())
     review = config.get('electric_asset_review')
     root_text = config.get('electric_asset_source_root') or os.environ.get(
@@ -120,14 +120,34 @@ def snapshot_asset_identities(root):
         resolved = path.resolve()
         if resolved_root not in resolved.parents or not path.is_file():
             raise ValueError('Electric comparison asset source unavailable')
-        identities[str(path)] = str(resolved)
+        identities[str(path)] = asset_source_identity(path)
     return identities
 
 
+def asset_source_identity(path):
+    """Bind a reviewed link entry and its target through a source read."""
+    path = Path(path)
+    if not path.is_file():
+        raise ValueError('Electric comparison reviewed asset target changed during audit: ' + str(path))
+    fields = ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
+    resolved = str(path.resolve())
+    before_link, before_file = path.lstat(), path.stat()
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    after_link, after_file = path.lstat(), path.stat()
+    if (str(path.resolve()) != resolved or
+            any(getattr(before_link, field) != getattr(after_link, field) or
+                getattr(before_file, field) != getattr(after_file, field)
+                for field in fields)):
+        raise ValueError('Electric comparison reviewed asset target changed during audit: ' + str(path))
+    return {'resolved': resolved, 'sha256': digest,
+            'link': {field: getattr(after_link, field) for field in fields},
+            'file': {field: getattr(after_file, field) for field in fields}}
+
+
 def verify_asset_identities(identities):
-    for name, resolved in identities.items():
+    for name, expected in identities.items():
         path = Path(name)
-        if not path.is_file() or str(path.resolve()) != resolved:
+        if asset_source_identity(path) != expected:
             raise ValueError('Electric comparison reviewed asset target changed during audit: ' + name)
 
 

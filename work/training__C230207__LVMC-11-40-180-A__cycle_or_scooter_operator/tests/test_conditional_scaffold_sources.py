@@ -67,6 +67,15 @@ class ConditionalSourceIdentityTests(unittest.TestCase):
                 self.assertTrue(path.is_file())
                 self.assertEqual(builder.digest(path), variant['construction_sha256'])
 
+    def test_invalid_authored_fallback_publishes_no_scaffold(self):
+        output = self.root / 'conditional-scaffolds'
+        invalid = (('fallback1', 1.9, -65, 'invalid test fallback'),
+                   *builder.FALLBACKS[1:])
+        with patch.object(builder, 'OUT', output), patch.object(builder, 'FALLBACKS', invalid):
+            with self.assertRaisesRegex(ValueError, 'candidate profile differs'):
+                builder.build()
+        self.assertFalse(output.exists())
+
     def test_source_change_during_publication_restores_prior_output(self):
         output = self.root / 'conditional-scaffolds'
         source = self.root / 'source.py'

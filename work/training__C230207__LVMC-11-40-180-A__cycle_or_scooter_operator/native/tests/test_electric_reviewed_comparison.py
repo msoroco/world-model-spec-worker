@@ -60,6 +60,31 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'reviewed asset target changed during audit'):
                 MODULE.verify_asset_identities(identities)
 
+    def test_reviewed_asset_same_target_link_replacement_is_rejected(self):
+        scratch = PACKAGE.parents[1] / '.runtime-work'
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            root = Path(folder)
+            assets = root / 'assets'
+            attempt = root / 'attempt'
+            assets.mkdir()
+            attempt.mkdir()
+            target = assets / 'reviewed.uasset'
+            target.write_bytes(b'reviewed electric asset bytes')
+            link = assets / 'current.uasset'
+            link.symlink_to(target.name)
+            (attempt / 'config.json').write_text(json.dumps({
+                'electric_asset_source_root': str(assets),
+                'electric_asset_review': {'source_refs': [{'path': link.name}]}}) + '\n')
+            identities = MODULE.snapshot_asset_identities(attempt)
+            MODULE.verify_asset_identities(identities)
+            replacement = assets / 'replacement.uasset'
+            replacement.symlink_to(target.name)
+            os.replace(replacement, link)
+            self.assertEqual(link.resolve(), target.resolve())
+            with self.assertRaisesRegex(ValueError, 'reviewed asset target changed during audit'):
+                MODULE.verify_asset_identities(identities)
+
     def test_original_comparison_snapshots_review_result_trace_seal_and_videos(self):
         scratch = PACKAGE.parents[1] / '.runtime-work'
         scratch.mkdir(exist_ok=True)
@@ -278,7 +303,7 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                     asset_link = Path(folder) / 'reviewed.uasset'
                     asset_link.symlink_to(first)
                     identity_checked = {**comparison, 'input_asset_source_identity': [
-                        {str(asset_link): str(first)}, {}]}
+                        {str(asset_link): MODULE.asset_source_identity(asset_link)}, {}]}
                     calls = iter(receipts)
                     def changed_asset_target_during_delivery(_attempt, _case):
                         asset_link.unlink()

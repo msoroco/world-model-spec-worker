@@ -16,6 +16,17 @@ from electric_original_comparison_audit import PAIRS, compare
 
 
 class ConditionalFactoryChecks(unittest.TestCase):
+    def test_cli_rejects_result_outside_scratch_before_build(self):
+        output = PACKAGE / 'forbidden-conditional-result.json'
+        args = ['electric_case_factory.py', '--inventory', 'unused-inventory.json',
+                '--output', str(output)]
+        with mock.patch.object(sys, 'argv', args), \
+                mock.patch.object(factory, 'build') as build_mock:
+            with self.assertRaisesRegex(ValueError, 'output must be under .runtime-work'):
+                factory.main()
+        build_mock.assert_not_called()
+        self.assertFalse(output.exists())
+
     def test_corrupt_bundle_write_removes_fresh_directory(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
             folder = Path(folder)
@@ -224,6 +235,17 @@ class ConditionalFactoryChecks(unittest.TestCase):
             result = build(inventory)
             self.assertFalse(result['delivery_ready'])
             self.assertEqual(len(result['cases']), 6)
+            import electric_runner
+            with mock.patch.object(electric_runner, 'check', wraps=electric_runner.check) as checked:
+                build(inventory)
+            self.assertEqual(checked.call_count, 24)
+            original_fallbacks = factory.FALLBACKS
+            invalid_fallback = (('fallback1', {'rider_target_speed_mps': 9.0},
+                                 'invalid test fallback'), *original_fallbacks[1:])
+            with mock.patch.object(factory, 'FALLBACKS', invalid_fallback):
+                with self.assertRaisesRegex(ValueError,
+                                            'Finite bounded rider_target_speed_mps required'):
+                    build(inventory)
             same_bytes = folder / 'duplicate-electric-scooter.uasset'
             same_bytes.write_bytes((folder / 'electric_bicycle.uasset').read_bytes())
             duplicate = {**assets[1], 'native_asset_source': str(same_bytes),
@@ -232,7 +254,6 @@ class ConditionalFactoryChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Distinct original Native asset bytes'):
                 build(inventory)
             inventory.write_text(json.dumps({'assets': assets}))
-            import electric_runner
             original_check = electric_runner.check
             source = folder / 'electric_bicycle.uasset'
             original_source = source.read_bytes()
@@ -241,7 +262,7 @@ class ConditionalFactoryChecks(unittest.TestCase):
                 nonlocal calls
                 original_check(config)
                 calls += 1
-                if calls == 6:
+                if calls == 24:
                     source.write_bytes(b'changed synthetic CPU asset receipt')
             try:
                 with mock.patch.object(electric_runner, 'check',
@@ -256,7 +277,7 @@ class ConditionalFactoryChecks(unittest.TestCase):
                 nonlocal calls
                 original_check(config)
                 calls += 1
-                if calls == 6:
+                if calls == 24:
                     replacement = folder / 'identical-asset-replacement.uasset'
                     replacement.write_bytes(source.read_bytes())
                     replacement.replace(source)
@@ -271,7 +292,7 @@ class ConditionalFactoryChecks(unittest.TestCase):
                 nonlocal calls
                 original_check(config)
                 calls += 1
-                if calls == 6:
+                if calls == 24:
                     inventory.write_bytes(original_inventory + b' ')
             try:
                 with mock.patch.object(electric_runner, 'check',

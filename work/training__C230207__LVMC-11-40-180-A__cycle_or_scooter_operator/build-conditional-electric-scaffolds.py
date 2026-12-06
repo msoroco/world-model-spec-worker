@@ -7,6 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 import stat
+import sys
 
 
 HERE = Path(__file__).resolve().parent
@@ -106,6 +107,13 @@ class ConditionalScaffold(unittest.TestCase):
 
 def build():
     source_snapshot = [source_identity(path) for path in construction_sources()]
+    sys.path.insert(0, str(HERE / 'native'))
+    from electric_runner import (selected_behavior_plan, selected_case_identity,
+                                 validate_camera_plan)
+    def validate_config(config, behavior, kind):
+        selected_case_identity(config, behavior, kind)
+        selected_behavior_plan(config, behavior)
+        validate_camera_plan(config)
     pending = {}
     template = json.loads(TEMPLATE.read_text())
     config_template = json.loads(next(item['content'] for item in template['files']
@@ -126,6 +134,7 @@ def build():
                           selected_for_delivery=False,
                           status='conditional_missing_reviewed_electric_asset')
             config.pop('bicycle_blueprint_id', None)
+            validate_config(config, behavior, kind)
             contract = {
                 'format': 'worker-conditional-electric-measurement-contract-v1',
                 'case_id': case_id, 'law_id': 'LVMC-11-40-180-A',
@@ -195,6 +204,7 @@ def build():
                 fallback_config = dict(config, candidate_id=candidate_id,
                                        requested_speed_mps=speed,
                                        cycle_start_x_m=start_x)
+                validate_config(fallback_config, behavior, kind)
                 fallback = dict(proposal, candidate_id=candidate_id,
                                 fallback_trigger=trigger,
                                 changed_knobs={

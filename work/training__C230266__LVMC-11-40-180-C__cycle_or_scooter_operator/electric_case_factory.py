@@ -157,6 +157,10 @@ def build(inventory_path, review_path=None):
     from electric_runner import check
     for entry in entries:
         check(entry['config'])
+        for candidate_id, knobs, _ in FALLBACKS:
+            fallback = copy.deepcopy(entry['config'])
+            fallback.update(knobs, candidate_id=candidate_id)
+            check(fallback)
     verify_construction_sources(source_snapshot)
     return {'format': 'c230266-conditional-electric-construction-v1',
             'assignment_id': HERE.name, 'status': 'conditional_unselected',
@@ -268,6 +272,11 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--bundle-dir', type=Path)
     args = parser.parse_args()
+    output = args.output.resolve()
+    scratch = (HERE.parents[1] / '.runtime-work').resolve()
+    if scratch not in output.parents:
+        raise ValueError('Electric construction result output must be under .runtime-work')
+    args.output = output
     result = build(args.inventory, args.review)
     if args.bundle_dir:
         manifest = write_inline_bundles(result, args.bundle_dir)
