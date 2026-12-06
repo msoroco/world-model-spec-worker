@@ -15,6 +15,7 @@ from electric_delivery_audit import (ASSIGNMENT, case_identity,
                                      check_original_sidewalk_source,
                                      check_operator_association,
                                      check_saved_motion_continuity,
+                                     check_saved_trace_join,
                                      check_saved_vertical_continuity,
                                      review_original)
 from electric_runner import CAMERAS
@@ -464,6 +465,21 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
             with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, expected):
                 check_saved_motion_continuity(rows[:300] +
                                               [{**rows[300], **changed}] + rows[301:])
+
+    def test_original_trace_join_rejects_type_confused_frames_and_clocks(self):
+        trace = [{'frame': 1000+i, 'time_s': i/20} for i in range(600)]
+        poses = [{'native_frame': 1000+i, 'time_s': i/20} for i in range(600)]
+        self.assertIsNone(check_saved_trace_join(trace, poses))
+        for changed in ({'frame': True}, {'frame': 1299},
+                        {'time_s': True}, {'time_s': float('nan')},
+                        {'time_s': -1.0}):
+            with self.subTest(changed=changed), self.assertRaisesRegex(
+                    ValueError, 'actor and trace join failed'):
+                changed_trace = trace[:300] + [{**trace[300], **changed}] + trace[301:]
+                check_saved_trace_join(changed_trace, poses)
+        with self.assertRaisesRegex(ValueError, 'actor and trace join failed'):
+            changed_poses = poses[:300] + [{**poses[300], 'time_s': True}] + poses[301:]
+            check_saved_trace_join(trace, changed_poses)
 
     def test_original_device_and_operator_heights_reject_vertical_jumps(self):
         rows = [{'time_s': i / 20, 'rider_z_m': 1.0, 'operator_z_m': 2.0,

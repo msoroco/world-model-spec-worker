@@ -1,3 +1,9 @@
+## 2026-12-06 C230266 saved microphone source paths
+
+The live and Native microphone validators now reject symlinked metadata, PCM and frame-map files. Three source-shaped negative cases pass in both trees. All 12 selected constructions were rebuilt with the embedded validator and pass offline, compatibility and saved processing; refresh proof `microphone-source-path-refresh-proof.json` SHA-256 `59e1af2da60196b042420ab096ddece849759c2d2ea963186dce4c3be10fbf74`. Draft construction hashes were refreshed. Conditional CPU checks pass for 24 offline constructions, 18 saved fallback diagnostics and 12 comparison pairs. Owner 148 tests, Native 21 tests, CPU preflight and scoped static check pass. Validation proof `microphone-source-path-validation-proof.json` SHA-256 `77d75be26fa6b8c47ca2fae5b98b66175adaa3a2186408949a1383f8eace2973` indexes source and normalized logs.
+
+Exact scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` remains partial. Original reviewed electric devices, Native captures, independent reviews, and physical/legal acceptance remain unfinished. C230207 is the other partial; 251 of 253 are ready. The batch-wide strict gate has not run.
+
 ## 2026-12-06 C230266 microphone format type validation
 
 C230266's saved microphone validator now rejects floating sample rates and Boolean channel counts, closing a type-confused format acceptance path. Separate owner and Native regressions pass. The three selected probes and their three fallbacks each have refreshed source-hashed constructions and exact offline, compatibility, negative-source and recorded-only saved-processing receipts. The conditional electric cases remain unselected; 24 offline candidates, 18 saved fallbacks and 12 comparison pairs pass on synthetic diagnostics. Pinned CPU preflight, 147 owner tests, 20 Native tests and scoped static `--complete` pass.

@@ -31,6 +31,13 @@ class AudioSourcePaths(unittest.TestCase):
             (output/'pedestrian-microphone-frames.jsonl').write_text(
                 ''.join(json.dumps(row)+'\n' for row in frames))
             self.assertEqual(validate_source(output, expected_frames=2)['frames'], 2)
+            metadata_path = output/'pedestrian-microphone.json'
+            for bad_count in (4.0, True):
+                with self.subTest(pcm_bytes=bad_count):
+                    metadata_path.write_text(json.dumps({**metadata, 'pcm_bytes': bad_count})+'\n')
+                    with self.assertRaisesRegex(ValueError, 'sample count differs'):
+                        validate_source(output, expected_frames=2)
+            metadata_path.write_text(json.dumps(metadata)+'\n')
             for name in ('pedestrian-microphone.json',
                          'pedestrian-microphone.s16le',
                          'pedestrian-microphone-frames.jsonl'):

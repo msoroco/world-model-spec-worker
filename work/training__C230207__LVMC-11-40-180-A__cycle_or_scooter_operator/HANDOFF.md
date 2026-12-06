@@ -1,3 +1,9 @@
+## 2026-12-06 C230207 exact saved trace join
+
+The original electric delivery auditor now requires exact integer Native frame IDs and finite nonnegative numeric clocks in every trace-to-pose join. It rejects boolean, nonfinite, negative and mismatched values. All 127 Native tests and the 600-row saved diagnostic join pass. The 16 conditional primary/fallback constructions were rebuilt and pass offline checks; 12 saved fallback diagnostics and six comparisons pass. Owner 20 tests, CPU preflight and scoped static check pass. Proof `trace-join-proof.json` SHA-256 `0030a0c88ed8d051170661cc35d3434f6364cd865ad453beb136772976371036` indexes source and normalized logs.
+
+Exact scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` stays partial. Original reviewed electric device assets, Native captures and independent physical/legal reviews remain unfinished. C230266 is the other partial; 251 of 253 are ready. The batch-wide strict gate has not run.
+
 ## 2026-12-06 C230207 saved frame sequence
 
 The original electric delivery auditor now requires strictly increasing integer Native frame IDs and zero-based contiguous video frame IDs in all 600 saved poses. Regression tests reject duplicate and boolean IDs. Rebuilt 16 conditional primary/fallback constructions; all 16 offline checks, 12 saved fallback diagnostics and six comparisons pass. Native 126 tests, owner 20 tests, CPU preflight and scoped static check pass. Proof `frame-sequence-proof.json` SHA-256 `0f246b4b4c7a7790402680105d32f482a36394e21d8fe6fd789a2e53b3b6c885` records source and normalized logs.

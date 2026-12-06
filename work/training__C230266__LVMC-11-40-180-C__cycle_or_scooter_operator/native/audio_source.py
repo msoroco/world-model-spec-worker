@@ -63,7 +63,8 @@ def validate_source(output, expected_frames=600):
     pcm=load_pcm(output,metadata)
     if hashlib.sha256(pcm).hexdigest() != metadata.get('pcm_sha256'):
         raise ValueError('Original microphone bytes changed')
-    if len(pcm) != metadata.get('pcm_bytes') or len(pcm) % BYTES_PER_SAMPLE:
+    if (type(metadata.get('pcm_bytes')) is not int or
+            len(pcm) != metadata['pcm_bytes'] or len(pcm) % BYTES_PER_SAMPLE):
         raise ValueError('Original microphone sample count differs')
     if (metadata['source_kind'] == 'live_external_microphone' and expected_frames >= 600 and
             len(pcm) < expected_frames * (RATE // 20) * CHANNELS * BYTES_PER_SAMPLE):

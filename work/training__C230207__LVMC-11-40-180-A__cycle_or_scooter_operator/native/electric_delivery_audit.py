@@ -402,6 +402,25 @@ def check_saved_motion_continuity(poses):
                     f'Original electric {actor} one-second motion differs from saved velocity')
 
 
+def check_saved_trace_join(trace, poses):
+    """Bind each Native trace frame and clock to the matching saved actor pose."""
+    require(isinstance(trace, list) and isinstance(poses, list) and
+            len(trace) == len(poses) == 600,
+            'Original electric actor and trace join failed')
+    for trace_row, pose_row in zip(trace, poses):
+        require(isinstance(trace_row, dict) and isinstance(pose_row, dict) and
+                type(trace_row.get('frame')) is int and
+                type(pose_row.get('native_frame')) is int and
+                trace_row['frame'] == pose_row['native_frame'] and
+                type(trace_row.get('time_s')) in (int, float) and
+                type(pose_row.get('time_s')) in (int, float) and
+                math.isfinite(trace_row['time_s']) and
+                math.isfinite(pose_row['time_s']) and
+                trace_row['time_s'] >= 0 and pose_row['time_s'] >= 0 and
+                abs(trace_row['time_s'] - pose_row['time_s']) < 1e-6,
+                'Original electric actor and trace join failed')
+
+
 def check_saved_vertical_continuity(poses):
     """Join original vertical displacement to Native velocity readbacks."""
     require(len(poses) == 600, 'Original electric vertical motion source incomplete')
@@ -540,10 +559,7 @@ def audit(attempt, case):
     poses = [json.loads(line) for line in paths['bicycle-poses.jsonl'].read_text().splitlines()]
     footprint = check_original_device_footprint(poses, context)
     operator_footprint = check_original_operator_footprint(poses, context)
-    require(len(trace) == len(poses) == 600 and all(
-        trace[i].get('frame') == poses[i].get('native_frame') and
-        abs(trace[i].get('time_s', -1) - poses[i]['time_s']) < 1e-6
-        for i in range(600)), 'Original electric actor and trace join failed')
+    check_saved_trace_join(trace, poses)
     config = json.loads(source(root, 'config.json').read_text())
     check_exact_source_config(config, case, kind, behavior)
     candidate_source = check_candidate_source(config, poses, behavior)

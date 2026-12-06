@@ -1,3 +1,15 @@
+## 2026-12-06 C230207 exact saved trace join
+
+The original electric delivery auditor now requires exact integer Native frame IDs and finite nonnegative numeric clocks in every trace-to-pose join. It rejects boolean, nonfinite, negative and mismatched values. All 127 Native tests and the 600-row saved diagnostic join pass. The 16 conditional primary/fallback constructions were rebuilt and pass offline checks; 12 saved fallback diagnostics and six comparisons pass. Owner 20 tests, CPU preflight and scoped static check pass. Proof `trace-join-proof.json` SHA-256 `0030a0c88ed8d051170661cc35d3434f6364cd865ad453beb136772976371036` indexes source and normalized logs.
+
+Exact scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` stays partial. Original reviewed electric device assets, Native captures and independent physical/legal reviews remain unfinished. C230266 is the other partial; 251 of 253 are ready. The batch-wide strict gate has not run.
+
+## 2026-12-06 C230266 saved microphone source paths
+
+The live and Native microphone validators now reject symlinked metadata, PCM and frame-map files. Three source-shaped negative cases pass in both trees. All 12 selected constructions were rebuilt with the embedded validator and pass offline, compatibility and saved processing; refresh proof `microphone-source-path-refresh-proof.json` SHA-256 `59e1af2da60196b042420ab096ddece849759c2d2ea963186dce4c3be10fbf74`. Draft construction hashes were refreshed. Conditional CPU checks pass for 24 offline constructions, 18 saved fallback diagnostics and 12 comparison pairs. Owner 148 tests, Native 21 tests, CPU preflight and scoped static check pass. Validation proof `microphone-source-path-validation-proof.json` SHA-256 `77d75be26fa6b8c47ca2fae5b98b66175adaa3a2186408949a1383f8eace2973` indexes source and normalized logs.
+
+Exact scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` remains partial. Original reviewed electric devices, Native captures, independent reviews, and physical/legal acceptance remain unfinished. C230207 is the other partial; 251 of 253 are ready. The batch-wide strict gate has not run.
+
 ## 2026-12-06 C230207 saved frame sequence
 
 The original electric delivery auditor now requires strictly increasing integer Native frame IDs and zero-based contiguous video frame IDs in all 600 saved poses. Regression tests reject duplicate and boolean IDs. Rebuilt 16 conditional primary/fallback constructions; all 16 offline checks, 12 saved fallback diagnostics and six comparisons pass. Native 126 tests, owner 20 tests, CPU preflight and scoped static check pass. Proof `frame-sequence-proof.json` SHA-256 `0f246b4b4c7a7790402680105d32f482a36394e21d8fe6fd789a2e53b3b6c885` records source and normalized logs.
