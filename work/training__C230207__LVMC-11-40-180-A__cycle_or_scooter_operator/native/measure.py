@@ -122,6 +122,12 @@ def _unique_json_object(pairs):
     return result
 
 
+def finite_xy(values):
+    return (isinstance(values, list) and len(values) == 2 and
+            all(type(value) in (int, float) and math.isfinite(value)
+                for value in values))
+
+
 def measure(poses_path, context_path, frame_map_path):
     rows = [json.loads(line, object_pairs_hook=_unique_json_object)
             for line in Path(poses_path).read_text().splitlines()]
@@ -188,7 +194,7 @@ def measure(poses_path, context_path, frame_map_path):
             raise ValueError('machine class source join failed')
         point = row.get('rider_xy_m')
         velocity = row.get('velocity_xy_mps')
-        if not point or not velocity or len(point) != 2 or len(velocity) != 2 or not all(math.isfinite(v) for v in point + velocity):
+        if not finite_xy(point) or not finite_xy(velocity):
             raise ValueError('original pose or velocity source missing')
         if row.get('mounted_posture') not in {'mounted', 'dismounted', 'unverified'}:
             raise ValueError('operator posture source missing')
@@ -198,8 +204,7 @@ def measure(poses_path, context_path, frame_map_path):
             if (type(row.get('operator_actor_id')) is not int or
                     row['operator_actor_id'] != context['operator_actor_id'] or
                     row.get('operator_blueprint_id') != context['operator_blueprint_id'] or
-                    not op or not op_velocity or len(op) != 2 or len(op_velocity) != 2 or
-                    not all(math.isfinite(v) for v in op + op_velocity)):
+                    not finite_xy(op) or not finite_xy(op_velocity)):
                 raise ValueError('original dismounted operator pose source missing')
             operator_distances.append(math.dist(point, op))
         else:
@@ -211,8 +216,7 @@ def measure(poses_path, context_path, frame_map_path):
                     row.get('operator_blueprint_id') != context['operator_blueprint_id'] or
                     row.get('operator_parent_actor_id') != row.get('rider_actor_id') or
                     row.get('operator_attachment_verified') is not True or
-                    not op or not op_velocity or len(op) != 2 or len(op_velocity) != 2 or
-                    not all(math.isfinite(v) for v in op + op_velocity)):
+                    not finite_xy(op) or not finite_xy(op_velocity)):
                 raise ValueError('original mounted operator attachment source missing')
     positions = [r['rider_xy_m'] for r in rows]
     occupied = [inside(p, context['sidewalk_xy_m']) for p in positions]

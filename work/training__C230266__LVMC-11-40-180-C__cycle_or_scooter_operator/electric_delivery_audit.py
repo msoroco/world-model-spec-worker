@@ -69,6 +69,8 @@ def check_original_motion(rows):
     pause_run = 0
     for index, row in enumerate(rows):
         frame, time_s = row.get('native_frame'), row.get('time_s')
+        if type(row.get('video_frame')) is not int or row['video_frame'] != index:
+            raise ValueError('Original electric video frame source differs')
         if type(frame) is not int or type(time_s) not in (int, float) or not math.isfinite(time_s):
             raise ValueError('Original electric Native frame/time source missing')
         if index and abs(time_s - rows[0]['time_s'] - index / 20) > 0.001:

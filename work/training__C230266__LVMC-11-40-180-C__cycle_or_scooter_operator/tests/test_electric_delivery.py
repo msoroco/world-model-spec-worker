@@ -810,6 +810,8 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         original = [json.loads(row) for row in
                     (self.root / 'sidewalk-actors.jsonl').read_text().splitlines()]
         for frame, replacement, error in (
+                (0, {'video_frame': False}, 'video frame source differs'),
+                (225, {'video_frame': 225.0}, 'video frame source differs'),
                 (225, {'native_frame': 999}, 'frame/time discontinuity'),
                 (225, {'time_s': 900.0}, 'frame/time discontinuity'),
                 (225, {'time_s': original[225]['time_s'] + 0.004},

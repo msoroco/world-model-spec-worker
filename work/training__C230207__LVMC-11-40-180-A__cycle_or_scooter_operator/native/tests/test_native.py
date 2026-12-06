@@ -179,6 +179,19 @@ class NativeDraft(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, error):
                         measure(poses, context, frames)
                     rows[311][field] = original
+            for field, error in (
+                    ('rider_xy_m', 'original pose or velocity source missing'),
+                    ('velocity_xy_mps', 'original pose or velocity source missing'),
+                    ('operator_xy_m', 'original mounted operator attachment source missing'),
+                    ('operator_velocity_xy_mps', 'original mounted operator attachment source missing')):
+                with self.subTest(vector_field=field):
+                    original = rows[311][field]
+                    rows[311][field] = [True, original[1]]
+                    save()
+                    with self.assertRaisesRegex(ValueError, error):
+                        measure(poses, context, frames)
+                    rows[311][field] = original
+            save()
             for field, bad_value, error in (
                     ('video_frame', 312, 'pose/frame map source join'),
                     ('video_frame', 311.0, 'pose/frame map source join'),
