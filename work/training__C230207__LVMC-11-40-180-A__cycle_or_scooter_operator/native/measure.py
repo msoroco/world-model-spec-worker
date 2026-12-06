@@ -118,7 +118,11 @@ def measure(poses_path, context_path, frame_map_path):
                abs(r['time_s'] - i / 20) <= .001 for i, r in enumerate(rows)):
         raise ValueError('missing original 20 Hz timing')
     for row, frame in zip(rows, mapping):
-        if (type(frame.get('native_frame')) is not int or
+        if (type(frame.get('video_frame')) is not int or
+                frame['video_frame'] != row['video_frame'] or
+                type(frame.get('native_frame')) is not int or
+                type(frame.get('carla_frame')) is not int or
+                frame['carla_frame'] != frame['native_frame'] or
                 row['native_frame'] != frame['native_frame'] or
                 type(frame.get('time_s')) not in (int, float) or
                 not math.isfinite(frame['time_s']) or

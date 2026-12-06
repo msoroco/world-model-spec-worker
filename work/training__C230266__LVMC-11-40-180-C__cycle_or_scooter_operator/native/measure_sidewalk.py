@@ -86,7 +86,11 @@ def measure(root, expected_frames=FRAMES):
     actors=read_rows(root,'sidewalk-actors.jsonl')
     mapping=read_rows(root,'video_frames.jsonl')
     images=read_rows(root,'camera-frames.jsonl')
-    mic_frames=read_rows(root,'pedestrian-microphone-frames.jsonl')
+    mic_frame_bytes=(root/'pedestrian-microphone-frames.jsonl').read_bytes()
+    if hashlib.sha256(mic_frame_bytes).hexdigest() != audio['frame_map_sha256']:
+        raise ValueError('Original microphone frame map changed during measurement')
+    mic_frames=[json.loads(line, object_pairs_hook=_unique_json_object)
+                for line in mic_frame_bytes.decode('utf-8').splitlines()]
     if len(actors)!=expected_frames or len(mapping)!=expected_frames or len(images)!=4*expected_frames:
         raise ValueError('Incomplete original rider/pedestrian/video source')
     expected_images={(i,name,mapping[i]['native_frame']) for i in range(expected_frames)

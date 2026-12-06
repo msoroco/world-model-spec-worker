@@ -81,6 +81,20 @@ class SavedSidewalkSource(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'metadata changed during measurement'):
                     measure(root)
             write_fixture(root)
+            def change_frame_map(output, expected_frames):
+                validated = original_validate(output, expected_frames)
+                path = root / 'pedestrian-microphone-frames.jsonl'
+                rows = path.read_text().splitlines()
+                row = json.loads(rows[311])
+                row['monotonic_ns'] += 1
+                rows[311] = json.dumps(row)
+                path.write_text('\n'.join(rows) + '\n')
+                return validated
+
+            with patch('measure_sidewalk.validate_source', side_effect=change_frame_map):
+                with self.assertRaisesRegex(ValueError, 'frame map changed during measurement'):
+                    measure(root)
+            write_fixture(root)
             with patch('measure_sidewalk.load_pcm', return_value=bytes(30 * 8000 * 2)):
                 with self.assertRaisesRegex(ValueError, 'bytes changed during measurement'):
                     measure(root)

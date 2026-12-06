@@ -149,7 +149,7 @@ class NativeDraft(unittest.TestCase):
                     'operator_attachment_verified': True,
                     'operator_xy_m': [0, -5],
                     'operator_velocity_xy_mps': [2.3, 0]})
-                maps.append({'native_frame': native, 'time_s': i / 20,
+                maps.append({'video_frame': i, 'native_frame': native, 'carla_frame': native, 'time_s': i / 20,
                     'camera_native_frames': {name: native for name in
                         ('overview', 'approach', 'reference_corner',
                          'driver_reference')}})
@@ -172,7 +172,11 @@ class NativeDraft(unittest.TestCase):
                         measure(poses, context, frames)
                     rows[311][field] = original
             for field, bad_value, error in (
+                    ('video_frame', 312, 'pose/frame map source join'),
+                    ('video_frame', 311.0, 'pose/frame map source join'),
                     ('native_frame', 1311.0, 'pose/frame map source join'),
+                    ('carla_frame', 1312, 'pose/frame map source join'),
+                    ('carla_frame', 1311.0, 'pose/frame map source join'),
                     ('camera_native_frames',
                      {**maps[311]['camera_native_frames'], 'overview': 1311.0},
                      'four source camera frame join')):

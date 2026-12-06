@@ -47,7 +47,9 @@ class ElectricMeasureContinuityTests(unittest.TestCase):
                              'operator_blueprint_id': 'walker.pedestrian.0001',
                              'operator_xy_m': [index / 20, -5],
                              'operator_velocity_xy_mps': [1, 0]})
-                mapping.append({'native_frame': native_frame, 'time_s': index / 20,
+                mapping.append({'video_frame': index, 'native_frame': native_frame,
+                                'carla_frame': native_frame,
+                                'time_s': index / 20,
                                 'camera_native_frames': {name: native_frame for name in CAMERAS}})
 
             def write():

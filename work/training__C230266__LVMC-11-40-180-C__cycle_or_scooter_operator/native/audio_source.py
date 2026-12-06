@@ -84,8 +84,9 @@ def validate_source(output, expected_frames=600):
     frames_path = output / 'pedestrian-microphone-frames.jsonl'
     if not frames_path.is_file() or frames_path.is_symlink():
         raise ValueError('Original pedestrian microphone frame map missing')
+    frame_map_bytes = frames_path.read_bytes()
     rows = [json.loads(line, object_pairs_hook=_unique_json_object)
-            for line in frames_path.read_text().splitlines()]
+            for line in frame_map_bytes.decode('utf-8').splitlines()]
     if (type(metadata.get('start_monotonic_ns')) is not int or
             type(metadata.get('first_chunk_monotonic_ns')) is not int or
             metadata['start_monotonic_ns'] <= 0 or
@@ -113,6 +114,7 @@ def validate_source(output, expected_frames=600):
     if metadata.get('device_placement_verified') is not False:
         raise ValueError('Microphone placement needs independent source review')
     return {'metadata_sha256': hashlib.sha256(metadata_bytes).hexdigest(),
+            'frame_map_sha256': hashlib.sha256(frame_map_bytes).hexdigest(),
             'pcm_sha256': metadata['pcm_sha256'], 'pcm_bytes': metadata['pcm_bytes'],
             'frames': len(rows), 'sample_rate_hz': RATE, 'original_audibility_verified': False}
 
