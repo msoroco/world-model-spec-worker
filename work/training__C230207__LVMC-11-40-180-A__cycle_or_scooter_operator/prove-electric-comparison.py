@@ -27,6 +27,18 @@ def main():
         assert result['machine_class'] == kind
         reports.append(result['comparison_id'])
     walk, _ = fixture('electric_bicycle', 'walk_cycle')
+    ride, _ = fixture('electric_bicycle', 'mounted_sidewalk')
+    mixed_path = ride / 'config.json'
+    mixed = json.loads(mixed_path.read_text())
+    mixed.update(candidate_id='fallback1', requested_speed_mps=1.8)
+    mixed_path.write_text(json.dumps(mixed, indent=2) + '\n')
+    try:
+        audit(walk, ride, 'electric_bicycle')
+    except ValueError as error:
+        assert 'fixed candidate source differs' in str(error), str(error)
+    else:
+        raise AssertionError('Mixed primary and fallback electric sources accepted')
+    walk, _ = fixture('electric_bicycle', 'walk_cycle')
     ride, _ = fixture('electric_scooter', 'mounted_sidewalk')
     try:
         audit(walk, ride, 'electric_bicycle')
@@ -140,6 +152,7 @@ def main():
             'negative_matched_wrong_scope': True,
             'negative_matched_wrong_camera_plan': True,
             'negative_stale_asset_source': True,
+            'negative_mixed_candidate_source': True,
             'negative_source_changed_after_comparison_read': True,
             'physical_acceptance_claimed': False}
 

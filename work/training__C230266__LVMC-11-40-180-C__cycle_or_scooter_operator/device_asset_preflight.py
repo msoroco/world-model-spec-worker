@@ -35,7 +35,7 @@ def validate_supplied_asset(entry):
             not entry.get('native_asset_sha256') or
             not entry.get('legal_class_source') or
             not entry.get('legal_class_sha256') or
-            not entry.get('original_class_review_required')):
+            entry.get('original_class_review_required') is not True):
         raise ValueError('Exact electric device asset source/class contract missing')
     if entry['blueprint_id'] in ('vehicle.bh.crossbike', 'vehicle.diamondback.century',
                                  'vehicle.gazelle.omafiets', 'vehicle.vespa.zx125'):
@@ -102,14 +102,17 @@ def selftest():
         for modified in ({**candidate, 'blueprint_id': 'vehicle.diamondback.century'},
                          {**candidate, 'blueprint_id': 'vehicle.vespa.zx125'},
                          {**candidate, 'native_asset_sha256': '0' * 64},
-                         {**candidate, 'legal_class_source': 'not-a-real-source'}):
+                         {**candidate, 'legal_class_source': 'not-a-real-source'},
+                         {**candidate, 'original_class_review_required': False},
+                         {**candidate, 'original_class_review_required': 'false'},
+                         {**candidate, 'original_class_review_required': 1}):
             try:
                 validate_supplied_asset(modified)
             except ValueError:
                 pass
             else:
                 raise AssertionError('Invalid electric device evidence accepted')
-    print(json.dumps({'selftest': 'passed', 'invalid_evidence_rejections': 4}))
+    print(json.dumps({'selftest': 'passed', 'invalid_evidence_rejections': 7}))
 
 
 if __name__ == '__main__':

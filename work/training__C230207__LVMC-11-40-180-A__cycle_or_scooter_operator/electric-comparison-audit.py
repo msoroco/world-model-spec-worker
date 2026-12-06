@@ -46,6 +46,13 @@ def snapshot_attempt(root):
     road = Path(root) / 'road.xodr'
     if road.exists():
         paths.append(attempt_source(root, 'road.xodr'))
+    provenance = json.loads(paths[2].read_text())
+    if provenance.get('diagnostic_fixture') is False:
+        paths.extend(attempt_source(root, name) for name in
+                     ('trace.jsonl', 'result.json', 'capture-seal.json',
+                      'fremont-original-review.json'))
+        paths.extend(attempt_source(root, camera['name'] + '.mkv')
+                     for camera in CAMERAS)
     config = json.loads(paths[0].read_text())
     review = config.get('electric_asset_review')
     root_text = config.get('electric_asset_source_root') or os.environ.get(
@@ -68,6 +75,14 @@ def verify_attempt_snapshot(snapshot):
         path = Path(name)
         if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError('Electric comparison saved source changed during audit: ' + name)
+
+
+def fixed_candidate_profile(binding):
+    source = binding.get('candidate_source')
+    if not isinstance(source, dict):
+        return None
+    return {key: source.get(key) for key in
+            ('candidate_id', 'requested_speed_mps', 'cycle_start_x_m')}
 
 
 def fixed_operator_approach(walk_attempt, ride_attempt):
@@ -109,6 +124,10 @@ def audit(walk_attempt, ride_attempt, machine_class):
             walk_binding['review_sha256'] != ride_binding['review_sha256'] or
             walk_binding['review_source_sha256'] != ride_binding['review_source_sha256']):
         raise ValueError('Electric comparison fixed reviewed asset differs')
+    candidate_profile = fixed_candidate_profile(walk_binding)
+    if (candidate_profile is None or
+            candidate_profile != fixed_candidate_profile(ride_binding)):
+        raise ValueError('Electric comparison fixed candidate source differs')
     walk_context = json.loads(attempt_source(walk_attempt, 'restriction-context.json').read_text())
     ride_context = json.loads(attempt_source(ride_attempt, 'restriction-context.json').read_text())
     for key in ('native_sign_survey', 'native_sidewalk_survey', 'sign_orientation',
@@ -163,6 +182,7 @@ def audit(walk_attempt, ride_attempt, machine_class):
             'fixed_reviewed_asset_blueprint_id': walk_binding['blueprint_id'],
             'fixed_review_sha256': walk_binding['review_sha256'],
             'fixed_review_source_sha256': walk_binding['review_source_sha256'],
+            'fixed_candidate_source': candidate_profile,
             'fixed_native_context_checked': True,
             'fixed_saved_road_checked': all(path.is_file() for path in road_paths),
             'fixed_capture_policy_checked': True,
@@ -219,7 +239,8 @@ def audit_reviewed(walk_attempt, ride_attempt, machine_class):
                     for name in pixel_binding)):
             raise ValueError('Reviewed electric comparison full camera pixel binding missing')
         receipts.append(receipt)
-    if receipts[0].get('candidate_source') != receipts[1].get('candidate_source'):
+    if (fixed_candidate_profile(receipts[0]) != comparison['fixed_candidate_source'] or
+            fixed_candidate_profile(receipts[1]) != comparison['fixed_candidate_source']):
         raise ValueError('Reviewed electric comparison fixed candidate differs')
     for snapshot in comparison['input_source_sha256']:
         verify_attempt_snapshot(snapshot)

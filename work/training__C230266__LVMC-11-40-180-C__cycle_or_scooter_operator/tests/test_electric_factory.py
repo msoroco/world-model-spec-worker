@@ -232,6 +232,10 @@ class ConditionalFactoryChecks(unittest.TestCase):
                 {**assets[1], 'blueprint_id': assets[0]['blueprint_id']}]}))
             with self.assertRaisesRegex(ValueError, 'One Native blueprint'):
                 build(inventory)
+            inventory.write_text(json.dumps({'assets': [assets[0],
+                {**assets[1], 'original_class_review_required': 'false'}]}))
+            with self.assertRaisesRegex(ValueError, 'asset source/class contract missing'):
+                build(inventory)
 
 
 if __name__ == '__main__':

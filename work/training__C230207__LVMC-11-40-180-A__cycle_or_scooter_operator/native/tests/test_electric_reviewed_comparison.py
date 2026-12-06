@@ -16,6 +16,44 @@ SPEC.loader.exec_module(MODULE)
 
 
 class ReviewedElectricComparisonTests(unittest.TestCase):
+    def test_original_comparison_snapshots_review_result_trace_seal_and_videos(self):
+        scratch = PACKAGE.parents[1] / '.runtime-work'
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            root = Path(folder)
+            for name in ('config.json', 'restriction-context.json',
+                         'bicycle-poses.jsonl', 'video_frames.jsonl',
+                         'trace.jsonl', 'result.json', 'capture-seal.json',
+                         'fremont-original-review.json'):
+                (root / name).write_text('{}\n')
+            for camera in MODULE.CAMERAS:
+                (root / (camera['name'] + '.mkv')).write_bytes(b'synthetic video bytes')
+            (root / 'acquisition-provenance.json').write_text(
+                '{"diagnostic_fixture": false}\n')
+            snapshot = MODULE.snapshot_attempt(root)
+            for name in ('trace.jsonl', 'result.json', 'capture-seal.json',
+                         'fremont-original-review.json'):
+                self.assertIn(str(root / name), snapshot)
+                (root / name).write_text('{"changed": true}\n')
+                with self.assertRaisesRegex(ValueError, 'saved source changed during audit'):
+                    MODULE.verify_attempt_snapshot(snapshot)
+                (root / name).write_text('{}\n')
+            for camera in MODULE.CAMERAS:
+                name = camera['name'] + '.mkv'
+                video = root / name
+                self.assertIn(str(video), snapshot)
+                video.write_bytes(b'changed synthetic video bytes')
+                with self.assertRaisesRegex(ValueError, 'saved source changed during audit'):
+                    MODULE.verify_attempt_snapshot(snapshot)
+                video.write_bytes(b'synthetic video bytes')
+            (root / 'overview.mkv').unlink()
+            with self.assertRaisesRegex(ValueError, 'attempt-local source missing'):
+                MODULE.snapshot_attempt(root)
+            (root / 'overview.mkv').write_bytes(b'synthetic video bytes')
+            (root / 'capture-seal.json').unlink()
+            with self.assertRaisesRegex(ValueError, 'attempt-local source missing'):
+                MODULE.snapshot_attempt(root)
+
     def test_electric_pair_rejects_borrowed_attempt_sources(self):
         scratch = PACKAGE.parents[1] / '.runtime-work'
         scratch.mkdir(exist_ok=True)
@@ -61,6 +99,9 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                       'fixed_reviewed_asset_blueprint_id': 'vehicle.reviewed.' + kind,
                       'fixed_review_sha256': 'a' * 64,
                       'fixed_review_source_sha256': {'asset.uasset': 'f' * 64},
+                      'fixed_candidate_source': {'candidate_id': 'primary',
+                                                 'requested_speed_mps': 2.3,
+                                                 'cycle_start_x_m': -65.0},
                       'input_source_sha256': [{}, {}]}
         cases = [PACKAGE.name + '__' + kind + '_' + behavior
                  for behavior in ('walk_cycle', 'mounted_sidewalk')]
@@ -70,7 +111,9 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                         'blueprint_id': comparison['fixed_reviewed_asset_blueprint_id'],
                         'review_sha256': comparison['fixed_review_sha256'],
                         'review_source_sha256': comparison['fixed_review_source_sha256']},
-                    'candidate_source': {'candidate_id': 'primary'},
+                    'candidate_source': {'candidate_id': 'primary',
+                                         'requested_speed_mps': 2.3,
+                                         'cycle_start_x_m': -65.0},
                     'review_sha256': 'b' * 64,
                     'source_sha256': {name: 'd' * 64 for name in MODULE.SOURCES},
                     'video_decode': {row['name']: {'sha256': 'c' * 64,
@@ -111,6 +154,18 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                             MODULE, 'electric_delivery_audit', side_effect=changed_during_delivery):
                         with self.assertRaisesRegex(ValueError, 'saved source changed during audit'):
                             MODULE.audit_reviewed('walk', 'ride', kind)
+                    video = Path(folder) / 'overview.mkv'
+                    video.write_bytes(b'original saved camera bytes')
+                    video_checked = {**comparison, 'input_source_sha256': [
+                        {str(video): hashlib.sha256(video.read_bytes()).hexdigest()}, {}]}
+                    calls = iter(receipts)
+                    def changed_video_during_delivery(_attempt, _case):
+                        video.write_bytes(b'replaced saved camera bytes')
+                        return next(calls)
+                    with patch.object(MODULE, 'audit', return_value=video_checked), patch.object(
+                            MODULE, 'electric_delivery_audit', side_effect=changed_video_during_delivery):
+                        with self.assertRaisesRegex(ValueError, 'saved source changed during audit'):
+                            MODULE.audit_reviewed('walk', 'ride', kind)
                 with patch.object(MODULE, 'audit', return_value={
                         **comparison, 'diagnostic_fixture': True}), patch.object(
                         MODULE, 'electric_delivery_audit') as individual:
@@ -132,6 +187,12 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                 changed_candidate = {**receipts[1], 'candidate_source': {'candidate_id': 'fallback1'}}
                 with patch.object(MODULE, 'audit', return_value=comparison), patch.object(
                         MODULE, 'electric_delivery_audit', side_effect=[receipts[0], changed_candidate]):
+                    with self.assertRaisesRegex(ValueError, 'fixed candidate differs'):
+                        MODULE.audit_reviewed('walk', 'ride', kind)
+                both_changed = [{**row, 'candidate_source': {'candidate_id': 'fallback1'}}
+                                for row in receipts]
+                with patch.object(MODULE, 'audit', return_value=comparison), patch.object(
+                        MODULE, 'electric_delivery_audit', side_effect=both_changed):
                     with self.assertRaisesRegex(ValueError, 'fixed candidate differs'):
                         MODULE.audit_reviewed('walk', 'ride', kind)
                 missing_source = {**receipts[1], 'source_sha256': {}}
