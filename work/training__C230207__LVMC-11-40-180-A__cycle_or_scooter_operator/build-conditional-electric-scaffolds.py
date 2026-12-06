@@ -234,11 +234,29 @@ def build():
     verify_sources(source_snapshot)
     manifest_path = OUT / 'manifest.json'
     pending[manifest_path] = json.dumps(manifest, indent=2) + '\n'
-    for path, content in pending.items():
-        if path.is_file() and path.read_text() == content:
-            continue
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content)
+    originals = []
+    created_dirs = set()
+    try:
+        for path, content in pending.items():
+            if path.is_file() and path.read_text() == content:
+                continue
+            parent = path.parent
+            while not parent.exists():
+                created_dirs.add(parent)
+                parent = parent.parent
+            path.parent.mkdir(parents=True, exist_ok=True)
+            originals.append((path, path.read_bytes() if path.exists() else None))
+            path.write_text(content)
+        verify_sources(source_snapshot)
+    except Exception:
+        for path, original in reversed(originals):
+            if original is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_bytes(original)
+        for path in sorted(created_dirs, key=lambda item: len(item.parts), reverse=True):
+            path.rmdir()
+        raise
     return manifest
 
 

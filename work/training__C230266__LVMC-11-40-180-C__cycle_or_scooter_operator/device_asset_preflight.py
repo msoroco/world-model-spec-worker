@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
+import stat
 
 ROOT = Path(__file__).resolve().parents[2]
 TAXONOMY = ROOT / 'runtime/python/carla_sgg/actors.py'
@@ -13,6 +14,24 @@ REQUIRED = ('electric_bicycle', 'electric_scooter')
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def source_identity(path):
+    path = Path(path)
+    before_entry, before_file = path.lstat(), path.stat()
+    if not stat.S_ISREG(before_file.st_mode):
+        raise ValueError('Electric preflight source is not a regular file')
+    data = path.read_bytes()
+    after_entry, after_file = path.lstat(), path.stat()
+    fields = ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
+    entry_before = tuple(getattr(before_entry, field) for field in fields)
+    entry_after = tuple(getattr(after_entry, field) for field in fields)
+    file_before = tuple(getattr(before_file, field) for field in fields)
+    file_after = tuple(getattr(after_file, field) for field in fields)
+    if entry_before != entry_after or file_before != file_after:
+        raise ValueError('Electric preflight source changed during read')
+    return (str(path.resolve()), hashlib.sha256(data).hexdigest(),
+            entry_after, file_after)
 
 
 def pinned_taxonomy():
@@ -53,12 +72,17 @@ def validate_supplied_asset(entry):
 
 
 def audit(inventory=None):
+    taxonomy_identity = source_identity(TAXONOMY)
     maps = pinned_taxonomy()
     known = {name: kind for name, kind in maps['base_type_map'].items()
              if name.startswith('vehicle.')}
     electric = {name for name, kind in maps['special_type_map'].items()
                 if kind == 'electric'}
+    inventory_identity = source_identity(inventory) if inventory is not None else None
     supplied = [] if inventory is None else json.loads(Path(inventory).read_text())['assets']
+    source_paths = {Path(entry[prefix + '_source']) for entry in supplied
+                    for prefix in ('native_asset', 'legal_class', 'device_type', 'motor_power')}
+    source_snapshot = {path: source_identity(path) for path in source_paths}
     classes = [validate_supplied_asset(entry) for entry in supplied]
     if len(classes) != len(set(classes)):
         raise ValueError('Ambiguous duplicate electric device class')
@@ -68,8 +92,13 @@ def audit(inventory=None):
     asset_digests = [entry['native_asset_sha256'] for entry in supplied]
     if len(asset_digests) != len(set(asset_digests)):
         raise ValueError('Distinct original Native asset bytes required for electric classes')
+    if (source_identity(TAXONOMY) != taxonomy_identity or
+            (inventory is not None and source_identity(inventory) != inventory_identity) or
+            any(source_identity(path) != expected
+                for path, expected in source_snapshot.items())):
+        raise ValueError('Electric preflight source changed during audit')
     return {'format': 'c230266-electric-device-asset-preflight-v1',
-            'runtime_taxonomy_sha256': sha(TAXONOMY),
+            'runtime_taxonomy_sha256': taxonomy_identity[1],
             'pinned_bicycle_blueprints': sorted(name for name, kind in known.items()
                                                 if kind == 'bicycle'),
             'pinned_electric_blueprints': sorted(electric),

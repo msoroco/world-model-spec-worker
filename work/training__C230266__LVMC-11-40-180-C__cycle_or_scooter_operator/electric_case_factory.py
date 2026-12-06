@@ -238,6 +238,7 @@ def write_inline_bundles(result, directory):
         manifest.write_text(json.dumps({'format': 'worker-conditional-electric-manifest-v1',
             'assignment_id': HERE.name, 'status': 'conditional_unselected',
             'cases': cases, 'delivery_ready': False}, indent=2) + '\n')
+        verify_construction_sources(snapshot, 'bundle write')
         return manifest
     except Exception:
         shutil.rmtree(directory)
@@ -252,10 +253,11 @@ def main():
     parser.add_argument('--bundle-dir', type=Path)
     args = parser.parse_args()
     result = build(args.inventory, args.review)
+    if args.bundle_dir:
+        manifest = write_inline_bundles(result, args.bundle_dir)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + '\n')
     if args.bundle_dir:
-        manifest = write_inline_bundles(result, args.bundle_dir)
         print(json.dumps({'conditional_manifest': str(manifest)}))
     print(json.dumps({'cases': len(result['cases']), 'status': result['status']}))
 

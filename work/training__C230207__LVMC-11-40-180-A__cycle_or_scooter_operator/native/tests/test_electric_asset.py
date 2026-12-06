@@ -501,6 +501,33 @@ class ElectricAssetTests(unittest.TestCase):
         (self.root / 'review.txt').write_text(
             'motor review: motor and battery\nframe review: cycle frame and pedals\n'
             'synthetic rider placement diagram\n')
+        def replace_review_same_bytes(kind, review, root):
+            binding = original_validate(kind, review, root)
+            if kind == 'electric_bicycle':
+                replacement = self.root / 'bicycle-review-replacement.json'
+                replacement.write_bytes(bicycle_path.read_bytes())
+                replacement.replace(bicycle_path)
+            return binding
+
+        with patch.object(source_preflight, 'validate_review_sources',
+                          replace_review_same_bytes):
+            with self.assertRaisesRegex(ValueError, 'review changed during both-class preflight'):
+                preflight(paths, self.root)
+        self.assertTrue(preflight(paths, self.root)['source_material_validated'])
+
+        def replace_source_same_bytes(review, binding, root):
+            mount = original_mounted_plan(review, binding, root)
+            if review['machine_class'] == 'electric_bicycle':
+                replacement = self.root / 'review-source-replacement.txt'
+                replacement.write_bytes(source_link.read_bytes())
+                replacement.replace(source_link)
+            return mount
+
+        with patch.object(source_preflight, 'mounted_operator_plan',
+                          replace_source_same_bytes):
+            with self.assertRaisesRegex(ValueError, 'source changed during both-class preflight'):
+                preflight(paths, self.root)
+        self.assertTrue(preflight(paths, self.root)['source_material_validated'])
         scooter_source.write_text('Changed synthetic fixture.\n')
         with self.assertRaisesRegex(ValueError, 'hash changed'):
             preflight(paths, self.root)

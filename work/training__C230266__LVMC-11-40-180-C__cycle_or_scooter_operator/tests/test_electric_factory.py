@@ -16,6 +16,39 @@ from electric_original_comparison_audit import PAIRS, compare
 
 
 class ConditionalFactoryChecks(unittest.TestCase):
+    def test_cli_bundle_failure_does_not_publish_result(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            folder = Path(folder)
+            output = folder / 'conditional-result.json'
+            args = ['electric_case_factory.py', '--inventory', str(folder / 'inventory.json'),
+                    '--output', str(output), '--bundle-dir', str(folder / 'bundles')]
+            with mock.patch.object(sys, 'argv', args), \
+                    mock.patch.object(factory, 'build', return_value={'cases': []}), \
+                    mock.patch.object(factory, 'write_inline_bundles',
+                                      side_effect=ValueError('bundle source changed')):
+                with self.assertRaisesRegex(ValueError, 'bundle source changed'):
+                    factory.main()
+            self.assertFalse(output.exists())
+
+    def test_cli_publishes_result_after_bundle(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            folder = Path(folder)
+            output = folder / 'conditional-result.json'
+            manifest = folder / 'bundles' / 'conditional-manifest.json'
+            args = ['electric_case_factory.py', '--inventory', str(folder / 'inventory.json'),
+                    '--output', str(output), '--bundle-dir', str(folder / 'bundles')]
+            def stage_bundle(_result, _directory):
+                self.assertFalse(output.exists())
+                return manifest
+            with mock.patch.object(sys, 'argv', args), \
+                    mock.patch.object(factory, 'build', return_value={'cases': [],
+                                                                      'status': 'conditional_unselected'}), \
+                    mock.patch.object(factory, 'write_inline_bundles',
+                                      side_effect=stage_bundle):
+                factory.main()
+            self.assertEqual(json.loads(output.read_text())['status'],
+                             'conditional_unselected')
+
     def test_conditional_electric_semantic_proposals_cover_exact_cases(self):
         plan = json.loads((PACKAGE / 'electric-alternative-plan.json').read_text())
         proposals = json.loads((PACKAGE / 'proposals' / 'cases.json').read_text())
@@ -165,6 +198,22 @@ class ConditionalFactoryChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'during bundle write'):
                 write_inline_bundles(result, same_byte_bundle)
             self.assertFalse(same_byte_bundle.exists())
+            result = build(inventory)
+            original_write_text = Path.write_text
+            def change_asset_during_manifest(path, content, *args, **kwargs):
+                written = original_write_text(path, content, *args, **kwargs)
+                if path.name == 'conditional-manifest.json':
+                    source.write_bytes(b'changed during manifest publication')
+                return written
+            late_bundle = folder / 'late-change-inline-bundles'
+            try:
+                with mock.patch.object(Path, 'write_text',
+                                       autospec=True, side_effect=change_asset_during_manifest):
+                    with self.assertRaisesRegex(ValueError, 'during bundle write'):
+                        write_inline_bundles(result, late_bundle)
+                self.assertFalse(late_bundle.exists())
+            finally:
+                source.write_bytes(original_source)
             result = build(inventory)
             manifest = write_inline_bundles(result, folder / 'inline-bundles')
             inline = json.loads(manifest.read_text())

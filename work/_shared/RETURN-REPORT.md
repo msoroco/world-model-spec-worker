@@ -1,3 +1,23 @@
+## 2026-12-06 C230207 both-class electric source identity
+
+C230207 now rejects same-byte replacement of review and referenced source files across both electric class preflight checks. Its 16 conditional constructions were rebuilt and pass offline; 124 Native tests, 19 owner tests, CPU preflight and scoped static check pass. Exact scoped strict exits 1 and status remains partial. Proof: `work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/both-class-identity-proof.json` (`6a9610ccd78804ce061ddfc3a5958d1678ed713aceecb4e8792bd468f29506a5`). C230207 and C230266 remain the two partials of 253; the batch-wide strict gate has not run. No original capture or physical/legal acceptance is claimed.
+
+## 2026-12-06 C230207 scaffold publication rollback
+
+C230207 now rechecks sources after publishing conditional scaffolds and restores prior files on a late source change. Fresh and existing output rollback tests pass; the live manifest hash is unchanged. All 16 offline candidates, 19 owner tests, 124 Native tests, CPU preflight and scoped static check pass. Exact scoped strict exits 1 and status remains partial. Proof: `work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/scaffold-rollback-proof.json` (`2f182af28d03a3e03dc33d8d88bac0bd0744b2dfb26191729e68031d173abab4`). C230207 and C230266 remain the two partials of 253; the batch-wide strict gate has not run. No original capture or physical/legal acceptance is claimed.
+
+## 2026-12-06 C230266 final conditional manifest source check
+
+C230266 now checks its source snapshot after writing the conditional construction manifest. A late mutation fails and removes the incomplete bundle. Four focused and 133 owner tests, CPU preflight and scoped static check pass; exact scoped strict exits 1 and status remains partial. Proof: `work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/manifest-final-check-proof.json` (`b3f0c7ea86c31a2098fcc5cff21e0196ad692d4d76ab5d061e84ec32fbd26fb8`). C230266 and C230207 remain the two partials of 253; the batch-wide strict gate has not run. No original capture or physical/legal acceptance is claimed.
+
+## 2026-12-06 C230266 conditional factory publication order
+
+C230266 now publishes its conditional planning result after requested construction bundles finish. Failure and success ordering tests pass, as do four focused and 133 owner tests, CPU preflight and scoped static check. Exact scoped strict exits 1 and status remains partial. Proof: `work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/factory-publication-proof.json` (`a70e67905e20a39fdb75175e1b61fbde8ed01e571bdbcc76af49bdb57142cddc`). C230266 and C230207 remain the two partials of 253; the batch-wide strict gate has not run. No original capture or physical/legal acceptance is claimed.
+
+## 2026-12-06 C230207 conditional scaffold publication
+
+C230207 now verifies template and Native source identities before publishing conditional electric construction files. A failed verification publishes no files; the successful rebuild preserves the manifest hash and all 16 offline checks pass. The 17 owner tests, 124 Native tests, CPU preflight and scoped static check pass. Exact scoped strict exits 1 and status remains partial. Proof: `work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/scaffold-publish-proof.json` (`b4ce9abcb77f2931d83cc5d322ee80e1a0aded8d980111c88eed2a251857ad9f`). C230207 and C230266 remain the two partials of 253; the batch-wide strict gate has not run. No original capture or physical/legal acceptance is claimed.
+
 ## 2026-12-06 C230266 original capture file identity
 
 C230266 now rejects same-byte replacement of reviewed electric sources during and after its original capture source snapshot. Its 24 conditional offline candidates, 18 saved fallbacks and 12 comparison pairs pass, along with 131 owner tests, 19 Native tests, CPU preflight and the scoped static check. Exact scoped strict exits 1 and status remains partial. Proof: `work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/capture-file-identity-proof.json` (`7393351e312d9751d5f6c7cab68eeb8d4c9eadc09732b84dfa5007ebb67197c0`). C230266 and C230207 remain the two partials of 253; the batch-wide strict gate has not run. No original capture or physical/legal acceptance is claimed.

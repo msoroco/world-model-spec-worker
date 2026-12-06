@@ -4,11 +4,10 @@ Passing this preflight proves referenced bytes and review schema only. A local
 Native blueprint readback and original pixel review are separate requirements.
 """
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
-from electric_asset import validate_review_sources
+from electric_asset import _read_source_identity, validate_review_sources
 from electric_runner import mounted_operator_plan
 
 
@@ -22,18 +21,21 @@ def preflight(review_paths: dict, source_root: Path) -> dict:
     source_identities = {}
     for kind in classes:
         path = Path(review_paths[kind])
-        resolved = path.resolve()
         if not path.is_file():
             raise ValueError(f'Missing {kind} class review file')
-        review_bytes = path.read_bytes()
-        review_snapshots[path] = (resolved, hashlib.sha256(review_bytes).hexdigest())
+        try:
+            review_bytes, review_snapshots[path] = _read_source_identity(path)
+        except ValueError as error:
+            raise ValueError('Electric class review changed during both-class preflight') from error
         review = json.loads(review_bytes)
         refs = review.get('source_refs') if isinstance(review, dict) else None
         for ref in refs if isinstance(refs, list) else ():
             relative = ref.get('path') if isinstance(ref, dict) else None
             if isinstance(relative, str):
                 source = source_root / relative
-                identity = source.resolve()
+                if source_root not in source.resolve().parents:
+                    raise ValueError('Electric class source outside source root')
+                _, identity = _read_source_identity(source)
                 if relative in source_identities and source_identities[relative] != identity:
                     raise ValueError('Electric class source changed during both-class preflight')
                 source_identities[relative] = identity
@@ -44,17 +46,16 @@ def preflight(review_paths: dict, source_root: Path) -> dict:
     if (bindings[classes[0]]['loadable_asset_source_ref']['sha256'] ==
             bindings[classes[1]]['loadable_asset_source_ref']['sha256']):
         raise ValueError('Distinct electric classes require distinct loadable asset source bytes')
-    for path, (resolved, expected) in review_snapshots.items():
-        if (path.resolve() != resolved or not path.is_file() or
-                hashlib.sha256(path.read_bytes()).hexdigest() != expected):
+    for path, expected in review_snapshots.items():
+        if not path.is_file() or _read_source_identity(path)[1] != expected:
             raise ValueError('Electric class review changed during both-class preflight')
     for binding in bindings.values():
         for relative, expected in binding['review_source_sha256'].items():
             source = source_root / relative
             path = source.resolve()
-            if (path != source_identities.get(relative) or
-                    source_root not in path.parents or not path.is_file() or
-                    hashlib.sha256(path.read_bytes()).hexdigest() != expected):
+            if (source_root not in path.parents or not path.is_file() or
+                    _read_source_identity(source)[1] != source_identities.get(relative) or
+                    source_identities[relative][1] != expected):
                 raise ValueError('Electric class source changed during both-class preflight')
     return {'format': 'worker-c230207-electric-source-preflight-v1',
             'source_material_validated': True,

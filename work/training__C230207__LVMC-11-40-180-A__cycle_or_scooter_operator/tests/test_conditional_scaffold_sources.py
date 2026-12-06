@@ -67,6 +67,53 @@ class ConditionalSourceIdentityTests(unittest.TestCase):
                 self.assertTrue(path.is_file())
                 self.assertEqual(builder.digest(path), variant['construction_sha256'])
 
+    def test_source_change_during_publication_restores_prior_output(self):
+        output = self.root / 'conditional-scaffolds'
+        source = self.root / 'source.py'
+        source.write_text('reviewed source\n')
+        original_write = Path.write_text
+        changed = False
+        def mutate_after_first_write(path, content, *args, **kwargs):
+            nonlocal changed
+            written = original_write(path, content, *args, **kwargs)
+            if path.is_relative_to(output) and not changed:
+                changed = True
+                source.write_bytes(b'changed source\n')
+            return written
+        with patch.object(builder, 'OUT', output), \
+                patch.object(builder, 'construction_sources', return_value=[source]), \
+                patch.object(Path, 'write_text', autospec=True,
+                             side_effect=mutate_after_first_write):
+            with self.assertRaisesRegex(ValueError, 'changed during build'):
+                builder.build()
+        self.assertFalse(output.exists())
+
+    def test_source_change_restores_existing_construction_file(self):
+        output = self.root / 'conditional-scaffolds'
+        existing = output / 'electric_bicycle/walk_cycle/measurement-contract.json'
+        existing.parent.mkdir(parents=True)
+        existing.write_text('prior construction\n')
+        source = self.root / 'source.py'
+        source.write_text('reviewed source\n')
+        original_write = Path.write_text
+        changed = False
+        def mutate_after_first_write(path, content, *args, **kwargs):
+            nonlocal changed
+            written = original_write(path, content, *args, **kwargs)
+            if path == existing and not changed:
+                changed = True
+                source.write_bytes(b'changed source\n')
+            return written
+        with patch.object(builder, 'OUT', output), \
+                patch.object(builder, 'construction_sources', return_value=[source]), \
+                patch.object(Path, 'write_text', autospec=True,
+                             side_effect=mutate_after_first_write):
+            with self.assertRaisesRegex(ValueError, 'changed during build'):
+                builder.build()
+        self.assertEqual(existing.read_text(), 'prior construction\n')
+        self.assertEqual([path for path in output.rglob('*') if path.is_file()],
+                         [existing])
+
 
 if __name__ == '__main__':
     unittest.main()
