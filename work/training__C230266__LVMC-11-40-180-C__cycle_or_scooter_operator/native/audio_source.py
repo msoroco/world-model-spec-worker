@@ -41,6 +41,10 @@ def validate_source(output, expected_frames=600):
     if metadata.get('sample_rate_hz') != RATE or metadata.get('channels') != CHANNELS:
         raise ValueError('Pedestrian microphone format changed')
     if metadata['source_kind'] == 'live_external_microphone':
+        if not isinstance(metadata.get('device'), str) or not metadata['device'].strip():
+            raise ValueError('Original microphone device missing')
+        if type(metadata.get('pedestrian_id')) is not int:
+            raise ValueError('Original microphone participant binding differs')
         if metadata.get('pcm_encoding') == 'hex_s16le_diagnostic':
             raise ValueError('Encoded microphone fixture cannot claim original capture')
         if metadata.get('pcm_path') != 'pedestrian-microphone.s16le':
@@ -66,6 +70,10 @@ def validate_source(output, expected_frames=600):
         raise ValueError('Original microphone integer clock/frame source missing')
     if len(rows) != expected_frames or [r['video_frame'] for r in rows] != list(range(expected_frames)):
         raise ValueError('Original microphone frame map incomplete')
+    if (metadata['source_kind'] == 'live_external_microphone' and
+            any(r.get('pedestrian_id') != metadata['pedestrian_id']
+                for r in rows)):
+        raise ValueError('Original microphone participant binding differs')
     if any(r['monotonic_ns'] <= 0 or r['native_frame'] <= 0 for r in rows):
         raise ValueError('Original microphone clock/frame source missing')
     if any(b['monotonic_ns'] <= a['monotonic_ns'] for a, b in zip(rows, rows[1:])):

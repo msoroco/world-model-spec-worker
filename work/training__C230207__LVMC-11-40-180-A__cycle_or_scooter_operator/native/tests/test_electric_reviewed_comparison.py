@@ -16,12 +16,37 @@ SPEC.loader.exec_module(MODULE)
 
 
 class ReviewedElectricComparisonTests(unittest.TestCase):
+    def test_reviewed_asset_same_byte_link_swap_is_rejected(self):
+        scratch = PACKAGE.parents[1] / '.runtime-work'
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            root = Path(folder)
+            attempt = root / 'attempt'
+            assets = root / 'assets'
+            attempt.mkdir()
+            assets.mkdir()
+            for name in ('first.uasset', 'second.uasset'):
+                (assets / name).write_bytes(b'identical reviewed asset bytes')
+            link = assets / 'current.uasset'
+            link.symlink_to('first.uasset')
+            (attempt / 'config.json').write_text(json.dumps({
+                'electric_asset_source_root': str(assets),
+                'electric_asset_review': {'source_refs': [{'path': link.name}]}}) + '\n')
+            identities = MODULE.snapshot_asset_identities(attempt)
+            MODULE.verify_asset_identities(identities)
+            link.unlink()
+            link.symlink_to('second.uasset')
+            self.assertEqual((assets / 'first.uasset').read_bytes(), link.read_bytes())
+            with self.assertRaisesRegex(ValueError, 'reviewed asset target changed during audit'):
+                MODULE.verify_asset_identities(identities)
+
     def test_original_comparison_snapshots_review_result_trace_seal_and_videos(self):
         scratch = PACKAGE.parents[1] / '.runtime-work'
         scratch.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=scratch) as folder:
             root = Path(folder)
             for name in ('config.json', 'restriction-context.json',
+                         'measurement-contract.json',
                          'bicycle-poses.jsonl', 'video_frames.jsonl',
                          'trace.jsonl', 'result.json', 'capture-seal.json',
                          'fremont-original-review.json'):
@@ -31,7 +56,7 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
             (root / 'acquisition-provenance.json').write_text(
                 '{"diagnostic_fixture": false}\n')
             snapshot = MODULE.snapshot_attempt(root)
-            for name in ('trace.jsonl', 'result.json', 'capture-seal.json',
+            for name in ('measurement-contract.json', 'trace.jsonl', 'result.json', 'capture-seal.json',
                          'fremont-original-review.json'):
                 self.assertIn(str(root / name), snapshot)
                 (root / name).write_text('{"changed": true}\n')
@@ -51,6 +76,9 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                 MODULE.snapshot_attempt(root)
             (root / 'overview.mkv').write_bytes(b'synthetic video bytes')
             (root / 'capture-seal.json').unlink()
+            with self.assertRaisesRegex(ValueError, 'attempt-local source missing'):
+                MODULE.snapshot_attempt(root)
+            (root / 'measurement-contract.json').unlink()
             with self.assertRaisesRegex(ValueError, 'attempt-local source missing'):
                 MODULE.snapshot_attempt(root)
 
@@ -165,6 +193,23 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                     with patch.object(MODULE, 'audit', return_value=video_checked), patch.object(
                             MODULE, 'electric_delivery_audit', side_effect=changed_video_during_delivery):
                         with self.assertRaisesRegex(ValueError, 'saved source changed during audit'):
+                            MODULE.audit_reviewed('walk', 'ride', kind)
+                    first = Path(folder) / 'first.uasset'
+                    second = Path(folder) / 'second.uasset'
+                    first.write_bytes(b'same bytes')
+                    second.write_bytes(b'same bytes')
+                    asset_link = Path(folder) / 'reviewed.uasset'
+                    asset_link.symlink_to(first)
+                    identity_checked = {**comparison, 'input_asset_source_identity': [
+                        {str(asset_link): str(first)}, {}]}
+                    calls = iter(receipts)
+                    def changed_asset_target_during_delivery(_attempt, _case):
+                        asset_link.unlink()
+                        asset_link.symlink_to(second)
+                        return next(calls)
+                    with patch.object(MODULE, 'audit', return_value=identity_checked), patch.object(
+                            MODULE, 'electric_delivery_audit', side_effect=changed_asset_target_during_delivery):
+                        with self.assertRaisesRegex(ValueError, 'reviewed asset target changed during audit'):
                             MODULE.audit_reviewed('walk', 'ride', kind)
                 with patch.object(MODULE, 'audit', return_value={
                         **comparison, 'diagnostic_fixture': True}), patch.object(

@@ -21,7 +21,7 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
         rx=-10+1.4*elapsed;px=.3*time_s
         frame=10000+i
         actors.append({'video_frame':i,'native_frame':frame,'time_s':time_s,
-            'rider_id':17,'pedestrian_id':19,
+            'rider_id':17,'pedestrian_id':19,'device':'hw:pedestrian-mic',
             'mounted_operator_id':23,
             'mounted_operator_blueprint':'walker.pedestrian.0001',
             'mounted_operator_parent_actor_id':17,
@@ -52,7 +52,7 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
             struct.pack_into('<h',raw,sample*2,12000)
     pcm=root/'pedestrian-microphone.s16le';pcm.write_bytes(raw)
     metadata={'source_kind':'live_external_microphone','pcm_path':pcm.name,
-              'pedestrian_id':19,
+              'pedestrian_id':19,'device':'hw:pedestrian-mic',
               'sample_rate_hz':8000,'channels':1,'pcm_sha256':hashlib.sha256(raw).hexdigest(),
               'pcm_bytes':len(raw),'start_monotonic_ns':1_000_000_000,
               'first_chunk_monotonic_ns':1_600_000_000,

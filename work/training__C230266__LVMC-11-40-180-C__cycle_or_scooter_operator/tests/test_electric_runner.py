@@ -87,13 +87,14 @@ class ElectricRunnerChecks(unittest.TestCase):
             raw = b'\x00\x00' * 240000
             pcm.write_bytes(raw)
             metadata = {'source_kind': 'live_external_microphone',
+                        'device': 'hw:pedestrian-mic', 'pedestrian_id': 19,
                         'pcm_path': pcm.name, 'sample_rate_hz': 8000,
                         'channels': 1, 'pcm_sha256': hashlib.sha256(raw).hexdigest(),
                         'pcm_bytes': len(raw), 'start_monotonic_ns': 1,
                         'first_chunk_monotonic_ns': 2,
                         'device_placement_verified': False}
             rows = [{'video_frame': i, 'native_frame': 100 + i,
-                     'monotonic_ns': 3 + i} for i in range(600)]
+                     'monotonic_ns': 3 + i, 'pedestrian_id': 19} for i in range(600)]
             (root / 'pedestrian-microphone-frames.jsonl').write_text(
                 ''.join(json.dumps(row) + '\n' for row in rows))
             path = root / 'pedestrian-microphone.json'

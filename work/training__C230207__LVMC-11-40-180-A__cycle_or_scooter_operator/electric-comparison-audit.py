@@ -40,13 +40,13 @@ def attempt_source(root, name):
 
 def snapshot_attempt(root):
     """Pin the original bytes consumed by the electric comparison."""
-    names = ('config.json', 'restriction-context.json', 'acquisition-provenance.json',
-             'bicycle-poses.jsonl', 'video_frames.jsonl')
+    names = ('config.json', 'restriction-context.json', 'measurement-contract.json',
+             'acquisition-provenance.json', 'bicycle-poses.jsonl', 'video_frames.jsonl')
     paths = [attempt_source(root, name) for name in names]
     road = Path(root) / 'road.xodr'
     if road.exists():
         paths.append(attempt_source(root, 'road.xodr'))
-    provenance = json.loads(paths[2].read_text())
+    provenance = json.loads(attempt_source(root, 'acquisition-provenance.json').read_text())
     if provenance.get('diagnostic_fixture') is False:
         paths.extend(attempt_source(root, name) for name in
                      ('trace.jsonl', 'result.json', 'capture-seal.json',
@@ -75,6 +75,36 @@ def verify_attempt_snapshot(snapshot):
         path = Path(name)
         if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError('Electric comparison saved source changed during audit: ' + name)
+
+
+def snapshot_asset_identities(root):
+    """Pin reviewed asset link targets as well as their saved bytes."""
+    config = json.loads(attempt_source(root, 'config.json').read_text())
+    review = config.get('electric_asset_review')
+    root_text = config.get('electric_asset_source_root') or os.environ.get(
+        'CARLA_ELECTRIC_ASSET_SOURCE_ROOT')
+    if not isinstance(review, dict) or not isinstance(root_text, str):
+        return {}
+    asset_root = Path(root_text)
+    resolved_root = asset_root.resolve()
+    identities = {}
+    for ref in review.get('source_refs', []):
+        relative = ref.get('path') if isinstance(ref, dict) else None
+        if not isinstance(relative, str) or not relative:
+            raise ValueError('Electric comparison asset source path missing')
+        path = asset_root / relative
+        resolved = path.resolve()
+        if resolved_root not in resolved.parents or not path.is_file():
+            raise ValueError('Electric comparison asset source unavailable')
+        identities[str(path)] = str(resolved)
+    return identities
+
+
+def verify_asset_identities(identities):
+    for name, resolved in identities.items():
+        path = Path(name)
+        if not path.is_file() or str(path.resolve()) != resolved:
+            raise ValueError('Electric comparison reviewed asset target changed during audit: ' + name)
 
 
 def fixed_candidate_profile(binding):
@@ -116,6 +146,8 @@ def audit(walk_attempt, ride_attempt, machine_class):
     if walk_attempt == ride_attempt:
         raise ValueError('Electric comparison requires independent attempts')
     input_snapshots = [snapshot_attempt(root) for root in (walk_attempt, ride_attempt)]
+    asset_identities = [snapshot_asset_identities(root) for root in
+                        (walk_attempt, ride_attempt)]
     walk_binding = validate_electric_recording(walk_attempt)
     ride_binding = validate_electric_recording(ride_attempt)
     if walk_binding['machine_class'] != machine_class or ride_binding['machine_class'] != machine_class:
@@ -175,6 +207,8 @@ def audit(walk_attempt, ride_attempt, machine_class):
     ordinary = ordinary_pre_audit()(sources(walk_attempt), sources(ride_attempt))
     for snapshot in input_snapshots:
         verify_attempt_snapshot(snapshot)
+    for identities in asset_identities:
+        verify_asset_identities(identities)
     return {**ordinary, 'format': 'worker-electric-comparison-source-preaudit-v1',
             'preaudit_only': True,
             'machine_class': machine_class,
@@ -193,6 +227,7 @@ def audit(walk_attempt, ride_attempt, machine_class):
             'exact_authored_case_plan_checked': True,
             'diagnostic_fixture': provenance[0]['diagnostic_fixture'],
             'input_source_sha256': input_snapshots,
+            'input_asset_source_identity': asset_identities,
             'physical_acceptance_claimed': False,
             'legal_verdict_claimed': False}
 
@@ -244,6 +279,8 @@ def audit_reviewed(walk_attempt, ride_attempt, machine_class):
         raise ValueError('Reviewed electric comparison fixed candidate differs')
     for snapshot in comparison['input_source_sha256']:
         verify_attempt_snapshot(snapshot)
+    for identities in comparison.get('input_asset_source_identity', []):
+        verify_asset_identities(identities)
     return {'format': 'worker-c230207-reviewed-electric-comparison-v1',
             'passed': True, 'preaudit_only': False, 'native_executed': True,
             'case_ids': [row['case_id'] for row in receipts],

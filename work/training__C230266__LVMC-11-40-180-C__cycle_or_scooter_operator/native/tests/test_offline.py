@@ -211,6 +211,7 @@ class SidewalkOffline(unittest.TestCase):
             pcm = output/'pedestrian-microphone.s16le'
             pcm.write_bytes(b'\x00\x00\x40\x00')
             metadata = {'source_kind':'live_external_microphone',
+                        'device':'hw:pedestrian-mic','pedestrian_id':19,
                         'pcm_path':pcm.name,'sample_rate_hz':8000,'channels':1,
                         'pcm_sha256':hashlib.sha256(pcm.read_bytes()).hexdigest(),
                         'pcm_bytes':4,'start_monotonic_ns':1,
@@ -218,11 +219,23 @@ class SidewalkOffline(unittest.TestCase):
                         'device_placement_verified':False}
             (output/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
             (output/'pedestrian-microphone-frames.jsonl').write_text(
-                json.dumps({'video_frame':0,'native_frame':100,'monotonic_ns':3})+'\n'+
-                json.dumps({'video_frame':1,'native_frame':101,'monotonic_ns':4})+'\n')
+                json.dumps({'video_frame':0,'native_frame':100,'monotonic_ns':3,'pedestrian_id':19})+'\n'+
+                json.dumps({'video_frame':1,'native_frame':101,'monotonic_ns':4,'pedestrian_id':19})+'\n')
             self.assertEqual(validate_source(output,expected_frames=2)['frames'],2)
             frame_path = output/'pedestrian-microphone-frames.jsonl'
             original_rows = [json.loads(line) for line in frame_path.read_text().splitlines()]
+            changed = [dict(row) for row in original_rows]
+            changed[1]['pedestrian_id'] = 20
+            frame_path.write_text(''.join(json.dumps(row)+'\n' for row in changed))
+            with self.assertRaisesRegex(ValueError,'participant binding differs'):
+                validate_source(output,expected_frames=2)
+            frame_path.write_text(''.join(json.dumps(row)+'\n' for row in original_rows))
+            metadata.pop('device')
+            (output/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
+            with self.assertRaisesRegex(ValueError,'device missing'):
+                validate_source(output,expected_frames=2)
+            metadata['device'] = 'hw:pedestrian-mic'
+            (output/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
             for key, value in (('video_frame', True),
                                ('native_frame', 101.0),
                                ('monotonic_ns', float('nan'))):

@@ -140,6 +140,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                        'legal_verdict_claimed': False}
         write_json(self.root / 'pedestrian-microphone.json', {
             'source_kind': 'live_external_microphone',
+            'device': 'hw:pedestrian-mic',
             'pedestrian_id': 72, 'pcm_path': 'pedestrian-microphone.s16le',
             'pcm_encoding': 'raw_s16le', 'sample_rate_hz': 8000, 'channels': 1,
             'start_monotonic_ns': 1, 'first_chunk_monotonic_ns': 500000000,
@@ -743,7 +744,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         changed = json.loads(metadata.read_text())
         changed['pedestrian_id'] = 999
         write_json(metadata, changed)
-        with self.assertRaisesRegex(ValueError, 'participant or encoding differs'):
+        with self.assertRaisesRegex(ValueError, '(participant or encoding differs|microphone participant binding differs)'):
             self.check()
 
     def test_rejects_microphone_frame_actor_mismatch(self):
@@ -754,7 +755,7 @@ class ElectricDeliverySourceTest(unittest.TestCase):
                 rows = [dict(row) for row in original]
                 rows[300][key] = value
                 path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
-                with self.assertRaisesRegex(ValueError, 'microphone (frame participant or Native clock differs|Native frames are not increasing)'):
+                with self.assertRaisesRegex(ValueError, 'microphone (frame participant or Native clock differs|Native frames are not increasing|participant binding differs)'):
                     self.check()
 
     def test_rejects_short_but_rehashed_original_microphone(self):
