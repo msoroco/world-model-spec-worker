@@ -43,6 +43,15 @@ class AssetPreflightIdentityTests(unittest.TestCase):
         self.inventory.write_text(json.dumps({'assets': assets}) + '\n')
         self.asset = self.root / 'electric_bicycle.uasset'
 
+    def test_pinned_electric_car_cannot_supply_cycle_class(self):
+        inventory = json.loads(self.inventory.read_text())
+        inventory['assets'][0]['blueprint_id'] = 'vehicle.tesla.model3'
+        self.inventory.write_text(json.dumps(inventory) + '\n')
+        with self.assertRaisesRegex(ValueError, 'electric car cannot be relabeled'):
+            preflight.validate_supplied_asset(inventory['assets'][0])
+        with self.assertRaisesRegex(ValueError, 'electric car cannot be relabeled'):
+            preflight.audit(self.inventory)
+
     def test_same_byte_asset_replacement_after_validation_rejected(self):
         self.assertTrue(preflight.audit(self.inventory)['ready_for_exact_electric_cases'])
         original = preflight.validate_supplied_asset

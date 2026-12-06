@@ -113,6 +113,10 @@ class ElectricCasePlanTests(unittest.TestCase):
         gasoline = dict(self.reviews['electric_scooter'], blueprint_id='vehicle.vespa.zx125')
         with self.assertRaisesRegex(ValueError, 'gasoline scooter'):
             build(self.library, {**self.reviews, 'electric_scooter': gasoline}, self.root)
+        electric_car = dict(self.reviews['electric_scooter'],
+                            blueprint_id='vehicle.tesla.model3')
+        with self.assertRaisesRegex(ValueError, 'electric car'):
+            build(self.library, {**self.reviews, 'electric_scooter': electric_car}, self.root)
 
     def test_missing_live_asset_or_stale_source_fail(self):
         with self.assertRaisesRegex(ValueError, 'unavailable'):

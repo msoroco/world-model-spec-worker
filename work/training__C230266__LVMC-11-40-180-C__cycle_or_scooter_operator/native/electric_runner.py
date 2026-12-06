@@ -28,6 +28,12 @@ CANDIDATE_BEHAVIOR = {
     'fallback2': (1.4, 0.65, -10),
     'fallback3': (1.4, 0.8, -14),
 }
+PINNED_NON_DEVICE_BLUEPRINTS = frozenset({
+    'vehicle.bh.crossbike', 'vehicle.diamondback.century',
+    'vehicle.gazelle.omafiets', 'vehicle.vespa.zx125',
+    'vehicle.micro.microlino', 'vehicle.tesla.cybertruck',
+    'vehicle.tesla.model3', 'vehicle.toyota.prius',
+})
 ROAD = HERE / ('authored-road.xodr' if (HERE / 'authored-road.xodr').is_file()
                else 'road.xodr')
 
@@ -40,6 +46,12 @@ def valid_review_date(value):
     except ValueError:
         return False
     return True
+
+
+def require_electric_device_blueprint(blueprint_id):
+    if blueprint_id in PINNED_NON_DEVICE_BLUEPRINTS:
+        raise ValueError('Pinned bicycle, gasoline scooter or electric car cannot be relabeled as an electric cycle')
+    return blueprint_id
 
 
 def normalized_reviewer_name(value):
@@ -170,6 +182,7 @@ def check(config):
         raise ValueError('Electric signal/yield request differs from exact pending plan')
     if config.get('device_blueprint_filter') != config.get('source_bound_blueprint_id'):
         raise ValueError('Electric blueprint differs from source inventory')
+    require_electric_device_blueprint(config.get('source_bound_blueprint_id'))
     review_keys = ('electric_source_review', 'electric_source_inventory')
     reviewed = any(config.get(key + '_sha256') or config.get(key + '_path')
                    for key in review_keys)
@@ -280,6 +293,7 @@ def capture_review_required(config):
     for row in rows:
         kind = row['device_class']
         asset = asset_by_class[kind]
+        require_electric_device_blueprint(asset.get('blueprint_id'))
         if (row.get('blueprint_id') != asset.get('blueprint_id') or
                 row.get('original_source') is not True or
                 row.get('synthetic_or_placeholder') is not False or

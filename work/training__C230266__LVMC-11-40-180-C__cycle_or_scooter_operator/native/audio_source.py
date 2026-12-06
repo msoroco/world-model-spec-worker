@@ -94,7 +94,8 @@ class LiveMicrophone:
     """Record real ALSA PCM through ffmpeg while Native frames are captured."""
 
     def __init__(self, output, device, participant_id):
-        if not device or not participant_id:
+        if (not isinstance(device, str) or not device.strip() or
+                type(participant_id) is not int or participant_id < 0):
             raise ValueError('Explicit microphone device and pedestrian identity required')
         self.output = Path(output)
         self.device = device

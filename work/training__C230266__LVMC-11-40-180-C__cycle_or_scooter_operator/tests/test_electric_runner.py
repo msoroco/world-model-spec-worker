@@ -14,6 +14,7 @@ PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE / 'native'))
 from electric_runner import (ROAD, RiderPolicy, check, execute,
+                             require_electric_device_blueprint,
                              actor_extent_readback,
                              actor_bbox_center_readback,
                              mark_tick_microphone,
@@ -36,7 +37,30 @@ from electric_runner import (ROAD, RiderPolicy, check, execute,
 from audio_source import LiveMicrophone, validate_source
 
 
+class MicrophoneIdentityInputTests(unittest.TestCase):
+    def test_rejects_untyped_device_and_participant(self):
+        for device, participant in (('', 72), ('   ', 72), (7, 72),
+                                    ('live-device', '72'), ('live-device', True),
+                                    ('live-device', -1)):
+            with self.subTest(device=device, participant=participant):
+                with self.assertRaises(ValueError):
+                    LiveMicrophone(ROOT / '.runtime-work', device, participant)
+
+    def test_accepts_integer_zero_identity(self):
+        microphone = LiveMicrophone(ROOT / '.runtime-work', 'live-device', 0)
+        self.assertEqual(microphone.participant_id, 0)
+
+
 class ElectricRunnerChecks(unittest.TestCase):
+    def test_native_binding_rejects_pinned_electric_cars(self):
+        for blueprint in ('vehicle.micro.microlino', 'vehicle.tesla.cybertruck',
+                          'vehicle.tesla.model3', 'vehicle.toyota.prius'):
+            with self.subTest(blueprint=blueprint):
+                with self.assertRaisesRegex(ValueError, 'electric car cannot be relabeled'):
+                    require_electric_device_blueprint(blueprint)
+        self.assertEqual(require_electric_device_blueprint('vehicle.custom.ebike'),
+                         'vehicle.custom.ebike')
+
     def test_capture_configuration_requires_same_file_through_attempt(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
             path = Path(folder) / 'config.json'

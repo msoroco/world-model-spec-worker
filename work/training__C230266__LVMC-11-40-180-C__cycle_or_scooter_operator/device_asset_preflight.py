@@ -10,6 +10,12 @@ import stat
 ROOT = Path(__file__).resolve().parents[2]
 TAXONOMY = ROOT / 'runtime/python/carla_sgg/actors.py'
 REQUIRED = ('electric_bicycle', 'electric_scooter')
+PINNED_NON_DEVICE_BLUEPRINTS = frozenset({
+    'vehicle.bh.crossbike', 'vehicle.diamondback.century',
+    'vehicle.gazelle.omafiets', 'vehicle.vespa.zx125',
+    'vehicle.micro.microlino', 'vehicle.tesla.cybertruck',
+    'vehicle.tesla.model3', 'vehicle.toyota.prius',
+})
 
 
 def sha(path):
@@ -56,9 +62,8 @@ def validate_supplied_asset(entry):
             not entry.get('legal_class_sha256') or
             entry.get('original_class_review_required') is not True):
         raise ValueError('Exact electric device asset source/class contract missing')
-    if entry['blueprint_id'] in ('vehicle.bh.crossbike', 'vehicle.diamondback.century',
-                                 'vehicle.gazelle.omafiets', 'vehicle.vespa.zx125'):
-        raise ValueError('Ordinary bicycle or gasoline Vespa cannot be relabeled electric')
+    if entry['blueprint_id'] in PINNED_NON_DEVICE_BLUEPRINTS:
+        raise ValueError('Pinned bicycle, gasoline scooter or electric car cannot be relabeled as an electric cycle')
     if not re.fullmatch(r'vehicle\.[a-zA-Z0-9_.-]+', entry['blueprint_id']):
         raise ValueError('Exact Native vehicle blueprint ID required')
     for prefix in ('native_asset', 'legal_class', 'device_type', 'motor_power'):
@@ -130,6 +135,7 @@ def selftest():
             raise AssertionError('Exact electric bicycle asset contract rejected')
         for modified in ({**candidate, 'blueprint_id': 'vehicle.diamondback.century'},
                          {**candidate, 'blueprint_id': 'vehicle.vespa.zx125'},
+                         {**candidate, 'blueprint_id': 'vehicle.tesla.model3'},
                          {**candidate, 'native_asset_sha256': '0' * 64},
                          {**candidate, 'legal_class_source': 'not-a-real-source'},
                          {**candidate, 'original_class_review_required': False},
@@ -141,7 +147,7 @@ def selftest():
                 pass
             else:
                 raise AssertionError('Invalid electric device evidence accepted')
-    print(json.dumps({'selftest': 'passed', 'invalid_evidence_rejections': 7}))
+    print(json.dumps({'selftest': 'passed', 'invalid_evidence_rejections': 8}))
 
 
 if __name__ == '__main__':
