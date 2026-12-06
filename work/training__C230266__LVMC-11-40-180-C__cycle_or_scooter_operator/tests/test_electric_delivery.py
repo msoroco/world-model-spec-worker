@@ -329,6 +329,25 @@ class ElectricDeliverySourceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'mounted operator frame readback differs'):
             self.check()
 
+    def test_rejects_equal_valued_noninteger_actor_ids(self):
+        path = self.root / 'sidewalk-actors.jsonl'
+        for key, value, message in (
+                ('rider_id', 71.0, 'actor readback incomplete or changed'),
+                ('operator_actor_id', 73.0, 'mounted operator frame readback differs'),
+                ('operator_parent_actor_id', 71.0,
+                 'mounted operator frame readback differs')):
+            with self.subTest(key=key):
+                self.save()
+                rows = [json.loads(line) for line in path.read_text().splitlines()]
+                rows[90][key] = value
+                path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+                with self.assertRaisesRegex(ValueError, message):
+                    self.check()
+        self.evidence['operator_parent_actor_id'] = 71.0
+        self.save()
+        with self.assertRaisesRegex(ValueError, 'mounted operator evidence missing'):
+            self.check()
+
     def test_rejects_operator_footprint_and_rigid_mount_drift(self):
         path = self.root / 'sidewalk-actors.jsonl'
         rows = [json.loads(line) for line in path.read_text().splitlines()]
@@ -615,8 +634,10 @@ class ElectricDeliverySourceTest(unittest.TestCase):
             self.check()
         self.save()
         row = json.loads(path.read_text())
-        for changed in ({'native_frame': 182}, {'rider_id': 999},
-                        {'ffmpeg_exit_code': 1},
+        for changed in ({'native_frame': 182}, {'native_frame': 181.0},
+                        {'video_frame': 80.0},
+                        {'rider_id': 999}, {'rider_id': 71.0},
+                        {'ffmpeg_exit_code': 1}, {'ffmpeg_exit_code': False},
                         {'playback_finished_monotonic_ns': 0}):
             with self.subTest(changed=changed):
                 path.write_text(json.dumps({**row, **changed}) + '\n')

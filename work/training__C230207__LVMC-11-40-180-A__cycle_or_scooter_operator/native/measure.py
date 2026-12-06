@@ -183,6 +183,11 @@ def measure(poses_path, context_path, frame_map_path):
                                      context['operator_actor_id'] <= 0 or
                                      not context.get('operator_blueprint_id')):
         raise ValueError('dismounted operator source missing')
+    if behavior == 'walk_cycle' and (
+            type(context.get('dismounted_association_max_separation_m')) not in (int, float) or
+            not math.isfinite(context['dismounted_association_max_separation_m']) or
+            context['dismounted_association_max_separation_m'] != 1.5):
+        raise ValueError('dismounted operator association plan missing')
     if behavior == 'mounted_sidewalk' and (type(context.get('operator_actor_id')) is not int or
             context['operator_actor_id'] <= 0 or
             not context.get('operator_blueprint_id') or

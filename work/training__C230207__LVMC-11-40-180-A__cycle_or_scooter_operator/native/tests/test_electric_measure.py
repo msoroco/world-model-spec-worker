@@ -93,6 +93,14 @@ class ElectricMeasureContinuityTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError,
                                                 'Native sidewalk geometry source missing'):
                         measure(poses, context, frames)
+            for bad_limit in (True, 0, float('nan'), '1.5', 1.6):
+                with self.subTest(association_limit=bad_limit):
+                    changed = dict(original_context,
+                                   dismounted_association_max_separation_m=bad_limit)
+                    context.write_text(json.dumps(changed) + '\n')
+                    with self.assertRaisesRegex(ValueError,
+                                                'dismounted operator association plan missing'):
+                        measure(poses, context, frames)
 
 
 if __name__ == '__main__':

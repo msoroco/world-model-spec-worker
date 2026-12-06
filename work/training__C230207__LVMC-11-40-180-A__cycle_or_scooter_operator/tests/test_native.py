@@ -215,6 +215,16 @@ class NativeDraft(unittest.TestCase):
                 measure(poses, context, frames)
             source['operator_actor_id'] = 19
             context.write_text(json.dumps(source) + '\n')
+            for bad_limit in (True, 0, float('nan'), '1.5', 1.6):
+                with self.subTest(association_limit=bad_limit):
+                    changed = dict(source,
+                                   controlled_behavior='walk_cycle',
+                                   dismounted_association_max_separation_m=bad_limit)
+                    context.write_text(json.dumps(changed) + '\n')
+                    with self.assertRaisesRegex(ValueError,
+                                                'dismounted operator association plan missing'):
+                        measure(poses, context, frames)
+            context.write_text(json.dumps(source) + '\n')
             for frame_index, bad_frame in ((0, False), (1, True),
                                            (0, 0.0), (1, 1.0)):
                 with self.subTest(video_frame=bad_frame):

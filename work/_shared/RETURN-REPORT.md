@@ -1,3 +1,21 @@
+## 2026-12-06 C230266 exact original electric actor identities
+
+The independent original electric delivery audit now requires exact integer rider, mounted-operator and parent actor IDs in every saved actor row and the mounted-operator evidence. Source-shaped negatives reject equal-valued floating-point IDs that previously passed equality checks. The focused regression and all 154 owner tests pass. Pinned CPU preflight and scoped static acceptance pass. Proof `actor-identity-validation-proof.json` SHA-256 `dd3799c07b261834eff5e59b6e928a5ceae520f6de6feba791c949d2f13163dc` contains source and normalized log hashes. Selected bicycle construction receipts and the unselected conditional electric construction proofs are unchanged by this audit-only repair.
+
+Exact scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` remains partial. C230207 is the other partial; 251 of 253 report ready. Original reviewed electric devices, Native captures, independent physical/legal reviews and acceptance remain unfinished. The batch-wide strict gate has not run.
+
+## 2026-12-06 C230207 dismounted association limit validation
+
+The root and Native sidewalk meters now require the walk-cycle operator association limit to be a finite numeric 1.5 m value. Source-shaped regressions reject Boolean, zero, NaN, string and wrong numeric limits. Owner 21 and Native 130 tests pass. All eight selected constructions passed refreshed offline, compatibility and recorded-only saved processing; 16 rebuilt conditional offline cases, 12 saved fallbacks and six comparisons pass. Source-shaped measurement and comparison proofs, pinned CPU preflight and scoped static acceptance pass. Receipt proof `association-limit-refresh-proof.json` SHA-256 `53097c56e97276d78edd2a692a0b68e8e3339f2a3822d69a14087066d7bd7da4`; validation proof `association-limit-validation-proof.json` SHA-256 `fc5e3d081714c3428f779c13568e3789cf2cd7ff93186475c61cf0cd9e0722f4`.
+
+Exact scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` remains partial. C230266 is the other partial; 251 of 253 report ready. Original reviewed electric devices, Native captures, independent physical/legal reviews and acceptance remain unfinished. The batch-wide strict gate has not run.
+
+## 2026-12-06 C230266 exact electric delivery video frames
+
+The independent electric delivery audit now requires every saved actor `video_frame` to be an exact sequential integer. Source-shaped negatives reject Boolean frame zero and floating-point frame 225, which previously compared equal to the expected integers. Owner 153 and Native 26 tests pass. Conditional synthetic CPU checks pass for 24 offline candidates, 18 saved fallbacks and 12 comparisons. Pinned CPU preflight and scoped static acceptance pass. Validation proof `electric-video-frame-type-validation-proof.json` SHA-256 `12bbdb40c4164b54b08b2d5721f134373ce8a7c6ff4b43853aa2fbc0bb241521`.
+
+Exact scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` remains partial. C230207 is the other partial; 251 of 253 report ready. Original reviewed electric devices, Native captures, independent physical/legal reviews and acceptance remain unfinished. The batch-wide strict gate has not run.
+
 ## 2026-12-06 C230207 exact saved vector coordinates
 
 The root and Native sidewalk meters now require finite numeric two-component rider and operator position and velocity vectors, rejecting Boolean components. Four source-shaped negatives pass. All eight selected primary and fallback constructions embed the change and pass offline, compatibility and recorded-only saved processing with refreshed source-bound receipts. The rebuilt unselected electric scaffolds pass 16 offline variants, 12 saved fallbacks and six comparisons. Owner 21 and Native 130 tests, source-shaped measurement and comparison proofs, CPU preflight and scoped static acceptance pass. Receipt proof `vector-type-refresh-proof.json` SHA-256 `5183c65bdb785a071bc0ac18d36244ed03f861a81b76a49ac723eba80b5b5c7c`; validation proof `vector-coordinate-validation-proof.json` SHA-256 `c9a0b08cf0087c84b20b4419619752ec34208e1d0e5de3f8b57241b2011f176d`.

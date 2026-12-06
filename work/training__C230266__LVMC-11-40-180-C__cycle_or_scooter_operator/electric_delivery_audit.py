@@ -439,12 +439,15 @@ def check_original_playback(attempt, actors, planned, evidence, review):
     start, finish = row.get('playback_started_monotonic_ns'), row.get(
         'playback_finished_monotonic_ns')
     if (row.get('source_kind') != 'live_alsa_rider_signal_playback' or
-            row.get('video_frame') != 80 or
-            row.get('native_frame') != actors[80]['native_frame'] or
-            row.get('rider_id') != evidence['actor_id'] or
+            type(row.get('video_frame')) is not int or row['video_frame'] != 80 or
+            type(row.get('native_frame')) is not int or
+            row['native_frame'] != actors[80]['native_frame'] or
+            type(row.get('rider_id')) is not int or
+            row['rider_id'] != evidence['actor_id'] or
             row.get('blueprint_id') != evidence['blueprint_id'] or
             row.get('waveform') != 'sine_1000_hz_0.25_s' or
-            row.get('ffmpeg_exit_code') != 0 or
+            type(row.get('ffmpeg_exit_code')) is not int or
+            row['ffmpeg_exit_code'] != 0 or
             not isinstance(row.get('speaker_device_sha256'), str) or
             not re.fullmatch(r'[0-9a-f]{64}', row['speaker_device_sha256']) or
             type(start) is not int or type(finish) is not int or
@@ -576,7 +579,8 @@ def validate(attempt, case, review_name):
     if type(pedestrian_id) is not int or pedestrian_id <= 0:
         raise ValueError('Saved electric pedestrian actor ID missing')
     actors = [json.loads(line) for line in source(attempt, 'sidewalk-actors.jsonl').read_text().splitlines()]
-    if len(actors) != 600 or any(row.get('rider_id') != evidence['actor_id'] or
+    if len(actors) != 600 or any(type(row.get('rider_id')) is not int or
+            row['rider_id'] != evidence['actor_id'] or
             row.get('rider_device_blueprint') != evidence['blueprint_id'] for row in actors):
         raise ValueError('Original electric actor readback incomplete or changed')
     operator_id = evidence.get('operator_actor_id')
@@ -586,14 +590,17 @@ def validate(attempt, case, review_name):
             operator_id in (evidence['actor_id'], pedestrian_id) or
             not isinstance(operator_blueprint, str) or
             not operator_blueprint.startswith('walker.pedestrian.') or
-            evidence.get('operator_parent_actor_id') != evidence['actor_id'] or
+            type(evidence.get('operator_parent_actor_id')) is not int or
+            evidence['operator_parent_actor_id'] != evidence['actor_id'] or
             not isinstance(mount_sha, str) or
             not re.fullmatch(r'[0-9a-f]{64}', mount_sha)):
         raise ValueError('Original electric mounted operator evidence missing')
-    if any(row.get('operator_actor_id') != operator_id or
+    if any(type(row.get('operator_actor_id')) is not int or
+           row['operator_actor_id'] != operator_id or
            row.get('operator_blueprint_id') != operator_blueprint or
            row.get('operator_role_name') != 'c230266_mounted_operator' or
-           row.get('operator_parent_actor_id') != evidence['actor_id'] or
+           type(row.get('operator_parent_actor_id')) is not int or
+           row['operator_parent_actor_id'] != evidence['actor_id'] or
            row.get('operator_mount_source_sha256') != mount_sha or
            not isinstance(row.get('operator_xyz_m'), list) or
            len(row['operator_xyz_m']) != 3 or

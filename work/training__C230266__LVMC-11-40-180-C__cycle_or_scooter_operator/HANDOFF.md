@@ -1,3 +1,15 @@
+## 2026-12-06 C230266 exact original electric actor identities
+
+The independent original electric delivery audit now requires exact integer rider, mounted-operator and parent actor IDs in every saved actor row and the mounted-operator evidence. Source-shaped negatives reject equal-valued floating-point IDs that previously passed equality checks. The focused regression and all 154 owner tests pass. Pinned CPU preflight and scoped static acceptance pass. Proof `actor-identity-validation-proof.json` SHA-256 `dd3799c07b261834eff5e59b6e928a5ceae520f6de6feba791c949d2f13163dc` contains source and normalized log hashes. Selected bicycle construction receipts and the unselected conditional electric construction proofs are unchanged by this audit-only repair.
+
+Exact scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` remains partial. C230207 is the other partial; 251 of 253 report ready. Original reviewed electric devices, Native captures, independent physical/legal reviews and acceptance remain unfinished. The batch-wide strict gate has not run.
+
+## 2026-12-06 C230266 exact electric delivery video frames
+
+The independent electric delivery audit now requires every saved actor `video_frame` to be an exact sequential integer. Source-shaped negatives reject Boolean frame zero and floating-point frame 225, which previously compared equal to the expected integers. Owner 153 and Native 26 tests pass. Conditional synthetic CPU checks pass for 24 offline candidates, 18 saved fallbacks and 12 comparisons. Pinned CPU preflight and scoped static acceptance pass. Validation proof `electric-video-frame-type-validation-proof.json` SHA-256 `12bbdb40c4164b54b08b2d5721f134373ce8a7c6ff4b43853aa2fbc0bb241521`.
+
+Exact scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` remains partial. C230207 is the other partial; 251 of 253 report ready. Original reviewed electric devices, Native captures, independent physical/legal reviews and acceptance remain unfinished. The batch-wide strict gate has not run.
+
 ## 2026-12-06 C230266 exact saved camera frame IDs
 
 The root and Native sidewalk meters now reject Boolean and floating camera frame IDs even when they compare equal to the integer Native frame. Source-shaped negatives pass in both trees. All 12 selected primary/fallback constructions embed the corrected meter and tests; each passed exact offline, compatibility and recorded-only saved processing with fresh source-bound receipts. Owner 153 and Native 26 tests pass. Conditional synthetic CPU checks pass for 24 offline candidates, 18 saved fallbacks and 12 comparisons. Pinned CPU preflight and scoped static acceptance pass. Receipt proof `camera-frame-type-refresh-proof.json` SHA-256 `85c0ac25feff39f189301f86eee908fa0ae41df62eb84c4a05bc4da546e677c3`; validation proof `camera-frame-type-validation-proof.json` SHA-256 `9c47ed14ca4bd97c908b7f41e32118760bd3b2d9d8b37d0056eeb3ad20fab7c8`.
