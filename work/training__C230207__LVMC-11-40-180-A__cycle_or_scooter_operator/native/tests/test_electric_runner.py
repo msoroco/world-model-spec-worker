@@ -453,13 +453,31 @@ class ElectricRunnerTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
         source = root / 'asset_geometry.json'
-        source.write_text('{"mount": "mounting diagram figure 2"}\n')
+        source.write_text('{"mount": "mounting diagram figure 2"}\n'
+                          'rider_mount_geometry: {"locator":"mounting diagram figure 2",'
+                          '"offset_xyz_m":[0,0,1.1],"yaw_deg":0}\n')
         digest = hashlib.sha256(source.read_bytes()).hexdigest()
         bound = {'review_source_sha256': {'asset_geometry.json': digest}}
         mount = {'source_path': 'asset_geometry.json', 'source_sha256': digest,
                  'locator': 'mounting diagram figure 2',
                  'offset_xyz_m': [0.0, 0.0, 1.1], 'yaw_deg': 0.0}
         self.assertEqual(mounted_operator_plan({'rider_mount': mount}, bound, root), mount)
+        with self.assertRaisesRegex(ValueError, 'differs from reviewed source'):
+            mounted_operator_plan({'rider_mount': {**mount, 'yaw_deg': 15}}, bound, root)
+        with self.assertRaisesRegex(ValueError, 'differs from reviewed source'):
+            mounted_operator_plan({'rider_mount': {**mount, 'offset_xyz_m': [0, 0, 1.2]}},
+                                  bound, root)
+        original = source.read_bytes()
+        for replacement in (b'{"mount":"mounting diagram figure 2"}\n',
+                            original + original.splitlines()[-1] + b'\n'):
+            with self.subTest(replacement=replacement):
+                source.write_bytes(replacement)
+                replacement_hash = hashlib.sha256(replacement).hexdigest()
+                changed_mount = {**mount, 'source_sha256': replacement_hash}
+                changed_bound = {'review_source_sha256': {'asset_geometry.json': replacement_hash}}
+                with self.assertRaisesRegex(ValueError, 'One reviewed electric rider mount geometry'):
+                    mounted_operator_plan({'rider_mount': changed_mount}, changed_bound, root)
+        source.write_bytes(original)
         for changed in ({**mount, 'source_sha256': 'b' * 64},
                         {**mount, 'locator': ''},
                         {**mount, 'locator': 'unreviewed mounting figure'},

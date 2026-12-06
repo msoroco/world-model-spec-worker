@@ -174,6 +174,27 @@ def mounted_operator_plan(review, binding, source_root):
             any(abs(v) > 3 for v in offset) or
             type(yaw) not in (int, float) or not math.isfinite(yaw) or abs(yaw) > 180):
         raise ValueError('Finite bounded electric rider mount geometry required')
+    # A locator alone can point to a diagram while the proposed transform is
+    # invented. Require one unambiguous, machine-readable transform in those
+    # same reviewed bytes. Other prose in the source remains unconstrained.
+    declarations = [line.partition(':')[2].strip() for line in content.splitlines()
+                    if line.startswith('rider_mount_geometry:')]
+    if len(declarations) != 1:
+        raise ValueError('One reviewed electric rider mount geometry declaration required')
+    try:
+        declared = json.loads(declarations[0])
+    except json.JSONDecodeError as error:
+        raise ValueError('Reviewed electric rider mount geometry declaration invalid') from error
+    if (not isinstance(declared, dict) or set(declared) !=
+            {'locator', 'offset_xyz_m', 'yaw_deg'} or
+            declared['locator'] != mount['locator'] or
+            type(declared['offset_xyz_m']) is not list or
+            len(declared['offset_xyz_m']) != 3 or
+            any(type(a) not in (int, float) or a != b
+                for a, b in zip(declared['offset_xyz_m'], offset)) or
+            type(declared['yaw_deg']) not in (int, float) or
+            declared['yaw_deg'] != yaw):
+        raise ValueError('Electric rider mount geometry differs from reviewed source')
     return dict(mount)
 
 

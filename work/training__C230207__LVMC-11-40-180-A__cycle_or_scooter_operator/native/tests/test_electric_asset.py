@@ -86,7 +86,10 @@ class ElectricAssetTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         source = self.root / 'review.txt'
-        source.write_text('motor review: motor and battery\nframe review: cycle frame and pedals\nsynthetic rider placement diagram\n')
+        source.write_text('motor review: motor and battery\nframe review: cycle frame and pedals\n'
+                          'synthetic rider placement diagram\n'
+                          'rider_mount_geometry: {"locator":"synthetic rider placement diagram",'
+                          '"offset_xyz_m":[0,0,1],"yaw_deg":0}\n')
         asset = self.root / 'bicycle.uasset'
         asset.write_bytes(b'Synthetic electric bicycle asset fixture only.')
         asset_ref = {'path': asset.name,
@@ -420,7 +423,10 @@ class ElectricAssetTests(unittest.TestCase):
 
     def test_both_class_source_preflight_is_read_only_and_not_live_proof(self):
         scooter_source = self.root / 'scooter-review.txt'
-        scooter_source.write_text('motor review: synthetic scooter motor\ndeck review: standing deck evidence\nsynthetic standing placement diagram\n')
+        scooter_source.write_text('motor review: synthetic scooter motor\ndeck review: standing deck evidence\n'
+                                  'synthetic standing placement diagram\n'
+                                  'rider_mount_geometry: {"locator":"synthetic standing placement diagram",'
+                                  '"offset_xyz_m":[0,0,1],"yaw_deg":0}\n')
         scooter_asset = self.root / 'scooter.uasset'
         scooter_asset.write_bytes(b'Synthetic electric scooter asset fixture only.')
         scooter_asset_ref = {'path': scooter_asset.name,
@@ -533,7 +539,9 @@ class ElectricAssetTests(unittest.TestCase):
                 preflight(paths, self.root)
         (self.root / 'review.txt').write_text(
             'motor review: motor and battery\nframe review: cycle frame and pedals\n'
-            'synthetic rider placement diagram\n')
+            'synthetic rider placement diagram\n'
+            'rider_mount_geometry: {"locator":"synthetic rider placement diagram",'
+            '"offset_xyz_m":[0,0,1],"yaw_deg":0}\n')
         def replace_review_same_bytes(kind, review, root):
             binding = original_validate(kind, review, root)
             if kind == 'electric_bicycle':
@@ -564,7 +572,10 @@ class ElectricAssetTests(unittest.TestCase):
         scooter_source.write_text('Changed synthetic fixture.\n')
         with self.assertRaisesRegex(ValueError, 'hash changed'):
             preflight(paths, self.root)
-        scooter_source.write_text('motor review: synthetic scooter motor\ndeck review: standing deck evidence\nsynthetic standing placement diagram\n')
+        scooter_source.write_text('motor review: synthetic scooter motor\ndeck review: standing deck evidence\n'
+                                  'synthetic standing placement diagram\n'
+                                  'rider_mount_geometry: {"locator":"synthetic standing placement diagram",'
+                                  '"offset_xyz_m":[0,0,1],"yaw_deg":0}\n')
         scooter['blueprint_id'] = self.review['blueprint_id']
         scooter_registration.write_text(json.dumps({
             'format': 'worker-c230207-native-blueprint-registration-v1',

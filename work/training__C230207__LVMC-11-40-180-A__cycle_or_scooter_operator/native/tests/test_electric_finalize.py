@@ -18,7 +18,10 @@ class ElectricFinalizeTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         source = self.root / 'asset-source.txt'
-        source.write_text('Synthetic class and power review fixture only.\nsynthetic review fixture\nsynthetic rider position\n')
+        source.write_text('Synthetic class and power review fixture only.\n'
+                          'synthetic review fixture\nsynthetic rider position\n'
+                          'rider_mount_geometry: {"locator":"synthetic rider position",'
+                          '"offset_xyz_m":[0,0,1],"yaw_deg":0}\n')
         digest = hashlib.sha256(source.read_bytes()).hexdigest()
         self.config = {'machine_class': 'electric_scooter',
                        'rider_class': 'electric_scooter',
@@ -83,7 +86,10 @@ class ElectricFinalizeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'source changed during finalization'):
                 finalize(self.root, output)
         self.root.joinpath('asset-source.txt').write_text(
-            'Synthetic class and power review fixture only.\nsynthetic review fixture\nsynthetic rider position\n')
+            'Synthetic class and power review fixture only.\n'
+            'synthetic review fixture\nsynthetic rider position\n'
+            'rider_mount_geometry: {"locator":"synthetic rider position",'
+            '"offset_xyz_m":[0,0,1],"yaw_deg":0}\n')
 
         def change_during_sidewalk(attempt, result_path):
             (self.root / 'bicycle-poses.jsonl').write_text('Changed during measurement.\n')
@@ -118,7 +124,10 @@ class ElectricFinalizeTests(unittest.TestCase):
 
         (self.root / 'asset-source.txt').unlink()
         (self.root / 'asset-source.txt').write_text(
-            'Synthetic class and power review fixture only.\nsynthetic review fixture\nsynthetic rider position\n')
+            'Synthetic class and power review fixture only.\n'
+            'synthetic review fixture\nsynthetic rider position\n'
+            'rider_mount_geometry: {"locator":"synthetic rider position",'
+            '"offset_xyz_m":[0,0,1],"yaw_deg":0}\n')
         self.write_sources()
         same_bytes = self.root / 'same-byte-asset-source.txt'
         same_bytes.write_bytes((self.root / 'asset-source.txt').read_bytes())
