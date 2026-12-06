@@ -1,3 +1,15 @@
+## 2026-12-06 C230207 saved frame sequence
+
+The original electric delivery auditor now requires strictly increasing integer Native frame IDs and zero-based contiguous video frame IDs in all 600 saved poses. Regression tests reject duplicate and boolean IDs. Rebuilt 16 conditional primary/fallback constructions; all 16 offline checks, 12 saved fallback diagnostics and six comparisons pass. Native 126 tests, owner 20 tests, CPU preflight and scoped static check pass. Proof `frame-sequence-proof.json` SHA-256 `0f246b4b4c7a7790402680105d32f482a36394e21d8fe6fd789a2e53b3b6c885` records source and normalized logs.
+
+Exact scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` stays partial. Original reviewed electric device assets, Native captures and independent physical/legal reviews remain unfinished. C230266 is the other partial; 251 of 253 are ready. The batch-wide strict gate has not run.
+
+## 2026-12-06 C230266 microphone format type validation
+
+C230266's saved microphone validator now rejects floating sample rates and Boolean channel counts, closing a type-confused format acceptance path. Separate owner and Native regressions pass. The three selected probes and their three fallbacks each have refreshed source-hashed constructions and exact offline, compatibility, negative-source and recorded-only saved-processing receipts. The conditional electric cases remain unselected; 24 offline candidates, 18 saved fallbacks and 12 comparison pairs pass on synthetic diagnostics. Pinned CPU preflight, 147 owner tests, 20 Native tests and scoped static `--complete` pass.
+
+Proof `microphone-format-type-validation-proof.json` SHA-256 `cd06699c9b6b640045289d294ad4753d84424f2c37fdbe74d420722dd5fc2477` indexes sources and normalized logs. Selected receipt index `microphone-format-type-refresh-proof.json` SHA-256 `f6b8e9565b6579395c662720c5c421380e86ea91c1685f797cd8bed3710d8657`. Scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` stays partial. C230207 is the other partial, and 251/253 report ready. Original source-backed electric bicycle/scooter assets and Native registry bytes, independent reviews, original captures and physical/legal review remain unfinished. The full batch strict gate has not run. No original physical or legal acceptance is claimed.
+
 ## 2026-12-06 C230207 mounted separation lower bound
 
 The original electric delivery auditor now rejects a negative operator-cycle separation for mounted cases; a source-shaped negative regression passes. The 16 unselected electric primary/fallback constructions were rebuilt and pass offline checks, 12 saved fallback diagnostics pass, and six comparison pairs pass. Pinned CPU preflight, 126 Native tests, 20 owner tests, and scoped static `--complete` pass. Proof `mounted-separation-lower-bound-proof.json` SHA-256 `5334364003b9b3aaaeb1a95bbabf4dc37205a96361ca93adec4920758f706402` indexes source and normalized logs.

@@ -35,7 +35,7 @@ def validate_source(output, expected_frames=600):
         raise ValueError('Positive original microphone frame count required')
     output = Path(output)
     metadata_path=output/'pedestrian-microphone.json'
-    if not metadata_path.is_file():
+    if not metadata_path.is_file() or metadata_path.is_symlink():
         raise ValueError('Original pedestrian microphone source missing')
     metadata = json.loads(metadata_path.read_text())
     if metadata.get('source_kind') not in ('live_external_microphone','synthetic_cpu'):
@@ -58,7 +58,7 @@ def validate_source(output, expected_frames=600):
     elif metadata.get('pcm_path') != 'pedestrian-microphone.hex':
         raise ValueError('Diagnostic microphone source path differs')
     raw = output / metadata['pcm_path']
-    if not raw.is_file():
+    if not raw.is_file() or raw.is_symlink():
         raise ValueError('Original pedestrian microphone source missing')
     pcm=load_pcm(output,metadata)
     if hashlib.sha256(pcm).hexdigest() != metadata.get('pcm_sha256'):
@@ -68,7 +68,10 @@ def validate_source(output, expected_frames=600):
     if (metadata['source_kind'] == 'live_external_microphone' and expected_frames >= 600 and
             len(pcm) < expected_frames * (RATE // 20) * CHANNELS * BYTES_PER_SAMPLE):
         raise ValueError(f'Original microphone PCM shorter than {expected_frames} frames of Native capture')
-    rows = [json.loads(line) for line in (output / 'pedestrian-microphone-frames.jsonl').read_text().splitlines()]
+    frames_path = output / 'pedestrian-microphone-frames.jsonl'
+    if not frames_path.is_file() or frames_path.is_symlink():
+        raise ValueError('Original pedestrian microphone frame map missing')
+    rows = [json.loads(line) for line in frames_path.read_text().splitlines()]
     if (type(metadata.get('start_monotonic_ns')) is not int or
             type(metadata.get('first_chunk_monotonic_ns')) is not int or
             metadata['start_monotonic_ns'] <= 0 or

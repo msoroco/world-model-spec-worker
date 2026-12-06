@@ -1,3 +1,9 @@
+## 2026-12-06 C230207 saved frame sequence
+
+The original electric delivery auditor now requires strictly increasing integer Native frame IDs and zero-based contiguous video frame IDs in all 600 saved poses. Regression tests reject duplicate and boolean IDs. Rebuilt 16 conditional primary/fallback constructions; all 16 offline checks, 12 saved fallback diagnostics and six comparisons pass. Native 126 tests, owner 20 tests, CPU preflight and scoped static check pass. Proof `frame-sequence-proof.json` SHA-256 `0f246b4b4c7a7790402680105d32f482a36394e21d8fe6fd789a2e53b3b6c885` records source and normalized logs.
+
+Exact scoped strict `--complete --require-delivery-ready` exits 1 at `Preparation acceptance failed: partial/missing packages remain`; `result.json` stays partial. Original reviewed electric device assets, Native captures and independent physical/legal reviews remain unfinished. C230266 is the other partial; 251 of 253 are ready. The batch-wide strict gate has not run.
+
 ## 2026-12-06 C230207 mounted separation lower bound
 
 The original electric delivery auditor now rejects a negative operator-cycle separation for mounted cases; a source-shaped negative regression passes. The 16 unselected electric primary/fallback constructions were rebuilt and pass offline checks, 12 saved fallback diagnostics pass, and six comparison pairs pass. Pinned CPU preflight, 126 Native tests, 20 owner tests, and scoped static `--complete` pass. Proof `mounted-separation-lower-bound-proof.json` SHA-256 `5334364003b9b3aaaeb1a95bbabf4dc37205a96361ca93adec4920758f706402` indexes source and normalized logs.

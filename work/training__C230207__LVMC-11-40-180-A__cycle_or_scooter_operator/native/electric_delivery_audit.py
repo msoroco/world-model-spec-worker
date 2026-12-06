@@ -362,6 +362,12 @@ def check_mounted_pose_geometry(poses, context):
 def check_saved_motion_continuity(poses):
     """Reject jumps and sustained displacement inconsistent with saved velocities."""
     require(len(poses) == 600, 'Original electric motion source incomplete')
+    require(all(type(row.get('native_frame')) is int and
+                type(row.get('video_frame')) is int and
+                row['video_frame'] == index and
+                (index == 0 or row['native_frame'] > poses[index - 1]['native_frame'])
+                for index, row in enumerate(poses)),
+            'Original electric saved frame sequence missing')
     for previous, current in zip(poses, poses[1:]):
         dt = current.get('time_s', -1) - previous.get('time_s', 0)
         require(type(dt) in (int, float) and math.isfinite(dt) and

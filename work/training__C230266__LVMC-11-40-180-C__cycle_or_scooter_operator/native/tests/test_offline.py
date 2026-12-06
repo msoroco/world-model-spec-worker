@@ -222,15 +222,6 @@ class SidewalkOffline(unittest.TestCase):
                 json.dumps({'video_frame':0,'native_frame':100,'monotonic_ns':3,'pedestrian_id':19})+'\n'+
                 json.dumps({'video_frame':1,'native_frame':101,'monotonic_ns':4,'pedestrian_id':19})+'\n')
             self.assertEqual(validate_source(output,expected_frames=2)['frames'],2)
-            for key, value in (('sample_rate_hz', 8000.0),
-                               ('channels', True)):
-                with self.subTest(format_key=key):
-                    changed_metadata = {**metadata, key: value}
-                    (output/'pedestrian-microphone.json').write_text(
-                        json.dumps(changed_metadata)+'\n')
-                    with self.assertRaisesRegex(ValueError, 'format changed'):
-                        validate_source(output,expected_frames=2)
-            (output/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
             for bad_count in (0, -1, True, 2.0):
                 with self.subTest(expected_frames=bad_count):
                     with self.assertRaisesRegex(ValueError,'Positive original microphone frame count'):

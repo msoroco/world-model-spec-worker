@@ -442,12 +442,19 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
             check_mounted_pose_geometry(drifting, context)
 
     def test_original_device_and_operator_motion_reject_teleports(self):
-        rows = [{'time_s': i / 20, 'rider_xy_m': [i * 0.1, 0.0],
+        rows = [{'time_s': i / 20, 'native_frame': 1000 + i,
+                 'video_frame': i, 'rider_xy_m': [i * 0.1, 0.0],
                  'velocity_xy_mps': [2.0, 0.0],
                  'operator_xy_m': [i * 0.1 + 0.5, 0.0],
                  'operator_velocity_xy_mps': [2.0, 0.0]}
                 for i in range(600)]
         self.assertIsNone(check_saved_motion_continuity(rows))
+        for changed in ({'native_frame': 1299}, {'native_frame': True},
+                        {'video_frame': 299}, {'video_frame': True}):
+            with self.subTest(changed=changed), self.assertRaisesRegex(
+                    ValueError, 'saved frame sequence missing'):
+                check_saved_motion_continuity(
+                    rows[:300] + [{**rows[300], **changed}] + rows[301:])
         for changed, expected in (
                 ({'rider_xy_m': [40.0, 0.0]}, 'device position jumps'),
                 ({'operator_xy_m': [40.5, 0.0]}, 'operator position jumps'),
@@ -476,7 +483,8 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
             check_saved_vertical_continuity(rising)
 
     def test_original_velocity_cannot_report_sustained_travel_without_displacement(self):
-        rows = [{'time_s': i / 20, 'rider_xy_m': [i * 0.1, 0.0],
+        rows = [{'time_s': i / 20, 'native_frame': 1000 + i,
+                 'video_frame': i, 'rider_xy_m': [i * 0.1, 0.0],
                  'velocity_xy_mps': [2.0, 0.0],
                  'operator_xy_m': [i * 0.1 + 0.5, 0.0],
                  'operator_velocity_xy_mps': [2.0, 0.0]}
