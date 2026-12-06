@@ -6,6 +6,7 @@ code closure and missing-source rejection; it cannot establish delivery readines
 import hashlib
 import json
 from pathlib import Path
+import stat
 
 
 HERE = Path(__file__).resolve().parent
@@ -28,6 +29,40 @@ SOURCES = ('geometry.py', 'electric_asset.py', 'electric_runner.py',
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def content_digest(content):
+    return hashlib.sha256(content.encode('utf-8')).hexdigest()
+
+
+def source_identity(path):
+    path = Path(path)
+    before_link = path.lstat()
+    before = path.stat()
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError('Conditional construction source is not a regular file')
+    data = path.read_bytes()
+    after_link = path.lstat()
+    after = path.stat()
+    fields = ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
+    if (tuple(getattr(before_link, field) for field in fields) !=
+            tuple(getattr(after_link, field) for field in fields) or
+            tuple(getattr(before, field) for field in fields) !=
+            tuple(getattr(after, field) for field in fields)):
+        raise ValueError('Conditional construction source changed during read')
+    return (str(path.resolve()), hashlib.sha256(data).hexdigest(),
+            tuple(getattr(after_link, field) for field in fields),
+            tuple(getattr(after, field) for field in fields))
+
+
+def construction_sources():
+    return [TEMPLATE, *(HERE / 'native' / name for name in SOURCES),
+            HERE / 'native/electric_runner.py']
+
+
+def verify_sources(snapshot):
+    if [source_identity(path) for path in construction_sources()] != snapshot:
+        raise ValueError('Conditional construction source changed during build')
 
 
 TEST_SOURCE = '''"""Offline closure and missing reviewed electric source checks."""
@@ -70,6 +105,8 @@ class ConditionalScaffold(unittest.TestCase):
 
 
 def build():
+    source_snapshot = [source_identity(path) for path in construction_sources()]
+    pending = {}
     template = json.loads(TEMPLATE.read_text())
     config_template = json.loads(next(item['content'] for item in template['files']
                                       if item['path'] == 'config.json'))
@@ -78,7 +115,6 @@ def build():
         for behavior in BEHAVIORS:
             case_id = f'{ASSIGNMENT}__{kind}_{behavior}'
             folder = OUT / kind / behavior
-            folder.mkdir(parents=True, exist_ok=True)
             config = dict(config_template)
             config.update(case_id=case_id, selected_case_id=case_id,
                           supported_case_ids=[case_id], case={'case_id': case_id},
@@ -115,7 +151,7 @@ def build():
                 'selected_for_delivery': False,
             }
             contract_path = folder / 'measurement-contract.json'
-            contract_path.write_text(json.dumps(contract, indent=2) + '\n')
+            pending[contract_path] = json.dumps(contract, indent=2) + '\n'
             proposal = dict(template)
             proposal.update(case_id=case_id, entrypoint='runner.py',
                             run_arguments=['--behavior', behavior],
@@ -153,7 +189,7 @@ def build():
                 'reason': 'Exact loadable electric class source and live Native blueprint absent',
             }
             path = folder / 'construction.json'
-            path.write_text(json.dumps(proposal, indent=2) + '\n')
+            pending[path] = json.dumps(proposal, indent=2) + '\n'
             candidates = []
             for candidate_id, speed, start_x, trigger in FALLBACKS:
                 fallback_config = dict(config, candidate_id=candidate_id,
@@ -172,19 +208,18 @@ def build():
                     for item in proposal['files']
                 ]
                 fallback_path = folder / candidate_id / 'construction.json'
-                fallback_path.parent.mkdir(parents=True, exist_ok=True)
-                fallback_path.write_text(json.dumps(fallback, indent=2) + '\n')
+                pending[fallback_path] = json.dumps(fallback, indent=2) + '\n'
                 candidates.append({
                     'id': candidate_id,
                     'construction': str(fallback_path.relative_to(OUT)),
-                    'construction_sha256': digest(fallback_path),
+                    'construction_sha256': content_digest(pending[fallback_path]),
                     'trigger': trigger,
                     'changed_knobs': fallback['changed_knobs'],
                     'status': 'conditional_unselected_missing_reviewed_asset',
                 })
             cases.append({'case_id': case_id,
                           'construction': str(path.relative_to(OUT)),
-                          'construction_sha256': digest(path),
+                          'construction_sha256': content_digest(pending[path]),
                           'measurement_contract': str(contract_path.relative_to(OUT)),
                           'candidates': candidates,
                           'status': 'conditional_unselected_missing_reviewed_asset'})
@@ -196,8 +231,14 @@ def build():
         'status': 'partial', 'selected_for_delivery': False,
         'physical_acceptance_claimed': False, 'cases': cases,
     }
+    verify_sources(source_snapshot)
     manifest_path = OUT / 'manifest.json'
-    manifest_path.write_text(json.dumps(manifest, indent=2) + '\n')
+    pending[manifest_path] = json.dumps(manifest, indent=2) + '\n'
+    for path, content in pending.items():
+        if path.is_file() and path.read_text() == content:
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
     return manifest
 
 

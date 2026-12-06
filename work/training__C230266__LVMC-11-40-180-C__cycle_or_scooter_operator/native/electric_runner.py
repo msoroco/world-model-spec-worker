@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+import stat
 import unicodedata
 from datetime import date
 from pathlib import Path
@@ -350,12 +351,34 @@ def capture_review_required(config):
     return selected_mount
 
 
+def capture_source_identity(path):
+    """Pin file and link identity as well as bytes across a Native capture."""
+    path = Path(path)
+    before_link, before = path.lstat(), path.stat()
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError('Original electric reviewed capture source is not a regular file')
+    data = path.read_bytes()
+    after_link, after = path.lstat(), path.stat()
+    fields = ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
+    link_before = tuple(getattr(before_link, field) for field in fields)
+    link_after = tuple(getattr(after_link, field) for field in fields)
+    file_before = tuple(getattr(before, field) for field in fields)
+    file_after = tuple(getattr(after, field) for field in fields)
+    if link_before != link_after or file_before != file_after:
+        raise ValueError('Original electric reviewed source changed during snapshot read')
+    return data, {'resolved': str(path.resolve()),
+                  'sha256': hashlib.sha256(data).hexdigest(),
+                  'link_identity': link_after, 'file_identity': file_after}
+
+
 def snapshot_capture_review_sources(config):
     """Pin identities and bytes of every reviewed source for the whole capture."""
     inventory_path = Path(config['electric_source_inventory_path'])
     review_path = Path(config['electric_source_review_path'])
-    inventory = json.loads(inventory_path.read_bytes())
-    review = json.loads(review_path.read_bytes())
+    inventory_bytes, inventory_identity = capture_source_identity(inventory_path)
+    review_bytes, review_identity = capture_source_identity(review_path)
+    inventory = json.loads(inventory_bytes)
+    review = json.loads(review_bytes)
     paths = [inventory_path, review_path]
     for prefix in ('native_asset', 'legal_class', 'device_type', 'motor_power'):
         paths.append(Path(config[prefix + '_source']))
@@ -368,16 +391,17 @@ def snapshot_capture_review_sources(config):
         paths.append(Path(row['rider_mount']['source_path']))
     if not all(path.is_file() for path in paths):
         raise ValueError('Original electric reviewed capture source missing')
-    return {str(path): {'resolved': str(path.resolve()),
-                        'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
-            for path in paths}
+    snapshot = {str(path): capture_source_identity(path)[1] for path in paths}
+    if (snapshot[str(inventory_path)] != inventory_identity or
+            snapshot[str(review_path)] != review_identity):
+        raise ValueError('Original electric reviewed source changed during capture snapshot')
+    return snapshot
 
 
 def verify_capture_review_sources(snapshot):
     for name, expected in snapshot.items():
         path = Path(name)
-        if (not path.is_file() or str(path.resolve()) != expected['resolved'] or
-                hashlib.sha256(path.read_bytes()).hexdigest() != expected['sha256']):
+        if not path.is_file() or capture_source_identity(path)[1] != expected:
             raise ValueError('Original electric reviewed source changed during capture: ' + name)
 
 

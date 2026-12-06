@@ -1,0 +1,72 @@
+"""Source identity checks for unselected electric construction bundles."""
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+HERE = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location(
+    'conditional_scaffold_builder', HERE / 'build-conditional-electric-scaffolds.py')
+builder = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(builder)
+
+
+class ConditionalSourceIdentityTests(unittest.TestCase):
+    def setUp(self):
+        scratch = HERE.parents[1] / '.runtime-work/c230207-scaffold-source-tests'
+        scratch.mkdir(parents=True, exist_ok=True)
+        self.temp = tempfile.TemporaryDirectory(dir=scratch)
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def test_same_byte_atomic_replacement_rejected(self):
+        source = self.root / 'source.py'
+        source.write_text('reviewed source\n')
+        with patch.object(builder, 'construction_sources', return_value=[source]):
+            snapshot = [builder.source_identity(source)]
+            replacement = self.root / 'replacement.py'
+            replacement.write_bytes(source.read_bytes())
+            replacement.replace(source)
+            with self.assertRaisesRegex(ValueError, 'changed during build'):
+                builder.verify_sources(snapshot)
+
+    def test_same_byte_link_swap_rejected(self):
+        target1 = self.root / 'first.py'
+        target2 = self.root / 'second.py'
+        target1.write_text('reviewed source\n')
+        target2.write_bytes(target1.read_bytes())
+        source = self.root / 'source.py'
+        source.symlink_to(target1)
+        with patch.object(builder, 'construction_sources', return_value=[source]):
+            snapshot = [builder.source_identity(source)]
+            source.unlink()
+            source.symlink_to(target2)
+            with self.assertRaisesRegex(ValueError, 'changed during build'):
+                builder.verify_sources(snapshot)
+
+    def test_source_failure_publishes_no_construction_files(self):
+        output = self.root / 'conditional-scaffolds'
+        with patch.object(builder, 'OUT', output), patch.object(
+                builder, 'verify_sources', side_effect=ValueError('source changed during build')):
+            with self.assertRaisesRegex(ValueError, 'source changed during build'):
+                builder.build()
+        self.assertFalse(output.exists())
+
+    def test_published_manifest_hashes_all_primary_and_fallback_files(self):
+        output = self.root / 'conditional-scaffolds'
+        with patch.object(builder, 'OUT', output):
+            manifest = builder.build()
+        self.assertEqual(len(manifest['cases']), 4)
+        for case in manifest['cases']:
+            variants = [case, *case['candidates']]
+            self.assertEqual(len(variants), 4)
+            for variant in variants:
+                path = output / variant['construction']
+                self.assertTrue(path.is_file())
+                self.assertEqual(builder.digest(path), variant['construction_sha256'])
+
+
+if __name__ == '__main__':
+    unittest.main()

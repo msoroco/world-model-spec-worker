@@ -72,6 +72,13 @@ class ElectricRunnerChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'reviewed source changed during capture'):
                 verify_capture_review_sources(snapshot)
             selected_type.write_bytes(original)
+            snapshot = snapshot_capture_review_sources(config)
+            same_bytes = root / 'same-byte-type'
+            same_bytes.write_bytes(selected_type.read_bytes())
+            same_bytes.replace(selected_type)
+            with self.assertRaisesRegex(ValueError, 'reviewed source changed during capture'):
+                verify_capture_review_sources(snapshot)
+            snapshot = snapshot_capture_review_sources(config)
             registration = paths['electric_scooter']['registration']
             replacement = root / 'same-byte-registration'
             replacement.write_bytes(registration.read_bytes())
@@ -79,6 +86,29 @@ class ElectricRunnerChecks(unittest.TestCase):
             registration.symlink_to(replacement)
             with self.assertRaisesRegex(ValueError, 'reviewed source changed during capture'):
                 verify_capture_review_sources(snapshot)
+
+    def test_capture_source_replacement_during_snapshot_read_is_rejected(self):
+        from electric_runner import capture_source_identity
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            source = Path(folder) / 'asset.uasset'
+            source.write_bytes(b'same source bytes')
+            read_bytes = Path.read_bytes
+            changed = False
+
+            def replace_after_read(path):
+                nonlocal changed
+                data = read_bytes(path)
+                if path == source and not changed:
+                    changed = True
+                    replacement = source.with_name('replacement.uasset')
+                    replacement.write_bytes(data)
+                    replacement.replace(source)
+                return data
+
+            with patch.object(Path, 'read_bytes', replace_after_read):
+                with self.assertRaisesRegex(ValueError, 'changed during snapshot read'):
+                    capture_source_identity(source)
+            self.assertTrue(changed)
 
     def test_saved_live_microphone_requires_full_pcm_and_local_source(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:

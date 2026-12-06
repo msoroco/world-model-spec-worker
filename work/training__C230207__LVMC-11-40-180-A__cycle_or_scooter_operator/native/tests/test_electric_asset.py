@@ -232,7 +232,7 @@ class ElectricAssetTests(unittest.TestCase):
                     return data
 
                 with patch.object(Path, 'read_bytes', mutate_after_first_read):
-                    with self.assertRaisesRegex(ValueError, 'source changed before spawn'):
+                    with self.assertRaisesRegex(ValueError, 'source changed during read'):
                         electric_asset.validate_review_sources(
                             'electric_bicycle', self.review, self.root)
                 self.assertTrue(changed)
@@ -344,6 +344,45 @@ class ElectricAssetTests(unittest.TestCase):
             electric_asset.spawn_asset(world, 'electric_bicycle', self.review,
                                        self.root, object(),
                                        role_name='c230207_reviewed_electric_subject')
+        self.assertTrue(world.spawned.destroyed)
+
+    def test_same_byte_source_replacement_during_blueprint_lookup_blocks_spawn(self):
+        world = World(self.review['blueprint_id'])
+        original_find = world.library.find
+        source = self.root / 'bicycle.uasset'
+
+        def replace_during_lookup(blueprint_id):
+            replacement = self.root / 'same-byte-replacement.uasset'
+            replacement.write_bytes(source.read_bytes())
+            replacement.replace(source)
+            return original_find(blueprint_id)
+
+        world.library.find = replace_during_lookup
+        with self.assertRaisesRegex(ValueError, 'source identity changed before spawn'):
+            electric_asset.spawn_asset(world, 'electric_bicycle', self.review,
+                                       self.root, object())
+        self.assertIsNone(world.spawned)
+
+    def test_same_byte_source_link_swap_during_spawn_destroys_actor(self):
+        world = World(self.review['blueprint_id'])
+        source = self.root / 'bicycle.uasset'
+        first = self.root / 'first.uasset'
+        second = self.root / 'second.uasset'
+        source.rename(first)
+        second.write_bytes(first.read_bytes())
+        source.symlink_to(first)
+        original_spawn = world.spawn_actor
+
+        def swap_during_spawn(blueprint, transform):
+            actor = original_spawn(blueprint, transform)
+            source.unlink()
+            source.symlink_to(second)
+            return actor
+
+        world.spawn_actor = swap_during_spawn
+        with self.assertRaisesRegex(ValueError, 'source identity changed before spawn'):
+            electric_asset.spawn_asset(world, 'electric_bicycle', self.review,
+                                       self.root, object())
         self.assertTrue(world.spawned.destroyed)
 
     def test_both_class_source_preflight_is_read_only_and_not_live_proof(self):

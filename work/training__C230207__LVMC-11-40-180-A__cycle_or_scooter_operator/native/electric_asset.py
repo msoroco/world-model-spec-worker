@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import stat
 import unicodedata
 from datetime import date
 from pathlib import Path
@@ -27,6 +28,36 @@ ORDINARY_BICYCLES = frozenset({
 def review_digest(review: dict) -> str:
     return hashlib.sha256(json.dumps(review, sort_keys=True, separators=(',', ':'))
                           .encode('utf-8')).hexdigest()
+
+
+def _read_source_identity(path: Path):
+    path = path.parent.resolve() / path.name
+    before_link, before = path.lstat(), path.stat()
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError('Reviewed electric source is not a regular file')
+    data = path.read_bytes()
+    after_link, after = path.lstat(), path.stat()
+    fields = ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
+    link_before = tuple(getattr(before_link, field) for field in fields)
+    link_after = tuple(getattr(after_link, field) for field in fields)
+    file_before = tuple(getattr(before, field) for field in fields)
+    file_after = tuple(getattr(after, field) for field in fields)
+    if link_before != link_after or file_before != file_after:
+        raise ValueError('Reviewed electric source changed during read')
+    return data, (str(path.resolve()), hashlib.sha256(data).hexdigest(),
+                  link_after, file_after)
+
+
+def _source_identities(bound: dict, source_root: Path) -> dict:
+    root = Path(source_root).resolve()
+    identities = {}
+    for relative in bound['review_source_sha256']:
+        source = root / relative
+        resolved = source.resolve()
+        if root not in resolved.parents or not resolved.is_file():
+            raise ValueError('Reviewed electric source disappeared before spawn')
+        _, identities[relative] = _read_source_identity(source)
+    return identities
 
 
 def _valid_review_date(value) -> bool:
@@ -99,6 +130,7 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
     source_root = Path(source_root).resolve()
     bound = {}
     source_bytes = {}
+    source_identities = {}
     resolved_sources = set()
     for ref in refs:
         relative = ref.get('path') if isinstance(ref, dict) else None
@@ -107,12 +139,13 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
         source = (source_root / relative).resolve()
         if source_root not in source.parents or not source.is_file():
             raise ValueError('Asset source outside source root or missing')
-        data = source.read_bytes()
+        data, identity = _read_source_identity(source_root / relative)
         digest = hashlib.sha256(data).hexdigest()
         if digest != ref.get('sha256') or relative in bound or source in resolved_sources:
             raise ValueError('Asset source hash changed or duplicated')
         bound[relative] = digest
         source_bytes[relative] = data
+        source_identities[relative] = identity
         resolved_sources.add(source)
     if bound.get(asset_path) != asset_ref.get('sha256'):
         raise ValueError('Loadable asset source is not bound to reviewed sources')
@@ -139,6 +172,8 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path)
     power_path = _evidence_source('power', review['power_source_evidence'], bound, source_bytes)
     geometry_path = _evidence_source('geometry', review['device_geometry_evidence'], bound, source_bytes)
     _require_current_sources({'review_source_sha256': bound}, source_root)
+    if _source_identities({'review_source_sha256': bound}, source_root) != source_identities:
+        raise ValueError('Reviewed electric source changed during validation')
     return {'machine_class': machine_class, 'blueprint_id': blueprint_id,
             'review_source_sha256': bound, 'review_sha256': review_digest(review),
             'loadable_asset_source_ref': dict(asset_ref),
@@ -162,7 +197,8 @@ def bind_asset(library, machine_class: str, review: dict, source_root: Path) -> 
     return {**bound, 'live_blueprint_verified': True}
 
 
-def _require_current_sources(bound: dict, source_root: Path) -> None:
+def _require_current_sources(bound: dict, source_root: Path,
+                             identities: dict | None = None) -> None:
     """Keep the live spawn bound to the exact bytes that passed source review."""
     root = Path(source_root).resolve()
     for relative, expected in bound['review_source_sha256'].items():
@@ -171,11 +207,14 @@ def _require_current_sources(bound: dict, source_root: Path) -> None:
             raise ValueError('Reviewed electric source disappeared before spawn')
         if hashlib.sha256(source.read_bytes()).hexdigest() != expected:
             raise ValueError('Reviewed electric source changed before spawn')
+    if identities is not None and _source_identities(bound, source_root) != identities:
+        raise ValueError('Reviewed electric source identity changed before spawn')
 
 
 def spawn_asset(world, machine_class: str, review: dict, source_root: Path, transform,
                 role_name: str | None = None):
     bound = bind_asset(world.get_blueprint_library(), machine_class, review, source_root)
+    source_identities = _source_identities(bound, source_root)
     blueprint = world.get_blueprint_library().find(bound['blueprint_id'])
     if blueprint.id != bound['blueprint_id']:
         raise ValueError('Live blueprint identity changed')
@@ -185,7 +224,7 @@ def spawn_asset(world, machine_class: str, review: dict, source_root: Path, tran
         blueprint.set_attribute('role_name', role_name)
         if str(blueprint.get_attribute('role_name')) != role_name:
             raise ValueError('Electric Native blueprint role readback changed')
-    _require_current_sources(bound, source_root)
+    _require_current_sources(bound, source_root, source_identities)
     actor = world.spawn_actor(blueprint, transform)
     if actor is None or actor.type_id != bound['blueprint_id']:
         if actor is not None:
@@ -195,7 +234,7 @@ def spawn_asset(world, machine_class: str, review: dict, source_root: Path, tran
         actor.destroy()
         raise ValueError('Spawned electric role differs from reviewed assignment')
     try:
-        _require_current_sources(bound, source_root)
+        _require_current_sources(bound, source_root, source_identities)
     except ValueError:
         actor.destroy()
         raise
