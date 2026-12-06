@@ -24,7 +24,9 @@ class DeliveryCameraPixelTests(unittest.TestCase):
             case = 'training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator__probe_a'
             review = {'format': 'c230266-original-sidewalk-review-v1',
                       'case_id': case, 'reviewer_id': 'cpu-test',
-                      'reviewed_frames': [0], 'legal_verdict_claimed': False}
+                      'reviewed_frames': [100, 200], 'legal_verdict_claimed': False}
+            measured = {'first_footprint_overlap_frame': 100,
+                        'first_full_ahead_frame': 200}
             for name in ('device_class_reviewed', 'sidewalk_context_reviewed',
                          'pedestrian_identity_reviewed', 'yield_response_reviewed',
                          'microphone_placement_reviewed',
@@ -34,10 +36,17 @@ class DeliveryCameraPixelTests(unittest.TestCase):
                 review[name] = True
             review.update({name + '_sha256': sha(path)
                            for name, path in paths.items()})
-            self.assertIsNone(check_review(review, case, paths))
+            self.assertIsNone(check_review(review, case, paths, measured))
+            review['reviewed_frames'] = [100]
+            with self.assertRaisesRegex(ValueError, 'pass frames absent'):
+                check_review(review, case, paths, measured)
+            review['reviewed_frames'] = [200]
+            with self.assertRaisesRegex(ValueError, 'pass frames absent'):
+                check_review(review, case, paths, measured)
+            review['reviewed_frames'] = [100, 200]
             review['approach_video_sha256'] = '0' * 64
             with self.assertRaisesRegex(ValueError, 'approach_video'):
-                check_review(review, case, paths)
+                check_review(review, case, paths, measured)
 
     def test_full_lossless_camera_decode_matches_each_native_frame(self):
         scratch = Path(__file__).resolve().parents[3] / '.runtime-work'

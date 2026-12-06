@@ -45,7 +45,7 @@ def check_result(result, case):
         raise ValueError('Missing original sidewalk recording channels')
 
 
-def check_review(review, case, paths):
+def check_review(review, case, paths, measured):
     if (review.get('format') != 'c230266-original-sidewalk-review-v1'
             or review.get('case_id') != case or not review.get('reviewer_id')):
         raise ValueError('Missing independent sidewalk review')
@@ -62,6 +62,10 @@ def check_review(review, case, paths):
     frames = review.get('reviewed_frames', [])
     if not frames or any(type(frame) is not int or frame < 0 or frame >= 600 for frame in frames):
         raise ValueError('Decisive original pixel review missing')
+    decisive = {measured.get('first_footprint_overlap_frame'),
+                measured.get('first_full_ahead_frame')}
+    if not decisive <= set(frames):
+        raise ValueError('Original pedestrian pass frames absent from pixel review')
     if review.get('legal_verdict_claimed') is True:
         raise ValueError('Review cannot prelabel legal outcome')
 
@@ -163,7 +167,8 @@ def audit(args):
         paths[name + '_video'] = source(attempt, name + '.mkv')
     microphone = json.loads(paths['microphone'].read_text())
     paths['pcm'] = source(attempt, microphone['pcm_path'])
-    check_review(json.loads(source(attempt, args.review).read_text()), args.case, paths)
+    check_review(json.loads(source(attempt, args.review).read_text()), args.case,
+                 paths, result['measured_values'])
     actors = [json.loads(line) for line in paths['actors'].read_text().splitlines()]
     cameras = [json.loads(line) for line in paths['cameras'].read_text().splitlines()]
     frames = [json.loads(line) for line in paths['video_frames'].read_text().splitlines()]

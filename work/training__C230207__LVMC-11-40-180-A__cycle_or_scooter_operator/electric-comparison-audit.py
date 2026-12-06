@@ -115,6 +115,7 @@ def audit_reviewed(walk_attempt, ride_attempt, machine_class):
             raise ValueError('Reviewed electric comparison individual delivery missing')
         videos = receipt.get('video_decode', {})
         sources = receipt.get('source_sha256', {})
+        pixel_binding = receipt.get('camera_pixel_binding', {})
         if (set(sources) != set(SOURCES) or
                 any(not isinstance(value, str) or len(value) != 64
                     for value in sources.values())):
@@ -126,6 +127,15 @@ def audit_reviewed(walk_attempt, ride_attempt, machine_class):
                     len(videos[name]['first_frame_rgb_sha256']) != 64
                     for name in videos)):
             raise ValueError('Reviewed electric comparison original videos missing')
+        if (not isinstance(pixel_binding, dict) or
+                set(pixel_binding) != {row['name'] for row in CAMERAS} or
+                any(not isinstance(pixel_binding[name], dict) or
+                    pixel_binding[name].get('camera') != name or
+                    pixel_binding[name].get('checked_frames') != 600 or
+                    not isinstance(pixel_binding[name].get('acquisition_hashes_sha256'), str) or
+                    len(pixel_binding[name]['acquisition_hashes_sha256']) != 64
+                    for name in pixel_binding)):
+            raise ValueError('Reviewed electric comparison full camera pixel binding missing')
         receipts.append(receipt)
     if receipts[0].get('candidate_source') != receipts[1].get('candidate_source'):
         raise ValueError('Reviewed electric comparison fixed candidate differs')
@@ -142,6 +152,7 @@ def audit_reviewed(walk_attempt, ride_attempt, machine_class):
                 {name: video['first_frame_rgb_sha256']
                  for name, video in row['video_decode'].items()}
                 for row in receipts],
+            'camera_pixel_binding': [row['camera_pixel_binding'] for row in receipts],
             'legal_verdict_claimed': False}
 
 

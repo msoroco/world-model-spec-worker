@@ -5,13 +5,28 @@ import subprocess
 import tempfile
 import unittest
 
-from delivery_audit import check_camera_pixels
+from delivery_audit import check_camera_pixels, decode
 
 
 ROOT = Path(__file__).resolve().parents[4]
 
 
 class DeliveryCameraPixelTests(unittest.TestCase):
+    def test_full_video_profile_requires_ffv1(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work',
+                                         prefix='c230207-codec-') as directory:
+            videos = {}
+            for codec in ('ffv1', 'mpeg4'):
+                video = Path(directory) / (codec + '.mkv')
+                subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error',
+                                '-f', 'lavfi', '-i', 'color=c=red:s=16x16:r=20',
+                                '-frames:v', '600', '-c:v', codec, str(video)],
+                               check=True, timeout=60)
+                videos[codec] = video
+            self.assertEqual(decode(videos['ffv1'], (16, 16))['codec'], 'ffv1')
+            with self.assertRaisesRegex(ValueError, 'codec is not FFV1'):
+                decode(videos['mpeg4'], (16, 16))
+
     def test_decoded_pixels_match_every_acquisition_frame(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work',
                                          prefix='c230207-pixels-') as directory:

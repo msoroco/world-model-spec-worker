@@ -90,7 +90,7 @@ def fixed_original_geometry(a, b):
 
 def load(attempt, review_path, receipt_path, case, electric=False):
     attempt = Path(attempt).resolve()
-    result_path = attempt / 'result.json'
+    result_path = source(attempt, 'result.json')
     result = json.loads(result_path.read_text())
     check_result(result, case)
     receipt = json.loads(Path(receipt_path).read_text())
@@ -99,24 +99,23 @@ def load(attempt, review_path, receipt_path, case, electric=False):
             receipt.get('source_result_sha256') != sha(result_path)):
         raise ValueError('Missing source-bound individual delivery audit')
     video_hashes = verify_delivery_receipt_sources(attempt, receipt, electric=electric)
-    paths = {name: attempt / filename for name, filename in {
+    paths = {name: source(attempt, filename) for name, filename in {
         'actors': 'sidewalk-actors.jsonl', 'cameras': 'camera-frames.jsonl',
         'video_frames': 'video_frames.jsonl',
         'microphone': 'pedestrian-microphone.json',
         'microphone_frames': 'pedestrian-microphone-frames.jsonl',
         'map': 'sidewalk-map-readback.json', 'road': 'road.xodr'}.items()}
-    if any(not path.is_file() for path in paths.values()):
-        raise ValueError('Missing original comparison source')
     microphone = json.loads(paths['microphone'].read_text())
-    pcm = attempt / microphone['pcm_path']
-    if not pcm.is_file() or sha(pcm) != microphone['pcm_sha256']:
+    pcm = source(attempt, microphone['pcm_path'])
+    if sha(pcm) != microphone['pcm_sha256']:
         raise ValueError('Original microphone bytes changed')
     paths['pcm'] = pcm
     for name in video_hashes:
         paths[name + '_video'] = source(attempt, name + '.mkv')
-    review = json.loads((attempt / review_path).read_text())
-    check_review(review, case, paths)
-    if receipt.get('human_review_sha256') != sha(attempt / review_path):
+    review_file = source(attempt, review_path)
+    review = json.loads(review_file.read_text())
+    check_review(review, case, paths, result['measured_values'])
+    if receipt.get('human_review_sha256') != sha(review_file):
         raise ValueError('Individual audit binds another source review')
     def rows(path):
         return [json.loads(line) for line in path.read_text().splitlines()]
@@ -124,7 +123,7 @@ def load(attempt, review_path, receipt_path, case, electric=False):
     check_source_rows(actors, rows(paths['cameras']), rows(paths['video_frames']),
                       rows(paths['microphone_frames']))
     verify_measured_values(attempt, result['measured_values'])
-    config = json.loads((attempt / 'config.json').read_text())
+    config = json.loads(source(attempt, 'config.json').read_text())
     if config.get('case_id') != case:
         raise ValueError('Comparison config belongs to another case')
     return {'config': config, 'result': result, 'review': review,

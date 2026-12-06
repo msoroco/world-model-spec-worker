@@ -31,7 +31,11 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                     'source_sha256': {name: 'd' * 64 for name in MODULE.SOURCES},
                     'video_decode': {row['name']: {'sha256': 'c' * 64,
                                                   'first_frame_rgb_sha256': 'e' * 64}
-                                     for row in MODULE.CAMERAS}}
+                                     for row in MODULE.CAMERAS},
+                    'camera_pixel_binding': {row['name']: {
+                        'camera': row['name'], 'checked_frames': 600,
+                        'acquisition_hashes_sha256': '1' * 64}
+                        for row in MODULE.CAMERAS}}
         return comparison, [receipt(case) for case in cases]
 
     def test_two_original_receipts_required(self):
@@ -47,6 +51,7 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                 self.assertEqual(result['original_source_sha256'],
                                  [row['source_sha256'] for row in receipts])
                 self.assertEqual(len(result['first_frame_rgb_sha256']), 2)
+                self.assertEqual(len(result['camera_pixel_binding']), 2)
                 self.assertEqual(individual.call_count, 2)
                 self.assertFalse(result['legal_verdict_claimed'])
                 with patch.object(MODULE, 'audit', return_value={
@@ -83,6 +88,15 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                         MODULE, 'electric_delivery_audit', side_effect=[receipts[0], missing_pixels]):
                     with self.assertRaisesRegex(ValueError, 'original videos missing'):
                         MODULE.audit_reviewed('walk', 'ride', kind)
+                for changed_binding in ({},
+                    {**receipts[1]['camera_pixel_binding'],
+                     'overview': {'camera': 'overview', 'checked_frames': 1,
+                                  'acquisition_hashes_sha256': '1' * 64}}):
+                    altered = {**receipts[1], 'camera_pixel_binding': changed_binding}
+                    with patch.object(MODULE, 'audit', return_value=comparison), patch.object(
+                            MODULE, 'electric_delivery_audit', side_effect=[receipts[0], altered]):
+                        with self.assertRaisesRegex(ValueError, 'full camera pixel binding missing'):
+                            MODULE.audit_reviewed('walk', 'ride', kind)
 
     def test_cli_requires_reviewed_mode_for_original_pair(self):
         for kind in ('electric_bicycle', 'electric_scooter'):

@@ -64,12 +64,13 @@ def check_observed_behavior(observed, behavior):
 
 def decode(path, size):
     probe = subprocess.run(['ffprobe', '-v', 'error', '-count_frames', '-select_streams', 'v:0',
-                            '-show_entries', 'stream=nb_read_frames,width,height,r_frame_rate',
+                            '-show_entries', 'stream=nb_read_frames,width,height,r_frame_rate,codec_name',
                             '-of', 'json', str(path)], capture_output=True, text=True, timeout=180)
     require(probe.returncode == 0, 'Full video decode failed')
     streams = json.loads(probe.stdout).get('streams', [])
     require(len(streams) == 1, 'Full video source inventory differs')
     stream = streams[0]
+    require(stream.get('codec_name') == 'ffv1', 'Full video codec is not FFV1')
     require(stream.get('nb_read_frames') == '600' and stream.get('r_frame_rate') == '20/1',
             'Full video frame count or rate differs')
     require((stream.get('width'), stream.get('height')) == size,
@@ -79,7 +80,7 @@ def decode(path, size):
                              '-pix_fmt', 'rgb24', '-'], capture_output=True, timeout=180)
     require(pixels.returncode == 0 and len(pixels.stdout) == size[0] * size[1] * 3,
             'Actual decoded pixels absent')
-    return {'frames': 600, 'rate_hz': 20, 'width': size[0], 'height': size[1],
+    return {'frames': 600, 'rate_hz': 20, 'codec': 'ffv1', 'width': size[0], 'height': size[1],
             'sha256': sha(path), 'first_frame_rgb_sha256': hashlib.sha256(pixels.stdout).hexdigest()}
 
 
