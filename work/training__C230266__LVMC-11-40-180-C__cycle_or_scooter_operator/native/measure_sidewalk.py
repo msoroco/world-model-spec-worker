@@ -140,7 +140,8 @@ def measure(root, expected_frames=FRAMES):
                 (previous_frame is not None and
                  (native_frame != previous_frame + 1 or
                   not .045 <= time_s - previous_time <= .055)) or
-                any(frame['camera_native_frames'][name] != native_frame
+                any(type(frame['camera_native_frames'][name]) is not int or
+                    frame['camera_native_frames'][name] != native_frame
                     for name in CAMERAS)):
             raise ValueError('Original sidewalk frame/time/camera continuity differs')
         previous_frame, previous_time = native_frame, time_s

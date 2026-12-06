@@ -63,6 +63,24 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
 
 
 class SavedSidewalkSource(unittest.TestCase):
+    def test_camera_frame_ids_require_exact_integers(self):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:
+            root = Path(temp)
+            write_fixture(root)
+            path = root / 'video_frames.jsonl'
+            original = path.read_text()
+            for value in (True, 10001.0):
+                rows = original.splitlines()
+                row = json.loads(rows[1])
+                row['camera_native_frames']['overview'] = value
+                rows[1] = json.dumps(row)
+                path.write_text('\n'.join(rows) + '\n')
+                with self.subTest(value=value), self.assertRaisesRegex(
+                        ValueError, 'camera continuity differs'):
+                    measure(root)
+            path.write_text(original)
+
     def test_microphone_source_remains_identical_during_measurement(self):
         scratch = Path(__file__).resolve().parents[3] / '.runtime-work'
         scratch.mkdir(parents=True, exist_ok=True)
