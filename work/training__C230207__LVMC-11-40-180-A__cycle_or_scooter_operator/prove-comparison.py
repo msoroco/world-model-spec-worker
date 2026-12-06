@@ -2,6 +2,7 @@
 import importlib.util
 import json
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 
@@ -40,6 +41,21 @@ def main():
         paths[1].write_text(json.dumps(context) + '\n')
     passed = audit(walk, ride)
     assert passed['passed'] and not passed['physical_acceptance_claimed']
+    original_measure = module.measure
+    saved_pose = walk[0].read_bytes()
+    def change_source_after_measure(*sources):
+        measured = original_measure(*sources)
+        if Path(sources[0]) == walk[0]:
+            rows = [json.loads(line) for line in saved_pose.splitlines()]
+            rows[40]['rider_xy_m'][0] += .01
+            walk[0].write_text('\n'.join(json.dumps(row) for row in rows) + '\n')
+        return measured
+    try:
+        with mock.patch.object(module, 'measure', side_effect=change_source_after_measure):
+            changed_during_measurement = reject(
+                audit, walk, ride, 'comparison saved source changed during measurement')
+    finally:
+        walk[0].write_bytes(saved_pose)
     displaced_rows = [json.loads(line) for line in ride[0].read_text().splitlines()]
     for row in displaced_rows:
         row['rider_xy_m'][0] += 2.0
@@ -80,6 +96,36 @@ def main():
                                'comparison observed posture contrast differs')
     policy = module.audit_pair_policy(walk[0].parent, ride[0].parent)
     assert policy['fixed_capture_policy_checked'] and not policy['physical_acceptance_claimed']
+    assert policy['fixed_selected_candidate_id'] == 'primary'
+    manifest = json.loads((HERE / 'execution-manifest.json').read_text())
+    selected_candidate_checks = 0
+    for case in manifest['cases']:
+        choices = [dict(id='primary', construction=case['construction'],
+                        construction_sha256=case['construction_sha256']),
+                   *case['candidates']]
+        for choice in choices:
+            construction = json.loads((HERE / choice['construction']).read_text())
+            config = next(json.loads(row['content']) for row in construction['files']
+                          if row['path'] == 'config.json')
+            assert module.selected_candidate(config) == (
+                choice['id'], choice['construction_sha256'])
+            selected_candidate_checks += 1
+    assert selected_candidate_checks == 8
+    ride_config_path = ride[0].parent / 'config.json'
+    primary_config = ride_config_path.read_text()
+    forged_config = json.loads(primary_config)
+    forged_config['candidate_id'] = 'fallback1'
+    ride_config_path.write_text(json.dumps(forged_config) + '\n')
+    forged_candidate = reject(module.audit_pair_policy, walk[0].parent,
+                              ride[0].parent, 'saved config differs from selected candidate')
+    fallback = json.loads((HERE / 'draft-mounted-sidewalk/mounted_sidewalk/'
+                           'fallback2/construction.json').read_text())
+    fallback_config = next(json.loads(row['content']) for row in fallback['files']
+                           if row['path'] == 'config.json')
+    ride_config_path.write_text(json.dumps(fallback_config) + '\n')
+    mixed_candidate = reject(module.audit_pair_policy, walk[0].parent,
+                             ride[0].parent, 'fixed selected candidate differs')
+    ride_config_path.write_text(primary_config)
     outside = ride[0].parent / 'outside-comparison-source'
     outside.mkdir(exist_ok=True)
     local_source_rejections = {}
@@ -155,6 +201,7 @@ def main():
                               'dismounted operator pose source missing')
     return {'passed': True, 'fixture_kind': 'synthetic_native_sample',
             'source_pre_audit': passed, 'negative_wrong_sign': wrong_sign,
+            'negative_changed_during_measurement': changed_during_measurement,
             'negative_unverified_posture': unverified_posture,
             'negative_displaced_original_start': displaced_start,
             'negative_changed_shared_approach': changed_shared_approach,
@@ -163,6 +210,9 @@ def main():
             'negative_wrong_behavior': wrong_behavior,
             'negative_missing_operator': missing_operator,
             'pair_policy': policy,
+            'selected_candidate_checks': selected_candidate_checks,
+            'negative_forged_candidate': forged_candidate,
+            'negative_mixed_candidate': mixed_candidate,
             'negative_nonlocal_attempt_sources': local_source_rejections,
             'negative_changed_duration': changed_duration,
             'negative_changed_native_sign': changed_native_sign,

@@ -48,6 +48,31 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def selected_candidate_source(config):
+    """Match a saved selected config to one source-hashed manifest construction."""
+    manifest = json.loads((ROOT / 'execution-manifest.json').read_text())
+    cases = [case for case in manifest['cases']
+             if case['case_id'] == config.get('case_id')]
+    if len(cases) != 1:
+        raise ValueError('Comparison selected construction case missing')
+    case = cases[0]
+    matches = []
+    for candidate in (case, *case.get('candidates', [])):
+        path = ROOT / candidate['construction']
+        if not path.is_file() or path.is_symlink() or sha(path) != candidate['construction_sha256']:
+            raise ValueError('Comparison selected construction source changed')
+        construction = json.loads(path.read_text())
+        configs = [json.loads(file['content']) for file in construction['files']
+                   if file['path'] == 'config.json']
+        if len(configs) != 1:
+            raise ValueError('Comparison selected construction config missing')
+        if configs[0] == config:
+            matches.append((candidate.get('id', 'primary'), candidate['construction_sha256']))
+    if not matches:
+        raise ValueError('Comparison config differs from selected construction')
+    return tuple(matches)
+
+
 def verify_measured_values(attempt, reported):
     observed = measure(attempt)
     if reported != observed:
@@ -256,15 +281,23 @@ def load(attempt, review_path, receipt_path, case, electric=False):
     config = json.loads(source(attempt, 'config.json').read_text())
     if config.get('case_id') != case:
         raise ValueError('Comparison config belongs to another case')
+    selected = None if electric else selected_candidate_source(config)
     return {'config': config, 'result': result, 'review': review,
             'actors': actors, 'road_sha256': sha(paths['road']),
             'map': json.loads(paths['map'].read_text()),
             'source_result_sha256': sha(result_path),
-            'delivery_receipt_sha256': sha(receipt_path)}
+            'delivery_receipt_sha256': sha(receipt_path),
+            **({} if selected is None else {'selected_candidate_options': selected})}
 
 
 def compare(pair, a, b):
     suffix_a, suffix_b, changed, fixed = PAIRS[pair]
+    candidate_a, candidate_b = (a.get('selected_candidate_options'),
+                                b.get('selected_candidate_options'))
+    if ((candidate_a is None) != (candidate_b is None) or
+            candidate_a is not None and
+            {item[0] for item in candidate_a} != {item[0] for item in candidate_b}):
+        raise ValueError('Comparison fixed selected candidate options differ')
     expected = {suffix_a: (True, True), suffix_b: (False, True) if pair == 'signal' else (True, False)}
     for item, suffix in ((a, suffix_a), (b, suffix_b)):
         config = item['config']

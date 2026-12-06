@@ -31,7 +31,38 @@ def attempt_source(root, name):
     return resolved
 
 
+def selected_candidate(config):
+    """Bind a saved attempt to one exact source-hashed selected construction."""
+    manifest = json.loads((HERE / 'execution-manifest.json').read_text())
+    matches = [row for row in manifest['cases']
+               if row.get('case_id') == config.get('case_id')]
+    if len(matches) != 1:
+        raise ValueError('comparison selected candidate case missing')
+    case = matches[0]
+    choices = [dict(id='primary', construction=case['construction'],
+                    construction_sha256=case['construction_sha256']),
+               *case.get('candidates', [])]
+    matches = [row for row in choices if row.get('id') == config.get('candidate_id')]
+    if len(matches) != 1:
+        raise ValueError('comparison selected candidate ID missing')
+    choice = matches[0]
+    path = HERE / choice['construction']
+    if (path.is_symlink() or not path.is_file() or
+            hashlib.sha256(path.read_bytes()).hexdigest() != choice['construction_sha256']):
+        raise ValueError('comparison selected construction source changed')
+    construction = json.loads(path.read_text())
+    expected = [json.loads(row['content']) for row in construction['files']
+                if row['path'] == 'config.json']
+    if len(expected) != 1 or config != expected[0]:
+        raise ValueError('comparison saved config differs from selected candidate')
+    return choice['id'], choice['construction_sha256']
+
+
 def audit(walk_sources, ride_sources):
+    paths = [Path(path) for sources in (walk_sources, ride_sources) for path in sources]
+    def source_hashes():
+        return [hashlib.sha256(path.read_bytes()).hexdigest() for path in paths]
+    original_hashes = source_hashes()
     contexts = [json.loads(Path(sources[1]).read_text()) for sources in
                 (walk_sources, ride_sources)]
     walk_context, ride_context = contexts
@@ -41,9 +72,13 @@ def audit(walk_sources, ride_sources):
             ride_context.get('controlled_behavior') != 'mounted_sidewalk'):
         raise ValueError('comparison deliberate behavior source missing')
     outputs = [measure(*sources) for sources in (walk_sources, ride_sources)]
+    if source_hashes() != original_hashes:
+        raise ValueError('comparison saved source changed during measurement')
     walk, ride = outputs
     pose_rows = [[json.loads(line) for line in Path(sources[0]).read_text().splitlines()]
                  for sources in (walk_sources, ride_sources)]
+    if source_hashes() != original_hashes:
+        raise ValueError('comparison saved source changed during comparison')
     start_separation_m = math.dist(pose_rows[0][0]['rider_xy_m'],
                                    pose_rows[1][0]['rider_xy_m'])
     if start_separation_m > 0.25:
@@ -121,6 +156,9 @@ def audit_pair_policy(walk_root, ride_root):
             raise ValueError('comparison full camera and duration plan differs')
         if config.get('bicycle_blueprint_id') != contexts[i-1].get('blueprint_id'):
             raise ValueError('comparison selected bicycle and original actor differ')
+    candidates = [selected_candidate(config) for config in configs]
+    if candidates[0][0] != candidates[1][0]:
+        raise ValueError('comparison fixed selected candidate differs')
     if any(configs[0].get(key) != configs[1].get(key) for key in CAPTURE_FIXED):
         raise ValueError('comparison fixed capture policy differs')
     roads = [root / 'road.xodr' for root in roots]
@@ -141,6 +179,8 @@ def audit_pair_policy(walk_root, ride_root):
               attempt_source(root, 'video_frames.jsonl')) for root in roots]
     source_check = audit(*paths)
     return {'source_comparison': source_check,
+            'fixed_selected_candidate_id': candidates[0][0],
+            'selected_construction_sha256': [row[1] for row in candidates],
             'fixed_capture_policy_checked': True,
             'fixed_saved_road_checked': all(path.is_file() for path in roads),
             'fixed_native_survey_checked': True,

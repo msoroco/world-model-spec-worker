@@ -9,7 +9,8 @@ from unittest import mock
 
 import electric_delivery_audit
 from delivery_audit import check_saved_measurements
-from original_comparison_audit import AID, compare, verify_measured_values
+from original_comparison_audit import (AID, ROOT, compare,
+                                       selected_candidate_source, verify_measured_values)
 from measure_sidewalk import measure
 from test_saved import write_fixture
 
@@ -53,6 +54,28 @@ def attempt(suffix, signal, pause):
 
 
 class OriginalComparisonBranchTests(unittest.TestCase):
+    def test_selected_config_matches_hashed_construction_options(self):
+        manifest = json.loads((ROOT / 'execution-manifest.json').read_text())
+        for case in manifest['cases']:
+            for candidate in (case, *case['candidates']):
+                construction = json.loads((ROOT / candidate['construction']).read_text())
+                config = json.loads(next(file['content'] for file in construction['files']
+                                         if file['path'] == 'config.json'))
+                with self.subTest(case=case['case_id'], candidate=candidate.get('id')):
+                    options = selected_candidate_source(config)
+                    self.assertIn(candidate.get('id', 'primary'), [item[0] for item in options])
+                    forged = copy.deepcopy(config)
+                    forged['signal_frame'] = 123
+                    with self.assertRaisesRegex(ValueError, 'differs from selected construction'):
+                        selected_candidate_source(forged)
+
+    def test_selected_pair_rejects_different_candidate_options(self):
+        a, b = attempt('probe_a', True, True), attempt('probe_b', False, True)
+        a['selected_candidate_options'] = (('primary', 'source-a'),)
+        b['selected_candidate_options'] = (('fallback2', 'source-b'),)
+        with self.assertRaisesRegex(ValueError, 'fixed selected candidate options differ'):
+            compare('signal', a, b)
+
     def test_individual_selected_receipt_recomputes_saved_meter(self):
         scratch = Path(__file__).resolve().parents[3] / '.runtime-work'
         scratch.mkdir(exist_ok=True)
