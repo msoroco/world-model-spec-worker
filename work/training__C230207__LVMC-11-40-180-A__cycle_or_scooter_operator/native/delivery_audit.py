@@ -192,6 +192,12 @@ def check_original_road_context(road_text, context):
             'sign_id': '100', 'sign_source_joined': True}
 
 
+def check_original_full_footprint(observed):
+    require(type(observed.get('full_footprint_moving_sidewalk_frames')) is int and
+            observed['full_footprint_moving_sidewalk_frames'] > 0,
+            'Original moving bicycle full footprint absent from sidewalk')
+
+
 def audit(root, case, diagnostic=False):
     require(case in (AID + '__controlled_1', AID + '__controlled_2'),
             'Wrong Fremont sidewalk delivery case')
@@ -217,6 +223,7 @@ def audit(root, case, diagnostic=False):
                 'diagnostic_fixture': True, 'native_executed': False,
                 'source_join_frames': 600, 'synthetic_pixel_decode': video,
                 'physical_acceptance_claimed': False, 'legal_verdict_claimed': False}
+    check_original_full_footprint(observed)
     check_observed_behavior(observed, behavior)
     road_context = check_original_road_context(paths['road.xodr'].read_text(), context)
     frame_rows = [json.loads(line) for line in paths['video_frames.jsonl'].read_text().splitlines()]

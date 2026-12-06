@@ -31,6 +31,7 @@ class SidewalkOffline(unittest.TestCase):
                  'mounted_operator_blueprint': 'walker.pedestrian.0001',
                  'mounted_operator_parent_actor_id': 17,
                  'mounted_operator_attachment_verified': True,
+                 'rider_xyz_m': [0, -5, 0],
                  'mounted_operator_xyz_m': [0, -5, 1.8]} for _ in range(3)]
         self.assertEqual(verify_mounted_operator_source(rows), 23)
         rows[1]['mounted_operator_parent_actor_id'] = 19

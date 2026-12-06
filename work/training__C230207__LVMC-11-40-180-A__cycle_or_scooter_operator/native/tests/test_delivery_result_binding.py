@@ -3,11 +3,25 @@ import copy
 from pathlib import Path
 import unittest
 
-from delivery_audit import check_observed_behavior, check_reported_measurements
+from delivery_audit import (check_observed_behavior, check_reported_measurements,
+                            check_original_full_footprint)
 from measure import measure
 
 
 class DeliveryResultBindingTests(unittest.TestCase):
+    def test_original_delivery_requires_moving_full_footprint(self):
+        root = Path(__file__).resolve().parents[2] / 'diagnostic-source/walk_cycle'
+        observed = measure(root / 'bicycle-poses.jsonl',
+                           root / 'restriction-context.json',
+                           root / 'video_frames.jsonl')
+        self.assertGreater(observed['full_footprint_moving_sidewalk_frames'], 0)
+        self.assertIsNone(check_original_full_footprint(observed))
+        for value in (0, None, True):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, 'full footprint absent'):
+                    check_original_full_footprint(dict(
+                        observed, full_footprint_moving_sidewalk_frames=value))
+
     def test_original_behavior_requires_complete_matching_posture_source(self):
         mounted = {'moving_sidewalk_frames': 80,
                    'mounted_moving_sidewalk_frames': 80,

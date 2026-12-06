@@ -144,7 +144,7 @@ def measure(root, expected_frames=FRAMES):
             raise ValueError('Original participant footprint left authored sidewalk')
         rlo,rhi=rider_center[0]-rhx,rider_center[0]+rhx
         plo,phi=pedestrian_center[0]-phx,pedestrian_center[0]+phx
-        if overlap is None and rhi>=plo:overlap=i
+        if overlap is None and rhi>=plo and rlo<=phi:overlap=i
         if overlap is not None and ahead is None and rlo>phi:ahead=i
         if rhi>=plo and rlo<=phi:
             gap=max(0,abs(rider_center[1]-pedestrian_center[1])-rhy-phy)

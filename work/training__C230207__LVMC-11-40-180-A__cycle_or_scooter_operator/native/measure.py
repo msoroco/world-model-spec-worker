@@ -31,6 +31,28 @@ def valid_polygon(polygon):
     return math.isfinite(twice_area) and abs(twice_area) > 1e-6
 
 
+def full_footprint_inside(row, polygon):
+    extent = row.get('rider_bbox_extent_xyz_m')
+    offset = row.get('rider_bbox_center_xyz_m')
+    yaw = row.get('rider_yaw_deg')
+    if (not isinstance(extent, list) or not isinstance(offset, list) or
+            len(extent) != 3 or len(offset) != 3 or
+            type(yaw) not in (int, float) or
+            not all(type(v) in (int, float) and math.isfinite(v)
+                    for v in extent + offset + [yaw]) or
+            any(v <= 0 for v in extent)):
+        raise ValueError('Original bicycle bounding box source missing or invalid')
+    angle = math.radians(yaw)
+    cosine, sine = math.cos(angle), math.sin(angle)
+    x, y = row['rider_xy_m']
+    def world(local_x, local_y):
+        return (x + local_x * cosine - local_y * sine,
+                y + local_x * sine + local_y * cosine)
+    return all(inside(world(offset[0] + dx, offset[1] + dy), polygon)
+               for dx in (-extent[0], extent[0])
+               for dy in (-extent[1], extent[1]))
+
+
 def measure(poses_path, context_path, frame_map_path):
     rows = [json.loads(line) for line in Path(poses_path).read_text().splitlines()]
     mapping = [json.loads(line) for line in Path(frame_map_path).read_text().splitlines()]
@@ -104,11 +126,19 @@ def measure(poses_path, context_path, frame_map_path):
     positions = [r['rider_xy_m'] for r in rows]
     occupied = [inside(p, context['sidewalk_xy_m']) for p in positions]
     moving = [math.hypot(*r['velocity_xy_mps']) > .25 for r in rows]
+    footprint_rows = [any(key in r for key in ('rider_bbox_extent_xyz_m',
+                                               'rider_bbox_center_xyz_m',
+                                               'rider_yaw_deg')) for r in rows]
+    if any(footprint_rows) and not all(footprint_rows):
+        raise ValueError('Original bicycle bounding box source incomplete')
+    full_footprint = ([full_footprint_inside(r, context['sidewalk_xy_m']) for r in rows]
+                      if all(footprint_rows) else [False] * len(rows))
     mounted = [r['mounted_posture'] == 'mounted' for r in rows]
     dismounted = [r['mounted_posture'] == 'dismounted' for r in rows]
     uncertainty = sum(r['mounted_posture'] == 'unverified' for r in rows)
     return {'frames': 600, 'sidewalk_occupied_frames': sum(occupied),
             'moving_sidewalk_frames': sum(a and b for a, b in zip(occupied, moving)),
+            'full_footprint_moving_sidewalk_frames': sum(a and b for a, b in zip(full_footprint, moving)),
             'mounted_moving_sidewalk_frames': sum(a and b and c for a, b, c in zip(occupied, moving, mounted)),
             'dismounted_moving_sidewalk_frames': sum(a and b and c for a, b, c in zip(occupied, moving, dismounted)),
             'posture_unverified_frames': uncertainty,

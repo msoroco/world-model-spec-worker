@@ -155,7 +155,7 @@ def check_original_pass(rows, measured):
                                math.sin(math.radians(row['pedestrian_yaw_deg'])))
         rlo, rhi = rider_center_x - longitudinal[0], rider_center_x + longitudinal[0]
         plo, phi = pedestrian_center_x - longitudinal[1], pedestrian_center_x + longitudinal[1]
-        if overlap is None and rhi >= plo:
+        if overlap is None and rhi >= plo and rlo <= phi:
             overlap = index
         if overlap is not None and ahead is None and rlo > phi:
             ahead = index

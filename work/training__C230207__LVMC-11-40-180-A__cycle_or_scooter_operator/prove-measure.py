@@ -40,6 +40,9 @@ def fixture(label, posture, y=-5, behavior='mounted_sidewalk'):
             t = i / 20
             row = {'video_frame': i, 'native_frame': native, 'time_s': t,
                    'rider_xy_m': [-65 + i * .115, y], 'velocity_xy_mps': [2.3, 0],
+                   'rider_yaw_deg': 0,
+                   'rider_bbox_extent_xyz_m': [.8, .35, .5],
+                   'rider_bbox_center_xyz_m': [0, 0, 0],
                    'rider_blueprint_id': 'vehicle.bh.crossbike',
                    'rider_actor_id': 17,
                    'machine_class': 'human_propelled_bicycle', 'mounted_posture': posture,
@@ -75,6 +78,7 @@ def main():
     dismounted = measure(*dismounted_paths)
     uncertain = measure(*uncertain_paths)
     assert mounted['mounted_moving_sidewalk_frames'] > 500
+    assert mounted['full_footprint_moving_sidewalk_frames'] > 500
     assert dismounted['mounted_moving_sidewalk_frames'] == 0
     assert dismounted['dismounted_moving_sidewalk_frames'] > 500
     assert dismounted['operator_cycle_association_within_plan'] is True

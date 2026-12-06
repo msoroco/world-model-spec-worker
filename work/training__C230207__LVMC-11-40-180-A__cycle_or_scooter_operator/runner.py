@@ -39,6 +39,16 @@ def camera_bytes(image, name, native_frame, width, height):
     return raw
 
 
+def bicycle_box_readback(bicycle):
+    box = bicycle.bounding_box
+    extent = [box.extent.x, box.extent.y, box.extent.z]
+    center = [box.location.x, box.location.y, box.location.z]
+    if (not all(type(v) in (int, float) and math.isfinite(v) for v in extent + center)
+            or any(v <= 0 for v in extent)):
+        raise RuntimeError('Original bicycle bounding box readback invalid')
+    return extent, center
+
+
 def verify_spawned_actor(actor, blueprint, label, role_name, expected_parent=None):
     parent = actor.parent if actor is not None else None
     parent_matches = (parent is None if expected_parent is None else
@@ -298,6 +308,7 @@ def execute(output_dir, host, port, behavior):
                     native_frame, absolute_time, index, first_frame, first_elapsed)
                 transform = bicycle.get_transform()
                 velocity = bicycle.get_velocity()
+                bicycle_extent, bicycle_center = bicycle_box_readback(bicycle)
                 operator_transform = operator.get_transform() if operator is not None else None
                 operator_velocity = operator.get_velocity() if operator is not None else None
                 mapped = {}
@@ -317,6 +328,9 @@ def execute(output_dir, host, port, behavior):
                     'time_s': relative_time, 'native_elapsed_seconds': absolute_time,
                     'rider_xy_m': [transform.location.x, transform.location.y],
                     'rider_z_m': transform.location.z,
+                    'rider_yaw_deg': transform.rotation.yaw,
+                    'rider_bbox_extent_xyz_m': bicycle_extent,
+                    'rider_bbox_center_xyz_m': bicycle_center,
                     'velocity_xy_mps': [velocity.x, velocity.y],
                     'rider_actor_id': bicycle.id, 'rider_blueprint_id': bicycle.type_id,
                     'mounted_posture': posture, 'machine_class': 'human_propelled_bicycle',

@@ -3,11 +3,12 @@ import json
 from pathlib import Path
 import tempfile
 from geometry import SIGN_NAME, check as geometry_check, open_drive
-from measure import measure
+from measure import measure, full_footprint_inside
 from runner import (behavior_plan, bicycle_blueprint, camera_bytes,
                     check as runner_check, cleanup_native_attempt, survey,
                     spawn_mounted_operator, validate_camera_plan, verify_spawned_actor,
-                    operator_posture_readback, verify_native_clock)
+                    operator_posture_readback, verify_native_clock,
+                    bicycle_box_readback)
 
 
 class FakeCarla:
@@ -58,6 +59,29 @@ class FakeWorld:
 
 
 class NativeDraft(unittest.TestCase):
+    def test_bicycle_box_readback_and_sidewalk_edge(self):
+        vector = lambda x, y, z: type('Vector', (), {'x': x, 'y': y, 'z': z})()
+        bicycle = type('Bicycle', (), {'bounding_box': type('Box', (), {
+            'extent': vector(.8, .35, .5),
+            'location': vector(0, 0, 0)})()})()
+        extent, center = bicycle_box_readback(bicycle)
+        sidewalk = [[-60, -6.5], [60, -6.5], [60, -3.5], [-60, -3.5]]
+        row = {'rider_xy_m': [0, -5], 'rider_bbox_extent_xyz_m': extent,
+               'rider_bbox_center_xyz_m': center, 'rider_yaw_deg': 0}
+        self.assertTrue(full_footprint_inside(row, sidewalk))
+        row['rider_xy_m'] = [0, -3.7]
+        self.assertFalse(full_footprint_inside(row, sidewalk))
+        row['rider_xy_m'] = [0, -5]
+        row['rider_yaw_deg'] = 90
+        row['rider_bbox_center_xyz_m'] = [1.2, 0, 0]
+        self.assertFalse(full_footprint_inside(row, sidewalk))
+        row['rider_bbox_center_xyz_m'] = [float('nan'), 0, 0]
+        with self.assertRaisesRegex(ValueError, 'bounding box'):
+            full_footprint_inside(row, sidewalk)
+        bicycle.bounding_box.extent = vector(float('nan'), .35, .5)
+        with self.assertRaisesRegex(RuntimeError, 'bounding box'):
+            bicycle_box_readback(bicycle)
+
     def test_original_native_clock_rejects_skips_and_drift(self):
         first_frame, first_elapsed, relative = verify_native_clock(100, 10.0, 0, None, None)
         self.assertEqual((first_frame, first_elapsed, relative), (100, 10.0, 0.0))
@@ -116,6 +140,9 @@ class NativeDraft(unittest.TestCase):
                     'rider_blueprint_id': 'vehicle.bh.crossbike',
                     'machine_class': 'human_propelled_bicycle',
                     'rider_xy_m': [0, -5], 'velocity_xy_mps': [2.3, 0],
+                    'rider_yaw_deg': 0,
+                    'rider_bbox_extent_xyz_m': [.8, .35, .5],
+                    'rider_bbox_center_xyz_m': [0, 0, 0],
                     'mounted_posture': 'unverified', 'operator_actor_id': 19,
                     'operator_blueprint_id': 'walker.pedestrian.0001',
                     'operator_parent_actor_id': 17,

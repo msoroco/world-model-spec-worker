@@ -10,6 +10,24 @@ from test_saved import SCRATCH, write_fixture
 
 
 class HeadingFootprintTest(unittest.TestCase):
+    def test_rider_already_ahead_is_not_an_overtaking_overlap(self):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:
+            root = Path(temp)
+            write_fixture(root)
+            path = root / 'sidewalk-actors.jsonl'
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            for row in rows:
+                row['rider_xyz_m'][0] = row['pedestrian_xyz_m'][0] + 3.0
+                row['mounted_operator_xyz_m'][0] = row['rider_xyz_m'][0]
+            path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+            measured = measure(root)
+            self.assertIsNone(measured['first_footprint_overlap_frame'])
+            self.assertIsNone(measured['first_full_ahead_frame'])
+            self.assertIsNone(measured['minimum_lateral_footprint_gap_m'])
+            with self.assertRaisesRegex(ValueError, 'overtaking not observed'):
+                check_original_pass(rows, measured)
+
     def test_local_box_center_changes_original_pass_and_gap(self):
         SCRATCH.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:

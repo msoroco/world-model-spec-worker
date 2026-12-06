@@ -50,8 +50,20 @@ def audit(walk_sources, ride_sources):
         raise ValueError('comparison original bicycle start geometry differs')
     shared_approach_max_m = 0.0
     for frame, (walk_pose, ride_pose) in enumerate(zip(*pose_rows)):
+        for key in ('rider_bbox_extent_xyz_m', 'rider_bbox_center_xyz_m'):
+            values = (walk_pose.get(key), ride_pose.get(key))
+            if (any(not isinstance(value, list) or len(value) != 3 or
+                    any(type(v) not in (int, float) or not math.isfinite(v)
+                        for v in value) for value in values) or
+                    math.dist(*values) > .1):
+                raise ValueError('comparison original bicycle footprint source differs')
+        headings = (walk_pose.get('rider_yaw_deg'), ride_pose.get('rider_yaw_deg'))
+        if any(type(v) not in (int, float) or not math.isfinite(v) for v in headings):
+            raise ValueError('comparison original bicycle heading source invalid')
+        if frame < 80 and abs((headings[0] - headings[1] + 180) % 360 - 180) > 5:
+            raise ValueError('comparison original shared approach heading differs')
         if frame >= 80:
-            break
+            continue
         points = [row.get('rider_xy_m') for row in (walk_pose, ride_pose)]
         if any(not isinstance(point, list) or len(point) != 2 or
                any(type(value) not in (int, float) or not math.isfinite(value)
@@ -74,7 +86,9 @@ def audit(walk_sources, ride_sources):
     return {'format': 'worker-comparison-source-preaudit', 'passed': True,
             'physical_acceptance_claimed': False,
             'fixed_conditions': list(FIXED) + ['600 frames', '20 Hz', 'four synchronized cameras',
-                                                'first 80 source-measured approach frames'],
+                                                'first 80 source-measured approach frames',
+                                                'recorded bicycle bounding box extents and center offsets',
+                                                'first 80 source-measured bicycle headings'],
             'deliberate_difference': 'walk_cycle versus mounted_sidewalk',
             'walk_mounted_moving_sidewalk_frames': walk['mounted_moving_sidewalk_frames'],
             'ride_mounted_moving_sidewalk_frames': ride['mounted_moving_sidewalk_frames'],

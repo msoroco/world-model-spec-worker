@@ -56,6 +56,20 @@ def main():
     changed_shared_approach = reject(
         audit, walk, (changed_approach, ride[1], ride[2]),
         'comparison original shared approach differs')
+    footprint_rows = [json.loads(line) for line in ride[0].read_text().splitlines()]
+    footprint_rows[150]['rider_bbox_extent_xyz_m'][1] += .2
+    changed_footprint = ride[0].parent / 'changed-footprint.jsonl'
+    changed_footprint.write_text('\n'.join(json.dumps(row) for row in footprint_rows) + '\n')
+    changed_footprint_source = reject(
+        audit, walk, (changed_footprint, ride[1], ride[2]),
+        'comparison original bicycle footprint source differs')
+    heading_rows = [json.loads(line) for line in ride[0].read_text().splitlines()]
+    heading_rows[40]['rider_yaw_deg'] = 20
+    changed_heading = ride[0].parent / 'changed-heading.jsonl'
+    changed_heading.write_text('\n'.join(json.dumps(row) for row in heading_rows) + '\n')
+    changed_shared_heading = reject(
+        audit, walk, (changed_heading, ride[1], ride[2]),
+        'comparison original shared approach heading differs')
     ride_rows = ride[0].read_text().splitlines()
     altered = json.loads(ride_rows[100])
     altered['mounted_posture'] = 'unverified'
@@ -144,6 +158,8 @@ def main():
             'negative_unverified_posture': unverified_posture,
             'negative_displaced_original_start': displaced_start,
             'negative_changed_shared_approach': changed_shared_approach,
+            'negative_changed_footprint': changed_footprint_source,
+            'negative_changed_shared_heading': changed_shared_heading,
             'negative_wrong_behavior': wrong_behavior,
             'negative_missing_operator': missing_operator,
             'pair_policy': policy,

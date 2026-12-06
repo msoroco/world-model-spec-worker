@@ -17,6 +17,22 @@ def finite_triplet(values):
                 for value in values))
 
 
+def projected_half_axes(extent, yaw_deg):
+    if type(yaw_deg) not in (int, float) or not math.isfinite(yaw_deg):
+        raise ValueError('Original sidewalk participant heading missing')
+    angle = math.radians(yaw_deg)
+    cosine, sine = abs(math.cos(angle)), abs(math.sin(angle))
+    return (cosine * extent[0] + sine * extent[1],
+            sine * extent[0] + cosine * extent[1])
+
+
+def projected_box_center(position, offset, yaw_deg):
+    angle = math.radians(yaw_deg)
+    cosine, sine = math.cos(angle), math.sin(angle)
+    return (position[0] + offset[0] * cosine - offset[1] * sine,
+            position[1] + offset[0] * sine + offset[1] * cosine)
+
+
 def read_rows(root, name):
     path = Path(root)/name
     if not path.is_file():
@@ -30,17 +46,20 @@ def verify_mounted_operator_source(actors):
     pedestrian_id = first['pedestrian_id']
     operator_id = first.get('mounted_operator_id')
     blueprint = first.get('mounted_operator_blueprint')
-    if (not operator_id or operator_id in (rider_id, pedestrian_id) or
+    if (type(operator_id) is not int or operator_id <= 0 or
+            operator_id in (rider_id, pedestrian_id) or
             blueprint != 'walker.pedestrian.0001'):
         raise ValueError('Original mounted operator identity source missing')
     for row in actors:
-        xyz = row.get('mounted_operator_xyz_m')
         if (row.get('mounted_operator_id') != operator_id or
                 row.get('mounted_operator_blueprint') != blueprint or
                 row.get('mounted_operator_parent_actor_id') != rider_id or
                 row.get('mounted_operator_attachment_verified') is not True or
-                not finite_triplet(xyz)):
+                not finite_triplet(row.get('mounted_operator_xyz_m'))):
             raise ValueError('Original mounted operator attachment source missing')
+        if (not finite_triplet(row.get('rider_xyz_m')) or
+                math.dist(row['mounted_operator_xyz_m'], row['rider_xyz_m']) > 2.5):
+            raise ValueError('Original mounted operator position differs from rider')
     return operator_id
 
 
@@ -65,7 +84,7 @@ def measure(root, expected_frames=FRAMES):
     if (metadata['source_kind'] == 'live_external_microphone' and
             metadata.get('pedestrian_id') != ped_id):
         raise ValueError('Original microphone participant binding differs')
-    mounted_operator_id=verify_mounted_operator_source(actors)
+    mounted_operator_id = verify_mounted_operator_source(actors)
     overlap=ahead=pause=None
     minimum_lateral_gap=math.inf
     previous_frame = None
@@ -84,6 +103,7 @@ def measure(root, expected_frames=FRAMES):
             raise ValueError('Original rider/pedestrian/audio time join differs')
         native_frame, time_s = frame['native_frame'], frame['time_s']
         if (type(native_frame) is not int or
+                type(time_s) not in (int, float) or not math.isfinite(time_s) or
                 (previous_frame is None and abs(time_s) > 1e-4) or
                 (previous_frame is not None and
                  (native_frame != previous_frame + 1 or
@@ -105,17 +125,29 @@ def measure(root, expected_frames=FRAMES):
                     not math.isfinite(row[name])
                     for name in ('rider_yaw_deg', 'pedestrian_yaw_deg'))):
             raise ValueError('Original sidewalk participant motion readback missing')
+        if any(key in row and not finite_triplet(row[key])
+               for key in ('rider_bbox_center_xyz_m',
+                           'pedestrian_bbox_center_xyz_m')):
+            raise ValueError('Original sidewalk participant bounding box center invalid')
         if any(extent <= 0 for extent in (*re, *pe)):
             raise ValueError('Original sidewalk participant extent invalid')
-        if not (-6.5<=rider[1]-re[1] and rider[1]+re[1]<=-3.5 and
-                -6.5<=ped[1]-pe[1] and ped[1]+pe[1]<=-3.5):
+        rider_yaw = row.get('rider_yaw_deg', 0) if metadata['source_kind'] != 'live_external_microphone' else row['rider_yaw_deg']
+        pedestrian_yaw = row.get('pedestrian_yaw_deg', 0) if metadata['source_kind'] != 'live_external_microphone' else row['pedestrian_yaw_deg']
+        rhx, rhy = projected_half_axes(re, rider_yaw)
+        phx, phy = projected_half_axes(pe, pedestrian_yaw)
+        rider_center = projected_box_center(rider,
+            row.get('rider_bbox_center_xyz_m', [0, 0, 0]), rider_yaw)
+        pedestrian_center = projected_box_center(ped,
+            row.get('pedestrian_bbox_center_xyz_m', [0, 0, 0]), pedestrian_yaw)
+        if not (-6.5<=rider_center[1]-rhy and rider_center[1]+rhy<=-3.5 and
+                -6.5<=pedestrian_center[1]-phy and pedestrian_center[1]+phy<=-3.5):
             raise ValueError('Original participant footprint left authored sidewalk')
-        rlo,rhi=rider[0]-re[0],rider[0]+re[0]
-        plo,phi=ped[0]-pe[0],ped[0]+pe[0]
-        if overlap is None and rhi>=plo:overlap=i
+        rlo,rhi=rider_center[0]-rhx,rider_center[0]+rhx
+        plo,phi=pedestrian_center[0]-phx,pedestrian_center[0]+phx
+        if overlap is None and rhi>=plo and rlo<=phi:overlap=i
         if overlap is not None and ahead is None and rlo>phi:ahead=i
         if rhi>=plo and rlo<=phi:
-            gap=max(0,abs(rider[1]-ped[1])-re[1]-pe[1])
+            gap=max(0,abs(rider_center[1]-pedestrian_center[1])-rhy-phy)
             minimum_lateral_gap=min(minimum_lateral_gap,gap)
         speed=math.sqrt(sum(v*v for v in velocity))
         if speed<=.05 and pause is None:pause=i
@@ -148,7 +180,6 @@ def measure(root, expected_frames=FRAMES):
             'rider_id':rider_id,'pedestrian_id':ped_id,
             'mounted_operator_id':mounted_operator_id,
             'mounted_operator_attachment_source_complete':True,
-            'mounted_operator_mount_reviewed':False,
             'first_footprint_overlap_frame':overlap,
             'first_full_ahead_frame':ahead,
             'first_rider_pause_frame':pause,
