@@ -73,6 +73,11 @@ def measure(poses_path, context_path, frame_map_path):
             any(type(row.get('video_frame')) is not int or
                 row['video_frame'] != i for i, row in enumerate(rows))):
         raise ValueError('missing original 600-frame source')
+    rider_id = rows[0].get('rider_actor_id')
+    if (type(rider_id) is not int or rider_id <= 0 or
+            any(type(row.get('rider_actor_id')) is not int or
+                row['rider_actor_id'] != rider_id for row in rows)):
+        raise ValueError('original rider actor identity source differs')
     if (any(type(row.get('native_frame')) is not int for row in rows) or
             not all(rows[i + 1]['native_frame'] == rows[i]['native_frame'] + 1
                     for i in range(599))):
@@ -82,13 +87,16 @@ def measure(poses_path, context_path, frame_map_path):
                abs(r['time_s'] - i / 20) <= .001 for i, r in enumerate(rows)):
         raise ValueError('missing original 20 Hz timing')
     for row, frame in zip(rows, mapping):
-        if (row['native_frame'] != frame.get('native_frame') or
+        if (type(frame.get('native_frame')) is not int or
+                row['native_frame'] != frame['native_frame'] or
                 type(frame.get('time_s')) not in (int, float) or
                 not math.isfinite(frame['time_s']) or
                 abs(row['time_s'] - frame['time_s']) > .001):
             raise ValueError('pose/frame map source join failed')
         cameras = frame.get('camera_native_frames', {})
-        if set(cameras) != {'overview', 'approach', 'reference_corner', 'driver_reference'} or any(v != row['native_frame'] for v in cameras.values()):
+        if (set(cameras) != {'overview', 'approach', 'reference_corner', 'driver_reference'} or
+                any(type(v) is not int or v != row['native_frame']
+                    for v in cameras.values())):
             raise ValueError('four source camera frame join failed')
     if context.get('street_name') != 'Fremont Street' or context.get('west_boundary') != 'Main Street' or context.get('east_boundary') != 'Seventh Street':
         raise ValueError('named segment source missing')
@@ -101,10 +109,12 @@ def measure(poses_path, context_path, frame_map_path):
     behavior = context.get('controlled_behavior', 'mounted_sidewalk')
     if behavior not in {'mounted_sidewalk', 'walk_cycle'}:
         raise ValueError('controlled behavior source missing')
-    if behavior == 'walk_cycle' and (not context.get('operator_actor_id') or
+    if behavior == 'walk_cycle' and (type(context.get('operator_actor_id')) is not int or
+                                     context['operator_actor_id'] <= 0 or
                                      not context.get('operator_blueprint_id')):
         raise ValueError('dismounted operator source missing')
-    if behavior == 'mounted_sidewalk' and (not context.get('operator_actor_id') or
+    if behavior == 'mounted_sidewalk' and (type(context.get('operator_actor_id')) is not int or
+            context['operator_actor_id'] <= 0 or
             not context.get('operator_blueprint_id') or
             context.get('mounted_operator_attachment_verified') is not True):
         raise ValueError('mounted operator attachment source missing')
@@ -121,7 +131,8 @@ def measure(poses_path, context_path, frame_map_path):
         if behavior == 'walk_cycle':
             op = row.get('operator_xy_m')
             op_velocity = row.get('operator_velocity_xy_mps')
-            if (row.get('operator_actor_id') != context['operator_actor_id'] or
+            if (type(row.get('operator_actor_id')) is not int or
+                    row['operator_actor_id'] != context['operator_actor_id'] or
                     row.get('operator_blueprint_id') != context['operator_blueprint_id'] or
                     not op or not op_velocity or len(op) != 2 or len(op_velocity) != 2 or
                     not all(math.isfinite(v) for v in op + op_velocity)):
@@ -130,7 +141,9 @@ def measure(poses_path, context_path, frame_map_path):
         else:
             op = row.get('operator_xy_m')
             op_velocity = row.get('operator_velocity_xy_mps')
-            if (row.get('operator_actor_id') != context['operator_actor_id'] or
+            if (type(row.get('operator_actor_id')) is not int or
+                    type(row.get('operator_parent_actor_id')) is not int or
+                    row['operator_actor_id'] != context['operator_actor_id'] or
                     row.get('operator_blueprint_id') != context['operator_blueprint_id'] or
                     row.get('operator_parent_actor_id') != row.get('rider_actor_id') or
                     row.get('operator_attachment_verified') is not True or

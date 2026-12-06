@@ -61,7 +61,9 @@ def verify_mounted_operator_source(actors):
             blueprint != 'walker.pedestrian.0001'):
         raise ValueError('Original mounted operator identity source missing')
     for row in actors:
-        if (row.get('mounted_operator_id') != operator_id or
+        if (type(row.get('mounted_operator_id')) is not int or
+                type(row.get('mounted_operator_parent_actor_id')) is not int or
+                row['mounted_operator_id'] != operator_id or
                 row.get('mounted_operator_blueprint') != blueprint or
                 row.get('mounted_operator_parent_actor_id') != rider_id or
                 row.get('mounted_operator_attachment_verified') is not True or
@@ -90,8 +92,12 @@ def measure(root, expected_frames=FRAMES):
             {(r['video_frame'],r['camera'],r['native_frame']) for r in images}!=expected_images):
         raise ValueError('Original camera frame join differs')
     rider_id,ped_id=actors[0]['rider_id'],actors[0]['pedestrian_id']
-    if rider_id==ped_id or any(r['pedestrian_id']!=ped_id or r['rider_id']!=rider_id
-                              for r in actors):
+    if (type(rider_id) is not int or rider_id <= 0 or
+            type(ped_id) is not int or ped_id <= 0 or rider_id == ped_id or
+            any(type(r.get('pedestrian_id')) is not int or
+                type(r.get('rider_id')) is not int or
+                r['pedestrian_id'] != ped_id or r['rider_id'] != rider_id
+                for r in actors)):
         raise ValueError('Distinct original participant identities required')
     if (metadata['source_kind'] == 'live_external_microphone' and
             metadata.get('pedestrian_id') != ped_id):

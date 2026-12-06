@@ -39,6 +39,7 @@ class ElectricMeasureContinuityTests(unittest.TestCase):
             for index in range(600):
                 native_frame = 1000 + index
                 rows.append({'video_frame': index, 'native_frame': native_frame,
+                             'rider_actor_id': 42,
                              'time_s': index / 20, 'machine_class': 'electric_scooter',
                              'rider_blueprint_id': 'vehicle.reviewed.escooter',
                              'rider_xy_m': [index / 20, -5], 'velocity_xy_mps': [1, 0],

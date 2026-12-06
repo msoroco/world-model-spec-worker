@@ -97,6 +97,31 @@ class SavedSidewalkSource(unittest.TestCase):
                     measure(root)
                 path.write_text(original)
 
+    def test_participant_actor_ids_require_exact_integers(self):
+        scratch = Path(__file__).resolve().parents[4] / '.runtime-work'
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as temp:
+            root = Path(temp)
+            write_fixture(root)
+            path = root / 'sidewalk-actors.jsonl'
+            original = path.read_text()
+            for index, field, bad_value, error in (
+                    (0, 'rider_id', 17.0, 'participant identities'),
+                    (311, 'pedestrian_id', 19.0, 'participant identities'),
+                    (0, 'rider_id', True, 'participant identities'),
+                    (311, 'mounted_operator_id', 23.0, 'operator attachment'),
+                    (311, 'mounted_operator_parent_actor_id', 17.0,
+                     'operator attachment')):
+                rows = original.splitlines()
+                row = json.loads(rows[index])
+                row[field] = bad_value
+                rows[index] = json.dumps(row)
+                path.write_text('\n'.join(rows) + '\n')
+                with self.subTest(index=index, field=field), self.assertRaisesRegex(
+                        ValueError, error):
+                    measure(root)
+            path.write_text(original)
+
     def test_initial_stationary_frames_are_not_a_yield_pause(self):
         with tempfile.TemporaryDirectory(
                 dir=Path(__file__).resolve().parents[4] / '.runtime-work') as temp:

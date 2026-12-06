@@ -159,6 +159,37 @@ class NativeDraft(unittest.TestCase):
             save()
             self.assertTrue(measure(poses, context, frames)[
                 'mounted_operator_attachment_source_complete'])
+            for field, bad_value, error in (
+                    ('rider_actor_id', 17.0, 'rider actor identity'),
+                    ('rider_actor_id', 18, 'rider actor identity'),
+                    ('operator_actor_id', 19.0, 'operator attachment'),
+                    ('operator_parent_actor_id', 17.0, 'operator attachment')):
+                with self.subTest(actor_field=field):
+                    original = rows[311][field]
+                    rows[311][field] = bad_value
+                    save()
+                    with self.assertRaisesRegex(ValueError, error):
+                        measure(poses, context, frames)
+                    rows[311][field] = original
+            for field, bad_value, error in (
+                    ('native_frame', 1311.0, 'pose/frame map source join'),
+                    ('camera_native_frames',
+                     {**maps[311]['camera_native_frames'], 'overview': 1311.0},
+                     'four source camera frame join')):
+                with self.subTest(map_field=field):
+                    original = maps[311][field]
+                    maps[311][field] = bad_value
+                    save()
+                    with self.assertRaisesRegex(ValueError, error):
+                        measure(poses, context, frames)
+                    maps[311][field] = original
+            save()
+            source['operator_actor_id'] = 19.0
+            context.write_text(json.dumps(source) + '\n')
+            with self.assertRaisesRegex(ValueError, 'mounted operator attachment source'):
+                measure(poses, context, frames)
+            source['operator_actor_id'] = 19
+            context.write_text(json.dumps(source) + '\n')
             for frame_index, bad_frame in ((0, False), (1, True),
                                            (0, 0.0), (1, 1.0)):
                 with self.subTest(video_frame=bad_frame):
