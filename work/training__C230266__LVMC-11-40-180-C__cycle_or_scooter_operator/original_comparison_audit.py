@@ -76,7 +76,9 @@ def fixed_original_geometry(a, b):
     if not isinstance(left, list) or not isinstance(right, list) or len(left) != 600 or len(right) != 600:
         raise ValueError('Comparison original actor paths incomplete')
     maxima = {'rider_start_m': 0.0, 'pedestrian_start_m': 0.0,
-              'pedestrian_path_m': 0.0, 'rider_approach_m': 0.0}
+              'pedestrian_path_m': 0.0, 'rider_approach_m': 0.0,
+              'pedestrian_heading_deg': 0.0, 'rider_approach_heading_deg': 0.0,
+              'pedestrian_extent_m': 0.0, 'rider_extent_m': 0.0}
     for frame, (first, second) in enumerate(zip(left, right)):
         if first.get('video_frame') != frame or second.get('video_frame') != frame:
             raise ValueError('Comparison original actor frame order differs')
@@ -88,6 +90,24 @@ def fixed_original_geometry(a, b):
                     any(type(v) not in (int, float) or not math.isfinite(v) for v in x + y)):
                 raise ValueError('Comparison original actor coordinates invalid')
             distances[actor] = math.dist(x, y)
+            extents = [row.get(actor + '_bbox_extent_xyz_m') for row in (first, second)]
+            if any(not isinstance(box, list) or len(box) != 3 or
+                   any(type(value) not in (int, float) or not math.isfinite(value) or
+                       value <= 0 for value in box) for box in extents):
+                raise ValueError('Comparison original actor footprint invalid')
+            maxima[actor + '_extent_m'] = max(
+                maxima[actor + '_extent_m'], math.dist(*extents))
+            headings = [row.get(actor + '_yaw_deg') for row in (first, second)]
+            if any(type(value) not in (int, float) or not math.isfinite(value)
+                   for value in headings):
+                raise ValueError('Comparison original actor heading invalid')
+            difference = abs((headings[0] - headings[1] + 180) % 360 - 180)
+            if actor == 'pedestrian':
+                maxima['pedestrian_heading_deg'] = max(
+                    maxima['pedestrian_heading_deg'], difference)
+            elif frame < 80:
+                maxima['rider_approach_heading_deg'] = max(
+                    maxima['rider_approach_heading_deg'], difference)
         if frame == 0:
             maxima['rider_start_m'] = distances['rider']
             maxima['pedestrian_start_m'] = distances['pedestrian']
@@ -100,6 +120,10 @@ def fixed_original_geometry(a, b):
         raise ValueError('Comparison original pedestrian path differs')
     if maxima['rider_approach_m'] > 0.5:
         raise ValueError('Comparison original shared rider approach differs')
+    if maxima['pedestrian_heading_deg'] > 10 or maxima['rider_approach_heading_deg'] > 10:
+        raise ValueError('Comparison original actor heading differs')
+    if maxima['pedestrian_extent_m'] > 0.1 or maxima['rider_extent_m'] > 0.1:
+        raise ValueError('Comparison original actor footprint differs')
     return maxima
 
 
@@ -243,7 +267,10 @@ def selftest(pair, negative):
                 'review': review, 'road_sha256': 'same-road', 'map': {'lane_id': -2},
                 'actors': [{'video_frame': frame,
                             'rider_xyz_m': [float(frame), 0.0, 0.0],
-                            'pedestrian_xyz_m': [100.0, 0.0, 0.0]}
+                            'pedestrian_xyz_m': [100.0, 0.0, 0.0],
+                            'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
+                            'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],
+                            'pedestrian_bbox_extent_xyz_m': [0.3, 0.3, 0.9]}
                            for frame in range(600)],
                 'source_result_sha256': 'source', 'delivery_receipt_sha256': 'receipt'}
     a, b = item(ca, measured_a), item(cb, measured_b)

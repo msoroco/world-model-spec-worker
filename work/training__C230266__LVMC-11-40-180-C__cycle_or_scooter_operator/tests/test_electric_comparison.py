@@ -47,7 +47,10 @@ class ElectricComparisonChecks(unittest.TestCase):
                             'road_sha256': 'road', 'map': {'lane_id': -2},
                             'actors': [{'video_frame': frame,
                                         'rider_xyz_m': [float(frame), 0.0, 0.0],
-                                        'pedestrian_xyz_m': [100.0, 0.0, 0.0]}
+                                        'pedestrian_xyz_m': [100.0, 0.0, 0.0],
+                                        'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
+                                        'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],
+                                        'pedestrian_bbox_extent_xyz_m': [0.3, 0.3, 0.9]}
                                        for frame in range(600)],
                             'source_result_sha256': 'result',
                             'delivery_receipt_sha256': 'receipt',

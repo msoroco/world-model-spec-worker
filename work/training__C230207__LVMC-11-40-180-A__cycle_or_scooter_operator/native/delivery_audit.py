@@ -167,6 +167,25 @@ def check_original_road_context(road_text, context):
                 context.get('sidewalk_xy_m') ==
                 [[-60, -6.5], [60, -6.5], [60, -3.5], [-60, -3.5]],
                 'Original bicycle road, sidewalk or sign source differs')
+        sign_survey = context.get('native_sign_survey')
+        require(isinstance(sign_survey, dict) and
+                all(sign_survey.get(key) == sign.get(key) for key in
+                    ('id', 'name', 'orientation', 'type', 'subtype', 's', 't')),
+                'Original bicycle Native sign survey differs')
+        waypoints = context.get('native_sidewalk_survey')
+        require(isinstance(waypoints, list) and len(waypoints) == 3,
+                'Original bicycle Native sidewalk survey differs')
+        for waypoint, expected_x in zip(waypoints, (-40, 0, 40)):
+            xyz = waypoint.get('native_xyz_m') if isinstance(waypoint, dict) else None
+            require(isinstance(waypoint, dict) and
+                    waypoint.get('requested_x_m') == expected_x and
+                    waypoint.get('road_id') == 1 and waypoint.get('lane_id') == -2 and
+                    isinstance(xyz, list) and len(xyz) == 3 and
+                    all(type(value) in (int, float) and math.isfinite(value)
+                        for value in xyz) and
+                    abs(xyz[0] - expected_x) <= 1 and abs(xyz[1] + 5) <= 1 and
+                    inside(xyz[:2], context['sidewalk_xy_m']),
+                    'Original bicycle Native sidewalk survey differs')
     except (ET.ParseError, TypeError, AttributeError, ValueError) as error:
         raise ValueError('Original bicycle road, sidewalk or sign source differs') from error
     return {'road_id': 1, 'sidewalk_lane_id': -2, 'sidewalk_width_m': 3.0,

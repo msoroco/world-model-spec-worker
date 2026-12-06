@@ -36,7 +36,10 @@ def attempt(suffix, signal, pause):
         'road_sha256': 'road', 'map': {'lane_id': -2},
         'actors': [{'video_frame': frame,
                     'rider_xyz_m': [float(frame), 0.0, 0.0],
-                    'pedestrian_xyz_m': [100.0, 0.0, 0.0]}
+                    'pedestrian_xyz_m': [100.0, 0.0, 0.0],
+                    'rider_yaw_deg': 0.0, 'pedestrian_yaw_deg': 0.0,
+                    'rider_bbox_extent_xyz_m': [1.0, 0.4, 0.8],
+                    'pedestrian_bbox_extent_xyz_m': [0.3, 0.3, 0.9]}
                    for frame in range(600)],
         'source_result_sha256': suffix, 'delivery_receipt_sha256': suffix,
     }
@@ -110,6 +113,29 @@ class OriginalComparisonBranchTests(unittest.TestCase):
         bad['config']['pause_window_frames'] = [200, 250]
         with self.assertRaisesRegex(ValueError, 'selected probe branch'):
             compare('yield', a, bad)
+
+    def test_original_pair_rejects_changed_heading_and_footprint(self):
+        a, b = attempt('probe_a', True, True), attempt('probe_b', False, True)
+        self.assertTrue(compare('signal', a, b)['passed'])
+        changed = copy.deepcopy(b)
+        changed['actors'][100]['pedestrian_yaw_deg'] = 25.0
+        with self.assertRaisesRegex(ValueError, 'actor heading differs'):
+            compare('signal', a, changed)
+        changed = copy.deepcopy(b)
+        changed['actors'][100]['pedestrian_bbox_extent_xyz_m'][0] += 0.2
+        with self.assertRaisesRegex(ValueError, 'actor footprint differs'):
+            compare('signal', a, changed)
+        changed = copy.deepcopy(b)
+        changed['actors'][20]['rider_yaw_deg'] = 25.0
+        with self.assertRaisesRegex(ValueError, 'actor heading differs'):
+            compare('signal', a, changed)
+        changed = copy.deepcopy(b)
+        changed['actors'][20]['rider_bbox_extent_xyz_m'][0] += 0.2
+        with self.assertRaisesRegex(ValueError, 'actor footprint differs'):
+            compare('signal', a, changed)
+        wrapped = copy.deepcopy(b)
+        wrapped['actors'][20]['rider_yaw_deg'] = 359.0
+        self.assertTrue(compare('signal', a, wrapped)['passed'])
 
     def test_changed_original_actor_geometry(self):
         a, b = attempt('probe_a', True, True), attempt('probe_b', False, True)
