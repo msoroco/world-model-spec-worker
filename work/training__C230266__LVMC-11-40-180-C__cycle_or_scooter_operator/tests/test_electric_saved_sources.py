@@ -5,15 +5,41 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE / 'native'))
 from finalize import (SOURCES, required, snapshot_finalization_sources,
                       validate_electric_sources, verify_finalization_sources)
+import finalize as saved_finalizer
 
 
 class ElectricSavedSourceChecks(unittest.TestCase):
+    def test_failed_finalization_rolls_back_only_new_derived_files(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            attempt = Path(folder)
+            recorded = attempt / 'recorded-observations'
+            recorded.mkdir()
+            (recorded / 'original.jsonl').write_text('original source\n')
+            output = attempt / 'analysis.json'
+
+            def fail_after_writing(_attempt, _output):
+                saved = attempt / 'saved-observations'
+                saved.mkdir()
+                (saved / 'derived.jsonl').write_text('derived\n')
+                (attempt / 'result.json').write_text('incomplete\n')
+                output.write_text('incomplete\n')
+                raise RuntimeError('injected saved-analysis failure')
+
+            with patch.object(saved_finalizer, '_finalize_unprotected', fail_after_writing):
+                with self.assertRaisesRegex(RuntimeError, 'injected saved-analysis failure'):
+                    saved_finalizer.finalize(attempt, output)
+            self.assertEqual((recorded / 'original.jsonl').read_text(), 'original source\n')
+            self.assertFalse((attempt / 'saved-observations').exists())
+            self.assertFalse((attempt / 'result.json').exists())
+            self.assertFalse(output.exists())
+
     def test_saved_finalization_pins_both_reviewed_classes(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
             attempt = Path(folder)

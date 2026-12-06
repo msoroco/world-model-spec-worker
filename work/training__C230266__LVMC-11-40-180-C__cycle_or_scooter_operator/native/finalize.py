@@ -187,7 +187,7 @@ def observation_streams(attempt,config):
     return paths
 
 
-def finalize(attempt,output):
+def _finalize_unprotected(attempt,output):
     from worker_exchange.native_output import provenance_record,write_result
 
     attempt,output=Path(attempt).resolve(),Path(output).resolve()
@@ -278,6 +278,24 @@ def finalize(attempt,output):
     output.write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
     verify_finalization_sources(sources,(observations,attempt/'result.json',output))
     return report
+
+
+def finalize(attempt, output):
+    """Remove only new derived files if saved analysis does not finish."""
+    attempt, output = Path(attempt).resolve(), Path(output).resolve()
+    derived = (attempt/'recorded-observations', attempt/'saved-observations',
+               attempt/'result.json', output)
+    preexisting = {path: path.exists() or path.is_symlink() for path in derived}
+    try:
+        return _finalize_unprotected(attempt, output)
+    except Exception:
+        for path in derived:
+            if not preexisting[path]:
+                if path.is_dir() and not path.is_symlink():
+                    shutil.rmtree(path)
+                else:
+                    path.unlink(missing_ok=True)
+        raise
 
 
 if __name__=='__main__':
