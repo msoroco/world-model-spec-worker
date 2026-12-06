@@ -17,12 +17,21 @@ from electric_delivery_audit import (ASSIGNMENT, case_identity,
                                      check_saved_motion_continuity,
                                      check_saved_trace_join,
                                      check_saved_vertical_continuity,
-                                     review_original)
+                                     review_original, strict_json)
 from electric_runner import CAMERAS
 from geometry import SIGN_NAME, open_drive
 
 
 class ElectricDeliveryAuditTests(unittest.TestCase):
+    def test_original_electric_source_rejects_duplicate_json_fields(self):
+        self.assertEqual(strict_json('{"source":{"actor_id":12}}'),
+                         {'source': {'actor_id': 12}})
+        for raw in ('{"actor_id":12,"actor_id":12}',
+                    '{"source":{"actor_id":12,"actor_id":13}}'):
+            with self.subTest(raw=raw), self.assertRaisesRegex(
+                    ValueError, 'Duplicate original electric source field: actor_id'):
+                strict_json(raw)
+
     def test_operator_pixel_review_names_moving_footprint_boundaries(self):
         context = {'sidewalk_xy_m': [[0, 0], [10, 0], [10, 10], [0, 10]]}
         poses = [{'operator_xy_m': [5, 5] if index == 1 else [0.25, 5],

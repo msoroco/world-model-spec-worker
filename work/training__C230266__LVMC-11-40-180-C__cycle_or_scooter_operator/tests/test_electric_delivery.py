@@ -8,7 +8,9 @@ from pathlib import Path
 
 from electric_delivery_audit import (check_original_motion,
                                      check_original_sidewalk_footprints,
-                                     check_original_operator_motion, validate)
+                                     check_original_operator_motion,
+                                     snapshot_electric_sources,
+                                     verify_electric_source_snapshot, validate)
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = json.loads((ROOT / 'electric-alternative-plan.json').read_text())
@@ -193,6 +195,65 @@ class ElectricDeliverySourceTest(unittest.TestCase):
     def test_exact_source_binding(self):
         self.assertEqual(self.check()['device_class'], 'electric_bicycle')
         self.assertEqual(self.check()['blueprint_id'], 'vehicle.source.ebike')
+
+    def test_microphone_pcm_is_pinned_for_delivery_audit(self):
+        inventory_path = Path(self.config['electric_source_inventory_path'])
+        inventory = json.loads(inventory_path.read_text())
+        for asset in inventory['assets']:
+            for prefix in ('native_asset', 'legal_class', 'device_type', 'motor_power'):
+                asset[prefix + '_source'] = self.config[prefix + '_source']
+        write_json(inventory_path, inventory)
+        review_path = Path(self.config['electric_source_review_path'])
+        review = json.loads(review_path.read_text())
+        for row in review['classes']:
+            row['native_blueprint_registration'] = {
+                'source': self.config['native_asset_source']}
+        write_json(review_path, review)
+        snapshot = snapshot_electric_sources(
+            self.root, 'independent-sidewalk-review.json')
+        pcm = self.root / 'pedestrian-microphone.s16le'
+        self.assertIn(str(pcm), snapshot)
+        pcm.write_bytes(pcm.read_bytes() + b'\x00\x00')
+        with self.assertRaisesRegex(ValueError,
+                                    'Original electric source changed during delivery audit'):
+            verify_electric_source_snapshot(snapshot)
+        pcm.write_bytes(pcm.read_bytes()[:-2])
+        snapshot = snapshot_electric_sources(
+            self.root, 'independent-sidewalk-review.json')
+        alias = self.root / 'alternate-microphone.s16le'
+        alias.write_bytes(pcm.read_bytes())
+        pcm.unlink()
+        pcm.symlink_to(alias)
+        with self.assertRaisesRegex(ValueError,
+                                    'Original electric source changed during delivery audit'):
+            verify_electric_source_snapshot(snapshot)
+
+    def test_rejects_duplicate_original_electric_source_fields(self):
+        for filename, key, value in (
+                ('config.json', 'duration_s', 30),
+                ('electric-device-evidence.json', 'actor_id', 71),
+                ('rider-signal-playback.jsonl', 'native_frame', 181),
+                ('sidewalk-actors.jsonl', 'rider_id', 71)):
+            with self.subTest(filename=filename):
+                self.save()
+                path = self.root / filename
+                if filename == 'sidewalk-actors.jsonl':
+                    lines = path.read_text().splitlines()
+                    lines[90] = lines[90][:-1] + f',"{key}":{value}}}'
+                    path.write_text('\n'.join(lines) + '\n')
+                else:
+                    content = path.read_text().strip()
+                    path.write_text(content[:-1] + f',"{key}":{value}}}' + '\n')
+                if filename == 'electric-device-evidence.json':
+                    self.review['electric_device_evidence_sha256'] = hashlib.sha256(
+                        path.read_bytes()).hexdigest()
+                elif filename == 'rider-signal-playback.jsonl':
+                    self.review['rider_signal_playback_sha256'] = hashlib.sha256(
+                        path.read_bytes()).hexdigest()
+                write_json(self.root / 'independent-sidewalk-review.json', self.review)
+                with self.assertRaisesRegex(ValueError,
+                                            'Duplicate original electric source field'):
+                    self.check()
 
     def test_saved_capture_policy_rejects_shared_wrong_scope_or_camera(self):
         self.assertEqual(self.check()['device_class'], 'electric_bicycle')

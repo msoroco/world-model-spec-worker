@@ -24,6 +24,19 @@ CANDIDATES = {
 }
 
 
+def strict_json(data):
+    """Reject ambiguous fields in original electric delivery sources."""
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('Duplicate original electric source field: ' + key)
+            result[key] = value
+        return result
+
+    return json.loads(data, object_pairs_hook=unique_object)
+
+
 def check_original_sidewalk_source(context, road_text):
     """Join the measured sidewalk polygon to the sealed Native road source."""
     try:
@@ -569,7 +582,7 @@ def audit(attempt, case):
     verify_delivery_sources(snapshot)
     require(binding['machine_class'] == kind, 'Exact electric case class differs')
     paths = {name: source(root, name) for name in SOURCES}
-    context = json.loads(paths['restriction-context.json'].read_text())
+    context = strict_json(paths['restriction-context.json'].read_text())
     sidewalk_source = check_original_sidewalk_source(context, paths['road.xodr'].read_text())
     require(context.get('controlled_behavior') == behavior,
             'Original electric controlled behavior differs')
@@ -579,12 +592,12 @@ def audit(attempt, case):
             'Original electric sidewalk occupancy source absent')
     check_observed_behavior(observed, behavior)
     check_operator_association(observed, context, behavior)
-    trace = [json.loads(line) for line in paths['trace.jsonl'].read_text().splitlines()]
-    poses = [json.loads(line) for line in paths['bicycle-poses.jsonl'].read_text().splitlines()]
+    trace = [strict_json(line) for line in paths['trace.jsonl'].read_text().splitlines()]
+    poses = [strict_json(line) for line in paths['bicycle-poses.jsonl'].read_text().splitlines()]
     footprint = check_original_device_footprint(poses, context)
     operator_footprint = check_original_operator_footprint(poses, context)
     check_saved_trace_join(trace, poses)
-    config = json.loads(source(root, 'config.json').read_text())
+    config = strict_json(source(root, 'config.json').read_text())
     check_exact_source_config(config, case, kind, behavior)
     candidate_source = check_candidate_source(config, poses, behavior)
     check_saved_motion_continuity(poses)
@@ -594,24 +607,24 @@ def audit(attempt, case):
     videos = {name: decode(source(root, name + '.mkv'),
                            (1920, 1080) if name == 'overview' else (1280, 720))
               for name in VIEWS}
-    frame_rows = [json.loads(line) for line in paths['video_frames.jsonl'].read_text().splitlines()]
+    frame_rows = [strict_json(line) for line in paths['video_frames.jsonl'].read_text().splitlines()]
     camera_pixels = {name: check_camera_pixels(source(root, name + '.mkv'),
                      (1920, 1080) if name == 'overview' else (1280, 720),
                      frame_rows, name) for name in VIEWS}
     source_hashes = {name: sha(path) for name, path in paths.items()}
     video_hashes = {name + '.mkv': videos[name]['sha256'] for name in VIEWS}
     review_path = source(root, 'fremont-original-review.json')
-    review = json.loads(review_path.read_text())
+    review = strict_json(review_path.read_text())
     review_original(review, kind, behavior, binding, source_hashes, video_hashes)
     reviewed_behavior = check_reviewed_behavior_frames(review, poses, context,
                                                        footprint='device')
     reviewed_operator = check_reviewed_operator_frames(review, poses, context)
-    result = json.loads(source(root, 'result.json').read_text())
+    result = strict_json(source(root, 'result.json').read_text())
     check_reported_measurements(result, observed)
     require(result.get('case_id') == case and result.get('maneuver_completed') is True and
             result.get('physical_checks', {}).get('maneuver', {}).get('status') == 'met',
             'Original electric Native physical completion unverified')
-    seal = json.loads(source(root, 'capture-seal.json').read_text())
+    seal = strict_json(source(root, 'capture-seal.json').read_text())
     require(seal.get('provenance_kind') == 'native' and
             seal.get('diagnostic_fixture') is False,
             'Sealed original electric Native source missing')

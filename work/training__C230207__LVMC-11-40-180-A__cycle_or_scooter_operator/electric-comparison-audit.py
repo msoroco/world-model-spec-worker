@@ -38,6 +38,19 @@ def attempt_source(root, name):
     return resolved
 
 
+def strict_json(data):
+    """Reject duplicate fields in saved electric comparison sources."""
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('Duplicate electric comparison source field: ' + key)
+            result[key] = value
+        return result
+
+    return json.loads(data, object_pairs_hook=unique_object)
+
+
 def snapshot_attempt(root):
     """Pin the original bytes consumed by the electric comparison."""
     names = ('config.json', 'restriction-context.json', 'measurement-contract.json',
@@ -46,14 +59,14 @@ def snapshot_attempt(root):
     road = Path(root) / 'road.xodr'
     if road.exists():
         paths.append(attempt_source(root, 'road.xodr'))
-    provenance = json.loads(attempt_source(root, 'acquisition-provenance.json').read_text())
+    provenance = strict_json(attempt_source(root, 'acquisition-provenance.json').read_text())
     if provenance.get('diagnostic_fixture') is False:
         paths.extend(attempt_source(root, name) for name in
                      ('trace.jsonl', 'result.json', 'capture-seal.json',
                       'fremont-original-review.json'))
         paths.extend(attempt_source(root, camera['name'] + '.mkv')
                      for camera in CAMERAS)
-    config = json.loads(paths[0].read_text())
+    config = strict_json(paths[0].read_text())
     review = config.get('electric_asset_review')
     root_text = config.get('electric_asset_source_root') or os.environ.get(
         'CARLA_ELECTRIC_ASSET_SOURCE_ROOT')
@@ -90,7 +103,7 @@ def verify_attempt_snapshot(snapshot, attempt_root=None, identities=None):
 
 def snapshot_asset_identities(root):
     """Pin reviewed asset link targets as well as their saved bytes."""
-    config = json.loads(attempt_source(root, 'config.json').read_text())
+    config = strict_json(attempt_source(root, 'config.json').read_text())
     review = config.get('electric_asset_review')
     root_text = config.get('electric_asset_source_root') or os.environ.get(
         'CARLA_ELECTRIC_ASSET_SOURCE_ROOT')
@@ -131,7 +144,7 @@ def fixed_operator_approach(walk_attempt, ride_attempt):
     for root in (walk_attempt, ride_attempt):
         path = attempt_source(root, 'bicycle-poses.jsonl')
         with path.open() as rows:
-            poses = [json.loads(rows.readline()) for _ in range(80)]
+            poses = [strict_json(rows.readline()) for _ in range(80)]
         points = [pose.get('operator_xy_m') for pose in poses]
         if any(not isinstance(point, list) or len(point) != 2 or
                any(type(value) not in (int, float) or not math.isfinite(value)
@@ -173,14 +186,14 @@ def audit(walk_attempt, ride_attempt, machine_class):
     if (candidate_profile is None or
             candidate_profile != fixed_candidate_profile(ride_binding)):
         raise ValueError('Electric comparison fixed candidate source differs')
-    walk_context = json.loads(attempt_source(walk_attempt, 'restriction-context.json').read_text())
-    ride_context = json.loads(attempt_source(ride_attempt, 'restriction-context.json').read_text())
+    walk_context = strict_json(attempt_source(walk_attempt, 'restriction-context.json').read_text())
+    ride_context = strict_json(attempt_source(ride_attempt, 'restriction-context.json').read_text())
     for key in ('native_sign_survey', 'native_sidewalk_survey', 'sign_orientation',
                 'sidewalk_xy_m', 'street_name', 'west_boundary', 'east_boundary'):
         if walk_context.get(key) != ride_context.get(key):
             raise ValueError('Electric comparison fixed Native context differs: ' + key)
-    walk_config = json.loads(attempt_source(walk_attempt, 'config.json').read_text())
-    ride_config = json.loads(attempt_source(ride_attempt, 'config.json').read_text())
+    walk_config = strict_json(attempt_source(walk_attempt, 'config.json').read_text())
+    ride_config = strict_json(attempt_source(ride_attempt, 'config.json').read_text())
     for root, config, behavior in ((walk_attempt, walk_config, 'walk_cycle'),
                                    (ride_attempt, ride_config, 'mounted_sidewalk')):
         expected_id = HERE.name + '__' + machine_class + '_' + behavior
@@ -193,7 +206,7 @@ def audit(walk_attempt, ride_attempt, machine_class):
         if (config.get('rate_hz') != 20 or config.get('duration_s') != 30 or
                 config.get('cameras') != list(CAMERAS)):
             raise ValueError('Electric comparison exact authored capture plan differs')
-    provenance = [json.loads(attempt_source(root, 'acquisition-provenance.json').read_text())
+    provenance = [strict_json(attempt_source(root, 'acquisition-provenance.json').read_text())
                   for root in (walk_attempt, ride_attempt)]
     if provenance[0].get('diagnostic_fixture') != provenance[1].get('diagnostic_fixture'):
         raise ValueError('Electric comparison original and diagnostic sources mixed')

@@ -26,6 +26,9 @@ class ElectricDeliverySnapshotTests(unittest.TestCase):
                      'pedestrian-microphone.json', 'pedestrian-microphone-frames.jsonl',
                      'independent-sidewalk-review.json'):
             (self.attempt / name).write_text('{}\n')
+        (self.attempt / 'pedestrian-microphone.s16le').write_bytes(b'\x00\x00')
+        (self.attempt / 'pedestrian-microphone.json').write_text(
+            json.dumps({'pcm_path': 'pedestrian-microphone.s16le'}) + '\n')
         inventory = {'assets': []}
         review = {'classes': []}
         for kind in ('electric_bicycle', 'electric_scooter'):

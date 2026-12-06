@@ -7,10 +7,31 @@ from unittest.mock import patch
 
 import electric_delivery_audit as delivery
 
+ROOT = Path(__file__).resolve().parents[4]
+
 
 class ElectricDeliverySnapshotTests(unittest.TestCase):
+    def test_audit_rejects_duplicate_original_context_field(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as directory:
+            root = Path(directory)
+            names = (*delivery.SOURCES, 'config.json', 'result.json',
+                     'capture-seal.json', 'fremont-original-review.json',
+                     *(name + '.mkv' for name in delivery.VIEWS))
+            for name in names:
+                (root / name).write_bytes(b'original')
+            (root / 'restriction-context.json').write_text(
+                '{"controlled_behavior":"walk_cycle",'
+                '"controlled_behavior":"mounted_sidewalk"}\n')
+            case = delivery.ASSIGNMENT + '__electric_bicycle_walk_cycle'
+            with patch.object(delivery, 'snapshot_finalization_sources', return_value={}), \
+                    patch.object(delivery, 'validate_electric_recording',
+                                      return_value={'machine_class': 'electric_bicycle'}):
+                with self.assertRaisesRegex(ValueError,
+                                            'Duplicate original electric source field'):
+                    delivery.audit(root, case)
+
     def test_same_byte_replacement_after_validation_is_rejected(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as directory:
             root = Path(directory)
             names = (*delivery.SOURCES, 'config.json', 'result.json',
                      'capture-seal.json', 'fremont-original-review.json',
@@ -32,7 +53,7 @@ class ElectricDeliverySnapshotTests(unittest.TestCase):
                     delivery.audit(root, case)
 
     def test_saved_source_change_after_validation_is_rejected(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as directory:
             root = Path(directory)
             names = (*delivery.SOURCES, 'config.json', 'result.json',
                      'capture-seal.json', 'fremont-original-review.json',
@@ -52,7 +73,7 @@ class ElectricDeliverySnapshotTests(unittest.TestCase):
                     delivery.audit(root, case)
 
     def test_reviewed_source_symlink_swap_is_rejected(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as directory:
             root = Path(directory)
             first = root / 'first'
             second = root / 'second'

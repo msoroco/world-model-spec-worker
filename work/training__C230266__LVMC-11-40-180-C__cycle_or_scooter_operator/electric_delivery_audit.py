@@ -37,6 +37,19 @@ CAMERA_PLAN = [
 ]
 
 
+def strict_json(data):
+    """Reject ambiguous fields in original electric sources and reviews."""
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('Duplicate original electric source field: ' + key)
+            result[key] = value
+        return result
+
+    return json.loads(data, object_pairs_hook=unique_object)
+
+
 def check_exact_capture_plan(config, case):
     if (config.get('case_id') != case or config.get('selected_case_id') != case or
             (config.get('cell_id'), config.get('law_id'), config.get('actor')) !=
@@ -171,7 +184,7 @@ def check_original_pass(rows, measured):
 
 def original_sidewalk_bounds(attempt):
     """Bind the recorded map geometry and Native lane readback to this road."""
-    readback = json.loads(source(attempt, 'sidewalk-map-readback.json').read_text())
+    readback = strict_json(source(attempt, 'sidewalk-map-readback.json').read_text())
     if (readback.get('source_kind') != 'original_native_map_readback' or
             readback.get('road_id') != 1 or readback.get('lane_id') != -2 or
             'sidewalk' not in str(readback.get('lane_type', '')).casefold() or
@@ -299,7 +312,7 @@ def reviewed_mount_offset(config, evidence):
         if (not isinstance(path, str) or not Path(path).is_file() or
                 not isinstance(digest, str) or sha(path) != digest):
             raise ValueError('Original electric mounted operator review source missing')
-        documents[name] = json.loads(Path(path).read_text())
+        documents[name] = strict_json(Path(path).read_text())
     inventory, review = documents.values()
     if review.get('inventory_sha256') != config['electric_source_inventory_sha256']:
         raise ValueError('Original electric mounted operator review inventory differs')
@@ -430,7 +443,7 @@ def check_original_playback(attempt, actors, planned, evidence, review):
     if (review.get('rider_signal_playback_sha256') != sha(path) or
             review.get('rider_signal_playback_reviewed') is not True):
         raise ValueError('Independent original rider signal playback review missing')
-    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    rows = [strict_json(line) for line in path.read_text().splitlines()]
     if len(rows) != (1 if planned['requested_signal'] else 0):
         raise ValueError('Original rider signal playback count differs')
     if not rows:
@@ -456,7 +469,7 @@ def check_original_playback(attempt, actors, planned, evidence, review):
     if (review.get('rider_speaker_placement_reviewed') is not True or
             review.get('rider_speaker_device_sha256') != row['speaker_device_sha256']):
         raise ValueError('Independent rider speaker placement or device review differs')
-    microphone_frames = [json.loads(line) for line in source(
+    microphone_frames = [strict_json(line) for line in source(
         attempt, 'pedestrian-microphone-frames.jsonl').read_text().splitlines()]
     if len(microphone_frames) != 600:
         raise ValueError('Original rider signal playback clock source incomplete')
@@ -479,7 +492,7 @@ def check_original_playback(attempt, actors, planned, evidence, review):
 
 def check_original_microphone(attempt, result, actors):
     """Bind the saved participant to original raw PCM and its Native clock map."""
-    metadata = json.loads(source(attempt, 'pedestrian-microphone.json').read_text())
+    metadata = strict_json(source(attempt, 'pedestrian-microphone.json').read_text())
     if metadata.get('source_kind') != 'live_external_microphone' or not isinstance(
             metadata.get('pcm_path'), str):
         raise ValueError('Original electric microphone source is not live raw PCM')
@@ -490,7 +503,7 @@ def check_original_microphone(attempt, result, actors):
     if (metadata.get('pedestrian_id') != result.get('measured_values', {}).get('pedestrian_id') or
             metadata.get('pcm_encoding') not in (None, 'raw_s16le')):
         raise ValueError('Original electric microphone participant or encoding differs')
-    frames = [json.loads(line) for line in source(
+    frames = [strict_json(line) for line in source(
         attempt, 'pedestrian-microphone-frames.jsonl').read_text().splitlines()]
     if (len(frames) != len(actors) or
             any(type(row.get('pedestrian_id')) is not int or
@@ -544,13 +557,13 @@ def check_original_microphone(attempt, result, actors):
 
 def validate(attempt, case, review_name):
     attempt = Path(attempt).resolve()
-    config = json.loads(source(attempt, 'config.json').read_text())
+    config = strict_json(source(attempt, 'config.json').read_text())
     check_exact_capture_plan(config, case)
-    result = json.loads(source(attempt, 'result.json').read_text())
+    result = strict_json(source(attempt, 'result.json').read_text())
     evidence_path = source(attempt, 'electric-device-evidence.json')
-    evidence = json.loads(evidence_path.read_text())
-    review = json.loads(source(attempt, review_name).read_text())
-    plan = json.loads((HERE / 'electric-alternative-plan.json').read_text())
+    evidence = strict_json(evidence_path.read_text())
+    review = strict_json(source(attempt, review_name).read_text())
+    plan = strict_json((HERE / 'electric-alternative-plan.json').read_text())
     selected = [row for row in plan['cases'] if row['case_id'] == case]
     if len(selected) != 1 or config.get('case_id') != case or not case.startswith(PREFIX):
         raise ValueError('Exact electric case absent from pending plan')
@@ -578,7 +591,7 @@ def validate(attempt, case, review_name):
     pedestrian_id = measured.get('pedestrian_id')
     if type(pedestrian_id) is not int or pedestrian_id <= 0:
         raise ValueError('Saved electric pedestrian actor ID missing')
-    actors = [json.loads(line) for line in source(attempt, 'sidewalk-actors.jsonl').read_text().splitlines()]
+    actors = [strict_json(line) for line in source(attempt, 'sidewalk-actors.jsonl').read_text().splitlines()]
     if len(actors) != 600 or any(type(row.get('rider_id')) is not int or
             row['rider_id'] != evidence['actor_id'] or
             row.get('rider_device_blueprint') != evidence['blueprint_id'] for row in actors):
@@ -722,7 +735,13 @@ def snapshot_electric_sources(attempt, review_name):
     paths = [attempt / name for name in names]
     for name in names:
         source(attempt, name)
-    config = json.loads((attempt / 'config.json').read_bytes())
+    config = strict_json((attempt / 'config.json').read_bytes())
+    microphone = strict_json(source(attempt, 'pedestrian-microphone.json').read_bytes())
+    pcm_name = microphone.get('pcm_path')
+    if not isinstance(pcm_name, str):
+        raise ValueError('Original electric microphone PCM source missing')
+    source(attempt, pcm_name)
+    paths.append(attempt / pcm_name)
     paths.extend((HERE / 'electric-alternative-plan.json',
                   HERE / 'native/authored-road.xodr'))
     for prefix in SOURCES:
@@ -735,8 +754,8 @@ def snapshot_electric_sources(attempt, review_name):
         if not isinstance(value, str) or not Path(value).is_file():
             raise ValueError('Original electric reviewed source missing: ' + key)
         paths.append(Path(value))
-    inventory = json.loads(Path(config['electric_source_inventory_path']).read_bytes())
-    review = json.loads(Path(config['electric_source_review_path']).read_bytes())
+    inventory = strict_json(Path(config['electric_source_inventory_path']).read_bytes())
+    review = strict_json(Path(config['electric_source_review_path']).read_bytes())
     for asset in inventory.get('assets', []):
         for prefix in (*SOURCES, 'rider_mount'):
             value = asset.get(prefix + '_source') if isinstance(asset, dict) else None
@@ -763,7 +782,7 @@ def audit(args):
     snapshot = snapshot_electric_sources(args.attempt, args.review)
     binding = validate(args.attempt, args.case, args.review)
     verify_electric_source_snapshot(snapshot)
-    result = json.loads(source(Path(args.attempt).resolve(), 'result.json').read_text())
+    result = strict_json(source(Path(args.attempt).resolve(), 'result.json').read_text())
     verify_measured_values(args.attempt, result.get('measured_values'))
     proof = base_audit(args)
     try:
