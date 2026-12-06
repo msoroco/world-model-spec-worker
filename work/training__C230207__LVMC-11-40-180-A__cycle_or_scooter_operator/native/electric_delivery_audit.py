@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from delivery_audit import (VIEWS, SOURCES, check_sealed_sources, decode,
+from delivery_audit import (VIEWS, SOURCES, check_camera_pixels, check_sealed_sources, decode,
                             require, sha, source)
 from electric_finalize import validate_electric_recording
 from electric_runner import (selected_behavior_plan, selected_case_identity,
@@ -453,6 +453,10 @@ def audit(attempt, case):
     videos = {name: decode(source(root, name + '.mkv'),
                            (1920, 1080) if name == 'overview' else (1280, 720))
               for name in VIEWS}
+    frame_rows = [json.loads(line) for line in paths['video_frames.jsonl'].read_text().splitlines()]
+    camera_pixels = {name: check_camera_pixels(source(root, name + '.mkv'),
+                     (1920, 1080) if name == 'overview' else (1280, 720),
+                     frame_rows, name) for name in VIEWS}
     source_hashes = {name: sha(path) for name, path in paths.items()}
     video_hashes = {name + '.mkv': videos[name]['sha256'] for name in VIEWS}
     review_path = source(root, 'fremont-original-review.json')
@@ -471,12 +475,14 @@ def audit(attempt, case):
     return {'format': 'worker-c230207-electric-source-audit-v1',
             'case_id': case, 'passed': True, 'native_executed': True,
             'checks': ['native_source', 'all_participants', 'device_footprint', 'time_join',
-                       'full_video_decode', 'actual_pixels', 'physical_completion'],
+                       'full_video_decode', 'actual_pixels',
+                       'all_camera_pixels_bound_to_acquisition', 'physical_completion'],
             'electric_asset_binding': binding, 'source_sha256': source_hashes,
             'device_footprint': footprint, 'operator_footprint': operator_footprint,
             'sidewalk_source': sidewalk_source,
             'candidate_source': candidate_source,
-            'video_decode': videos, 'review_sha256': sha(review_path),
+            'video_decode': videos, 'camera_pixel_binding': camera_pixels,
+            'review_sha256': sha(review_path),
             'legal_verdict_claimed': False}
 
 

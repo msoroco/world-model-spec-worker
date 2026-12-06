@@ -214,8 +214,10 @@ def main():
         parser.add_argument('--' + name, required=True)
     args = parser.parse_args()
     first, second, _ = PAIRS[args.pair]
-    a = load(args.attempt_a, args.review_a, args.receipt_a, AID + '__' + first)
-    b = load(args.attempt_b, args.review_b, args.receipt_b, AID + '__' + second)
+    a = load(args.attempt_a, args.review_a, args.receipt_a, AID + '__' + first,
+             electric=True)
+    b = load(args.attempt_b, args.review_b, args.receipt_b, AID + '__' + second,
+             electric=True)
     a['delivery_receipt'] = json.loads(Path(args.receipt_a).read_text())
     b['delivery_receipt'] = json.loads(Path(args.receipt_b).read_text())
     a['review_name'] = args.review_a

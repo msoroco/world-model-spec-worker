@@ -511,6 +511,7 @@ def execute(output_dir, host, port, behavior):
                 device_extent = actor_extent_readback(bicycle, 'device')
                 device_bbox_center = device_bbox_center_readback(bicycle)
                 mapped = {}
+                camera_hashes = {}
                 for name, width, height, *_ in CAMERAS:
                     image = queues[name].get(timeout=30)
                     while image.frame < native_frame:
@@ -518,7 +519,9 @@ def execute(output_dir, host, port, behavior):
                     pixels = verify_camera_image(image, native_frame, width, height)
                     encoders[name].stdin.write(pixels)
                     mapped[name] = image.frame
-                frame_map.append(native_frame, relative_time, camera_native_frames=mapped)
+                    camera_hashes[name] = hashlib.sha256(pixels).hexdigest()
+                frame_map.append(native_frame, relative_time, camera_native_frames=mapped,
+                                 camera_bgra_sha256=camera_hashes)
                 poses.write(json.dumps({'video_frame': index, 'native_frame': native_frame,
                     'time_s': relative_time, 'native_elapsed_seconds': absolute_time,
                     'rider_xy_m': [transform.location.x, transform.location.y],

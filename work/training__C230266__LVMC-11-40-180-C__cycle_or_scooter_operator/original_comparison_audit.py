@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 import sys
 
-from delivery_audit import check_result, check_source_rows, check_review
+from delivery_audit import check_result, check_source_rows, check_review, source
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'native'))
 from measure_sidewalk import measure
@@ -26,6 +26,33 @@ def verify_measured_values(attempt, reported):
     if reported != observed:
         raise ValueError('Original comparison result measurements differ from saved sources')
     return observed
+
+
+def verify_delivery_receipt_sources(attempt, receipt, electric=False):
+    """Reject a receipt for another auditor or changed original video bytes."""
+    base_auditor = sha(ROOT / 'delivery_audit.py')
+    expected_auditor = sha(ROOT / ('electric_delivery_audit.py' if electric else
+                                   'delivery_audit.py'))
+    if (receipt.get('auditor_sha256') != expected_auditor or
+            electric and receipt.get('base_auditor_sha256') != base_auditor):
+        raise ValueError('Individual delivery audit implementation differs')
+    camera_receipts = receipt.get('camera_source_decodes')
+    views = ('overview', 'approach', 'reference_corner', 'driver_reference')
+    if not isinstance(camera_receipts, dict) or set(camera_receipts) != set(views):
+        raise ValueError('Individual delivery camera receipts incomplete')
+    camera_rows = [json.loads(line) for line in source(attempt, 'camera-frames.jsonl').read_text().splitlines()]
+    for name in views:
+        video = source(attempt, name + '.mkv')
+        item = camera_receipts[name]
+        hashes = [row.get('rgb_sha256') for row in camera_rows if row.get('camera') == name]
+        map_sha = hashlib.sha256(json.dumps(hashes, separators=(',', ':')).encode()).hexdigest()
+        if (not isinstance(item, dict) or item.get('frames') != 600 or
+                item.get('sha256') != sha(video) or item.get('frame_map_sha256') != map_sha):
+            raise ValueError('Individual delivery camera source changed: ' + name)
+    for name, key in (('raw.mkv', 'video_sha256'), ('trace.jsonl', 'trace_sha256')):
+        if receipt.get(key) != sha(source(attempt, name)):
+            raise ValueError('Individual delivery source changed: ' + name)
+    return {name: camera_receipts[name]['sha256'] for name in views}
 
 
 def fixed_original_geometry(a, b):
@@ -61,7 +88,7 @@ def fixed_original_geometry(a, b):
     return maxima
 
 
-def load(attempt, review_path, receipt_path, case):
+def load(attempt, review_path, receipt_path, case, electric=False):
     attempt = Path(attempt).resolve()
     result_path = attempt / 'result.json'
     result = json.loads(result_path.read_text())
@@ -71,6 +98,7 @@ def load(attempt, review_path, receipt_path, case):
             receipt.get('passed') is not True or receipt.get('case_id') != case or
             receipt.get('source_result_sha256') != sha(result_path)):
         raise ValueError('Missing source-bound individual delivery audit')
+    video_hashes = verify_delivery_receipt_sources(attempt, receipt, electric=electric)
     paths = {name: attempt / filename for name, filename in {
         'actors': 'sidewalk-actors.jsonl', 'cameras': 'camera-frames.jsonl',
         'video_frames': 'video_frames.jsonl',
@@ -84,6 +112,8 @@ def load(attempt, review_path, receipt_path, case):
     if not pcm.is_file() or sha(pcm) != microphone['pcm_sha256']:
         raise ValueError('Original microphone bytes changed')
     paths['pcm'] = pcm
+    for name in video_hashes:
+        paths[name + '_video'] = source(attempt, name + '.mkv')
     review = json.loads((attempt / review_path).read_text())
     check_review(review, case, paths)
     if receipt.get('human_review_sha256') != sha(attempt / review_path):
