@@ -40,7 +40,10 @@ def validate_source(output, expected_frames=600):
     metadata = json.loads(metadata_path.read_text())
     if metadata.get('source_kind') not in ('live_external_microphone','synthetic_cpu'):
         raise ValueError('Original pedestrian microphone source missing')
-    if metadata.get('sample_rate_hz') != RATE or metadata.get('channels') != CHANNELS:
+    if (type(metadata.get('sample_rate_hz')) is not int or
+            metadata['sample_rate_hz'] != RATE or
+            type(metadata.get('channels')) is not int or
+            metadata['channels'] != CHANNELS):
         raise ValueError('Pedestrian microphone format changed')
     if metadata['source_kind'] == 'live_external_microphone':
         if not isinstance(metadata.get('device'), str) or not metadata['device'].strip():

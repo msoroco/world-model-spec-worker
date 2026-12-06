@@ -404,6 +404,7 @@ class ElectricDeliveryAuditTests(unittest.TestCase):
         self.assertIsNone(check_operator_association(
             {'operator_cycle_separation_max_m': 0.7}, context, 'mounted_sidewalk'))
         for observed, source in (({'operator_cycle_separation_max_m': 2.0}, context),
+                                 ({'operator_cycle_separation_max_m': -0.1}, context),
                                  ({'operator_cycle_separation_max_m': 0.7}, {}),
                                  ({'operator_cycle_separation_max_m': float('inf')}, context)):
             with self.subTest(observed=observed, source=source), self.assertRaises(ValueError):

@@ -277,7 +277,7 @@ def review_original(review, kind, behavior, binding, source_hashes, video_hashes
 def check_operator_association(observed, context, behavior):
     """Require recorded positions to keep the operator with the device."""
     separation = observed.get('operator_cycle_separation_max_m')
-    require(type(separation) in (int, float) and math.isfinite(separation),
+    require(type(separation) in (int, float) and math.isfinite(separation) and separation >= 0,
             'Original electric operator separation source missing')
     if behavior == 'walk_cycle':
         limit = context.get('dismounted_association_max_separation_m')
