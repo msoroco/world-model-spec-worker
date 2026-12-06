@@ -53,11 +53,25 @@ def full_footprint_inside(row, polygon):
                for dy in (-extent[1], extent[1]))
 
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Duplicate saved sidewalk source field: ' + key)
+        result[key] = value
+    return result
+
+
 def measure(poses_path, context_path, frame_map_path):
-    rows = [json.loads(line) for line in Path(poses_path).read_text().splitlines()]
-    mapping = [json.loads(line) for line in Path(frame_map_path).read_text().splitlines()]
-    context = json.loads(Path(context_path).read_text())
-    if len(rows) != 600 or len(mapping) != 600 or [r['video_frame'] for r in rows] != list(range(600)):
+    rows = [json.loads(line, object_pairs_hook=_unique_json_object)
+            for line in Path(poses_path).read_text().splitlines()]
+    mapping = [json.loads(line, object_pairs_hook=_unique_json_object)
+               for line in Path(frame_map_path).read_text().splitlines()]
+    context = json.loads(Path(context_path).read_text(),
+                         object_pairs_hook=_unique_json_object)
+    if (len(rows) != 600 or len(mapping) != 600 or
+            any(type(row.get('video_frame')) is not int or
+                row['video_frame'] != i for i, row in enumerate(rows))):
         raise ValueError('missing original 600-frame source')
     if (any(type(row.get('native_frame')) is not int for row in rows) or
             not all(rows[i + 1]['native_frame'] == rows[i]['native_frame'] + 1

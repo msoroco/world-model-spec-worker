@@ -159,6 +159,28 @@ class NativeDraft(unittest.TestCase):
             save()
             self.assertTrue(measure(poses, context, frames)[
                 'mounted_operator_attachment_source_complete'])
+            for frame_index, bad_frame in ((0, False), (1, True),
+                                           (0, 0.0), (1, 1.0)):
+                with self.subTest(video_frame=bad_frame):
+                    rows[frame_index]['video_frame'] = bad_frame
+                    save()
+                    with self.assertRaisesRegex(ValueError,
+                                                'missing original 600-frame source'):
+                        measure(poses, context, frames)
+                    rows[frame_index]['video_frame'] = frame_index
+            save()
+            original_poses = poses.read_text()
+            original_frames = frames.read_text()
+            original_context = context.read_text()
+            for target, original, duplicate in (
+                    (poses, original_poses, '"native_frame":999,'),
+                    (frames, original_frames, '"time_s":999,'),
+                    (context, original_context, '"sign_id":"other",')):
+                target.write_text(original.replace('{', '{' + duplicate, 1))
+                with self.assertRaisesRegex(ValueError,
+                                            'Duplicate saved sidewalk source field'):
+                    measure(poses, context, frames)
+                target.write_text(original)
             rows[311]['native_frame'] += 1
             maps[311]['native_frame'] += 1
             maps[311]['camera_native_frames'] = {

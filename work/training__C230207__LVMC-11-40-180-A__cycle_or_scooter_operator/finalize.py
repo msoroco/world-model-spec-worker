@@ -45,7 +45,7 @@ def sidewalk_riding_observation(observed, config):
             'geographic_sidewalk_and_sign': sidewalk_and_sign(observed, config)}
 
 
-def finalize(attempt, output):
+def _finalize_unprotected(attempt, output):
     from worker_exchange.native_output import physical_result, provenance_record, write_result
 
     attempt, output = Path(attempt).resolve(), Path(output).resolve()
@@ -67,7 +67,6 @@ def finalize(attempt, output):
         raise ValueError('Exact measurement contract changed case')
     source_hashes = {name: sha(attempt / name) for name in SOURCES}
     poses = [json.loads(line) for line in required(attempt, 'bicycle-poses.jsonl').read_text().splitlines()]
-    observations = attempt / 'recorded-observations'
     observations.mkdir(exist_ok=False)
     cycle_stream = []
     context_stream = []
@@ -117,9 +116,9 @@ def finalize(attempt, output):
               'recording_description': config['recording_description'],
               'recording_evidence': [
                   {'name': 'cycle_pose', 'unit': 'structured',
-                   'reference': 'recorded-observations/cycle_pose.jsonl'},
+                   'reference': observations.name + '/cycle_pose.jsonl'},
                   {'name': 'restriction_context', 'unit': 'structured',
-                   'reference': 'recorded-observations/restriction_context.jsonl'}],
+                   'reference': observations.name + '/restriction_context.jsonl'}],
               'realized_observables': {'sidewalk_occupied_frames': {
                   'value': observed['sidewalk_occupied_frames'], 'unit': 'frames',
                   'method': 'original 20 Hz bicycle pose inside surveyed sidewalk polygon',
@@ -138,6 +137,24 @@ def finalize(attempt, output):
               'legal_verdict_claimed': False, 'physical_acceptance_claimed': False}
     output.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
     return report
+
+
+def finalize(attempt, output):
+    """Keep original observations and remove only new analysis on failure."""
+    attempt, output = Path(attempt).resolve(), Path(output).resolve()
+    derived = (attempt / 'recorded-observations', attempt / 'saved-observations',
+               attempt / 'result.json', output)
+    preexisting = {path: path.exists() or path.is_symlink() for path in derived}
+    try:
+        return _finalize_unprotected(attempt, output)
+    except Exception:
+        for path in derived:
+            if not preexisting[path]:
+                if path.is_dir() and not path.is_symlink():
+                    shutil.rmtree(path)
+                else:
+                    path.unlink(missing_ok=True)
+        raise
 
 
 if __name__ == '__main__':

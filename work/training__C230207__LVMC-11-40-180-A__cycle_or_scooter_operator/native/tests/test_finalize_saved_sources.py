@@ -33,6 +33,21 @@ class SavedSourceSnapshotTests(unittest.TestCase):
         self.assertFalse((self.attempt / 'result.json').exists())
         self.assertFalse(observations.exists())
 
+    def test_replay_source_change_preserves_original_observations(self):
+        snapshot = snapshot_saved_sources(self.attempt)
+        original = self.attempt / 'recorded-observations'
+        replay = self.attempt / 'saved-observations'
+        original.mkdir()
+        replay.mkdir()
+        (original / 'cycle_pose.jsonl').write_text('{"original":true}\n')
+        (replay / 'cycle_pose.jsonl').write_text('{"replay":true}\n')
+        (self.attempt / 'road.xodr').write_text('changed\n')
+        with self.assertRaisesRegex(ValueError, 'source changed during finalization'):
+            verify_saved_sources(snapshot, self.attempt,
+                                 self.attempt / 'analysis-report.json', replay)
+        self.assertTrue((original / 'cycle_pose.jsonl').exists())
+        self.assertFalse(replay.exists())
+
     def test_same_bytes_cross_attempt_link_rejected(self):
         source = self.attempt / 'road.xodr'
         outside = self.attempt.parent / (self.attempt.name + '-other-road')

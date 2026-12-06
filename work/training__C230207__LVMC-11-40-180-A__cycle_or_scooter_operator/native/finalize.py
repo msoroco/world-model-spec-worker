@@ -34,14 +34,15 @@ def snapshot_saved_sources(attempt):
             for path in paths}
 
 
-def verify_saved_sources(snapshot, attempt, output):
+def verify_saved_sources(snapshot, attempt, output, observations=None):
     for name, expected in snapshot.items():
         path = Path(name)
         if (not path.is_file() or str(path.resolve()) != expected['resolved'] or
                 sha(path) != expected['sha256']):
             Path(output).unlink(missing_ok=True)
             (Path(attempt) / 'result.json').unlink(missing_ok=True)
-            observations = Path(attempt) / 'recorded-observations'
+            observations = (Path(observations) if observations is not None else
+                            Path(attempt) / 'recorded-observations')
             if observations.is_dir() and not observations.is_symlink():
                 shutil.rmtree(observations)
             raise ValueError('Saved sidewalk source changed during finalization: ' + name)
@@ -71,12 +72,14 @@ def sidewalk_riding_observation(observed, config):
             'geographic_sidewalk_and_sign': sidewalk_and_sign(observed, config)}
 
 
-def finalize(attempt, output):
+def _finalize_unprotected(attempt, output):
     from worker_exchange.native_output import physical_result, provenance_record, write_result
 
     attempt, output = Path(attempt).resolve(), Path(output).resolve()
     if output.exists() or (attempt / 'result.json').exists():
         raise ValueError('Use fresh recorded-only analysis output')
+    observations = attempt / ('saved-observations' if
+        (attempt / 'recorded-observations').exists() else 'recorded-observations')
     source_snapshot = snapshot_saved_sources(attempt)
     config = json.loads(required(attempt, 'config.json').read_text())
     if (config.get('law_id'), config.get('cell_id'), config.get('actor')) != (
@@ -86,7 +89,7 @@ def finalize(attempt, output):
         required(attempt, name)
     observed = measure(attempt / 'bicycle-poses.jsonl', attempt / 'restriction-context.json',
                        attempt / 'video_frames.jsonl')
-    verify_saved_sources(source_snapshot, attempt, output)
+    verify_saved_sources(source_snapshot, attempt, output, observations)
     context = json.loads(required(attempt, 'restriction-context.json').read_text())
     if config.get('controlled_behavior') != context.get('controlled_behavior'):
         raise ValueError('Selected behavior differs from original Native source')
@@ -95,7 +98,6 @@ def finalize(attempt, output):
         raise ValueError('Exact measurement contract changed case')
     source_hashes = {name: sha(attempt / name) for name in SOURCES}
     poses = [json.loads(line) for line in required(attempt, 'bicycle-poses.jsonl').read_text().splitlines()]
-    observations = attempt / 'recorded-observations'
     observations.mkdir(exist_ok=False)
     cycle_stream = []
     context_stream = []
@@ -112,7 +114,7 @@ def finalize(attempt, output):
         json.dumps(row, separators=(',', ':')) + '\n' for row in cycle_stream))
     (observations / 'restriction_context.jsonl').write_text(''.join(
         json.dumps(row, separators=(',', ':')) + '\n' for row in context_stream))
-    verify_saved_sources(source_snapshot, attempt, output)
+    verify_saved_sources(source_snapshot, attempt, output, observations)
     methods = {'sidewalk_riding_observation': sidewalk_riding_observation}
     measurements = {}
     for requirement in contract['requirements']:
@@ -146,9 +148,9 @@ def finalize(attempt, output):
               'recording_description': config['recording_description'],
               'recording_evidence': [
                   {'name': 'cycle_pose', 'unit': 'structured',
-                   'reference': 'recorded-observations/cycle_pose.jsonl'},
+                   'reference': observations.name + '/cycle_pose.jsonl'},
                   {'name': 'restriction_context', 'unit': 'structured',
-                   'reference': 'recorded-observations/restriction_context.jsonl'}],
+                   'reference': observations.name + '/restriction_context.jsonl'}],
               'realized_observables': {'sidewalk_occupied_frames': {
                   'value': observed['sidewalk_occupied_frames'], 'unit': 'frames',
                   'method': 'original 20 Hz bicycle pose inside surveyed sidewalk polygon',
@@ -159,7 +161,7 @@ def finalize(attempt, output):
               'physical_acceptance_claimed': False, 'legal_verdict_claimed': False}
     result = physical_result(attempt, result)
     write_result(attempt, result)
-    verify_saved_sources(source_snapshot, attempt, output)
+    verify_saved_sources(source_snapshot, attempt, output, observations)
     report = {'format': 'c230207-sidewalk-source-analysis-v1', 'case_id': config['case_id'],
               'analysis_complete': True, 'measurements': measurements,
               'source_hashes': source_hashes, 'provenance': provenance,
@@ -167,8 +169,26 @@ def finalize(attempt, output):
               'realized_observables': result['realized_observables'],
               'legal_verdict_claimed': False, 'physical_acceptance_claimed': False}
     output.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
-    verify_saved_sources(source_snapshot, attempt, output)
+    verify_saved_sources(source_snapshot, attempt, output, observations)
     return report
+
+
+def finalize(attempt, output):
+    """Keep original observations and remove only new analysis on failure."""
+    attempt, output = Path(attempt).resolve(), Path(output).resolve()
+    derived = (attempt / 'recorded-observations', attempt / 'saved-observations',
+               attempt / 'result.json', output)
+    preexisting = {path: path.exists() or path.is_symlink() for path in derived}
+    try:
+        return _finalize_unprotected(attempt, output)
+    except Exception:
+        for path in derived:
+            if not preexisting[path]:
+                if path.is_dir() and not path.is_symlink():
+                    shutil.rmtree(path)
+                else:
+                    path.unlink(missing_ok=True)
+        raise
 
 
 if __name__ == '__main__':
