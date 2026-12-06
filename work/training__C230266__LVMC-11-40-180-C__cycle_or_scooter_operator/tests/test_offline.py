@@ -218,6 +218,20 @@ class SidewalkOffline(unittest.TestCase):
             self.assertEqual(validate_source(output,expected_frames=2)['frames'],2)
             frame_path = output/'pedestrian-microphone-frames.jsonl'
             original_rows = [json.loads(line) for line in frame_path.read_text().splitlines()]
+            metadata['pedestrian_id'] = -1
+            (output/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
+            with self.assertRaisesRegex(ValueError,'participant binding differs'):
+                validate_source(output,expected_frames=2)
+            metadata['pedestrian_id'] = 1
+            (output/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
+            changed = [dict(row, pedestrian_id=1) for row in original_rows]
+            changed[0]['pedestrian_id'] = True
+            frame_path.write_text(''.join(json.dumps(row)+'\n' for row in changed))
+            with self.assertRaisesRegex(ValueError,'participant binding differs'):
+                validate_source(output,expected_frames=2)
+            metadata['pedestrian_id'] = 19
+            (output/'pedestrian-microphone.json').write_text(json.dumps(metadata)+'\n')
+            frame_path.write_text(''.join(json.dumps(row)+'\n' for row in original_rows))
             for key, value in (('video_frame', True),
                                ('native_frame', 101.0),
                                ('monotonic_ns', float('nan'))):

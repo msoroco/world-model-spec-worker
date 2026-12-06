@@ -477,6 +477,13 @@ class ElectricRunnerTests(unittest.TestCase):
                 changed_bound = {'review_source_sha256': {'asset_geometry.json': replacement_hash}}
                 with self.assertRaisesRegex(ValueError, 'One reviewed electric rider mount geometry'):
                     mounted_operator_plan({'rider_mount': changed_mount}, changed_bound, root)
+        duplicate = original.replace(b'"yaw_deg":0}', b'"yaw_deg":15,"yaw_deg":0}')
+        source.write_bytes(duplicate)
+        duplicate_hash = hashlib.sha256(duplicate).hexdigest()
+        with self.assertRaisesRegex(ValueError, 'duplicate key'):
+            mounted_operator_plan(
+                {'rider_mount': {**mount, 'source_sha256': duplicate_hash}},
+                {'review_source_sha256': {'asset_geometry.json': duplicate_hash}}, root)
         source.write_bytes(original)
         for changed in ({**mount, 'source_sha256': 'b' * 64},
                         {**mount, 'locator': ''},

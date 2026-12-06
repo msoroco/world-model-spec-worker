@@ -181,8 +181,15 @@ def mounted_operator_plan(review, binding, source_root):
                     if line.startswith('rider_mount_geometry:')]
     if len(declarations) != 1:
         raise ValueError('One reviewed electric rider mount geometry declaration required')
+    def unique_members(pairs):
+        members = {}
+        for key, value in pairs:
+            if key in members:
+                raise ValueError('Reviewed electric rider mount geometry declaration invalid: duplicate key')
+            members[key] = value
+        return members
     try:
-        declared = json.loads(declarations[0])
+        declared = json.loads(declarations[0], object_pairs_hook=unique_members)
     except json.JSONDecodeError as error:
         raise ValueError('Reviewed electric rider mount geometry declaration invalid') from error
     if (not isinstance(declared, dict) or set(declared) !=

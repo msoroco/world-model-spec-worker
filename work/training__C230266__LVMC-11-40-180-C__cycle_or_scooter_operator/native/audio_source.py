@@ -43,7 +43,8 @@ def validate_source(output, expected_frames=600):
     if metadata['source_kind'] == 'live_external_microphone':
         if not isinstance(metadata.get('device'), str) or not metadata['device'].strip():
             raise ValueError('Original microphone device missing')
-        if type(metadata.get('pedestrian_id')) is not int:
+        if (type(metadata.get('pedestrian_id')) is not int or
+                metadata['pedestrian_id'] < 0):
             raise ValueError('Original microphone participant binding differs')
         if metadata.get('pcm_encoding') == 'hex_s16le_diagnostic':
             raise ValueError('Encoded microphone fixture cannot claim original capture')
@@ -71,7 +72,8 @@ def validate_source(output, expected_frames=600):
     if len(rows) != expected_frames or [r['video_frame'] for r in rows] != list(range(expected_frames)):
         raise ValueError('Original microphone frame map incomplete')
     if (metadata['source_kind'] == 'live_external_microphone' and
-            any(r.get('pedestrian_id') != metadata['pedestrian_id']
+            any(type(r.get('pedestrian_id')) is not int or
+                r['pedestrian_id'] != metadata['pedestrian_id']
                 for r in rows)):
         raise ValueError('Original microphone participant binding differs')
     if any(r['monotonic_ns'] <= 0 or r['native_frame'] <= 0 for r in rows):
