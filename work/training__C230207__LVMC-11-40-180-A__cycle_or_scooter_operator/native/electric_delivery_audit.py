@@ -11,7 +11,7 @@ from electric_finalize import validate_electric_recording
 from electric_runner import (selected_behavior_plan, selected_case_identity,
                              validate_camera_plan)
 from geometry import SIGN_NAME
-from measure import inside, measure, valid_polygon
+from measure import full_footprint_inside, inside, measure, valid_polygon
 
 
 ASSIGNMENT = 'training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator'
@@ -180,6 +180,42 @@ def check_original_operator_footprint(poses, context):
     require(paired_moving_inside > 0,
             'Original electric operator and device never moving fully on sidewalk together')
     return {'paired_moving_full_footprint_sidewalk_frames': paired_moving_inside}
+
+
+def check_reviewed_operator_frames(review, poses, context):
+    """Bind the operator's decisive moving frames to the independent pixel review."""
+    polygon = context.get('sidewalk_xy_m')
+    require(valid_polygon(polygon), 'Original electric operator sidewalk survey missing')
+    moving = []
+    footprint_moving = []
+    for index, row in enumerate(poses):
+        xy = row.get('operator_xy_m')
+        velocity = row.get('operator_velocity_xy_mps')
+        if not (isinstance(xy, list) and len(xy) == 2 and
+                all(type(value) in (int, float) and math.isfinite(value) for value in xy) and
+                isinstance(velocity, list) and len(velocity) == 2 and
+                all(type(value) in (int, float) and math.isfinite(value) for value in velocity)):
+            raise ValueError('Original electric operator motion source missing')
+        if not inside(xy, polygon) or math.hypot(*velocity) <= .25:
+            continue
+        moving.append(index)
+        footprint_row = {**row, 'rider_xy_m': xy,
+                         'rider_bbox_extent_xyz_m': row.get('operator_bbox_extent_xyz_m'),
+                         'rider_bbox_center_xyz_m': row.get('operator_bbox_center_xyz_m'),
+                         'rider_yaw_deg': row.get('operator_yaw_deg')}
+        if full_footprint_inside(footprint_row, polygon):
+            footprint_moving.append(index)
+    require(moving and footprint_moving,
+            'Original electric moving operator full footprint absent from sidewalk')
+    frames = review.get('reviewed_frames')
+    require(isinstance(frames, list) and
+            all(type(frame) is int and 0 <= frame < len(poses) for frame in frames) and
+            {moving[0], moving[-1], footprint_moving[0], footprint_moving[-1]} <= set(frames),
+            'Original electric operator moving boundary frames absent from pixel review')
+    return {'first_moving_operator_sidewalk_frame': moving[0],
+            'last_moving_operator_sidewalk_frame': moving[-1],
+            'first_full_footprint_moving_operator_frame': footprint_moving[0],
+            'last_full_footprint_moving_operator_frame': footprint_moving[-1]}
 
 
 def case_identity(case):
@@ -462,7 +498,9 @@ def audit(attempt, case):
     review_path = source(root, 'fremont-original-review.json')
     review = json.loads(review_path.read_text())
     review_original(review, kind, behavior, binding, source_hashes, video_hashes)
-    reviewed_behavior = check_reviewed_behavior_frames(review, poses, context)
+    reviewed_behavior = check_reviewed_behavior_frames(review, poses, context,
+                                                       footprint='device')
+    reviewed_operator = check_reviewed_operator_frames(review, poses, context)
     result = json.loads(source(root, 'result.json').read_text())
     check_reported_measurements(result, observed)
     require(result.get('case_id') == case and result.get('maneuver_completed') is True and
@@ -484,6 +522,7 @@ def audit(attempt, case):
             'candidate_source': candidate_source,
             'video_decode': videos, 'camera_pixel_binding': camera_pixels,
             'reviewed_behavior_frames': reviewed_behavior,
+            'reviewed_operator_frames': reviewed_operator,
             'review_sha256': sha(review_path),
             'legal_verdict_claimed': False}
 

@@ -114,6 +114,19 @@ class OriginalComparisonBranchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'selected probe branch'):
             compare('yield', a, bad)
 
+    def test_requested_yield_pause_must_be_inside_source_window(self):
+        for pair, suffix in (('signal', 'probe_a'), ('signal', 'probe_b'),
+                             ('yield', 'probe_a')):
+            for frame in (0, 199, 250, True):
+                a = attempt('probe_a', True, True)
+                b = attempt('probe_b', False, True) if pair == 'signal' else (
+                    attempt('probe_c', True, False))
+                changed = a if suffix == 'probe_a' else b
+                changed['result']['measured_values']['first_rider_pause_frame'] = frame
+                with self.subTest(pair=pair, suffix=suffix, frame=frame), self.assertRaisesRegex(
+                        ValueError, 'yield pause outside requested source window'):
+                    compare(pair, a, b)
+
     def test_original_pair_rejects_changed_heading_and_footprint(self):
         a, b = attempt('probe_a', True, True), attempt('probe_b', False, True)
         self.assertTrue(compare('signal', a, b)['passed'])

@@ -15,6 +15,7 @@ class DeliveryPhysicalBindingTests(unittest.TestCase):
             'behavior_attempted': True,
             'maneuver_completed': True,
             'measured_values': {
+                'source_kind': 'live_external_microphone',
                 'rider_id': 17, 'pedestrian_id': 19,
                 'minimum_lateral_footprint_gap_m': 0.7,
                 'first_footprint_overlap_frame': 100,
@@ -27,6 +28,11 @@ class DeliveryPhysicalBindingTests(unittest.TestCase):
                 'sidewalk_map_context', 'four_source_views')],
         }
         self.assertIsNone(check_result(result, case))
+        for source_kind in ('synthetic_cpu', None):
+            changed = copy.deepcopy(result)
+            changed['measured_values']['source_kind'] = source_kind
+            with self.assertRaisesRegex(ValueError, 'live pedestrian microphone source missing'):
+                check_result(changed, case)
         for overlap, ahead in ((None, 200), (100, None),
                                (200, 100), (100, 600)):
             changed = copy.deepcopy(result)

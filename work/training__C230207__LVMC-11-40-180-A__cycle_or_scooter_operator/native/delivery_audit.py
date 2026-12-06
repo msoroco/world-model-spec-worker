@@ -120,14 +120,22 @@ def check_camera_pixels(path, size, frame_rows, name, frames=600):
             'acquisition_hashes_sha256': hashlib.sha256(''.join(expected).encode()).hexdigest()}
 
 
-def check_reviewed_behavior_frames(review, poses, context):
+def check_reviewed_behavior_frames(review, poses, context, footprint='rider'):
     """Require visual review of center and full-footprint motion boundaries."""
+    require(footprint in ('rider', 'device'), 'Unknown original footprint source')
     moving = [index for index, row in enumerate(poses)
               if inside(row['rider_xy_m'], context['sidewalk_xy_m']) and
               math.hypot(*row['velocity_xy_mps']) > .25]
     require(moving, 'Original moving sidewalk behavior source missing')
-    footprint_moving = [index for index in moving
-                        if full_footprint_inside(poses[index], context['sidewalk_xy_m'])]
+    footprint_moving = []
+    for index in moving:
+        row = poses[index]
+        if footprint == 'device':
+            row = {**row,
+                   'rider_bbox_extent_xyz_m': row.get('device_bbox_extent_xyz_m'),
+                   'rider_bbox_center_xyz_m': row.get('device_bbox_center_xyz_m')}
+        if full_footprint_inside(row, context['sidewalk_xy_m']):
+            footprint_moving.append(index)
     require(footprint_moving, 'Original moving bicycle full footprint absent from sidewalk')
     frames = review.get('reviewed_frames')
     require(isinstance(frames, list) and

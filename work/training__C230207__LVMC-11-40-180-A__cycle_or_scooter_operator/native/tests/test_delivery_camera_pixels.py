@@ -47,6 +47,22 @@ class DeliveryCameraPixelTests(unittest.TestCase):
         self.assertEqual(receipt['first_full_footprint_moving_sidewalk_frame'], 1)
         self.assertEqual(receipt['last_full_footprint_moving_sidewalk_frame'], 1)
 
+    def test_electric_review_uses_device_footprint_readback(self):
+        context = {'sidewalk_xy_m': [[0, 0], [10, 0], [10, 10], [0, 10]]}
+        poses = [{'rider_xy_m': [5, 5] if index == 1 else [0.25, 5],
+                  'device_bbox_extent_xyz_m': [0.5, 0.5, 0.5],
+                  'device_bbox_center_xyz_m': [0, 0, 0],
+                  'rider_yaw_deg': 0,
+                  'velocity_xy_mps': [1, 0]}
+                 for index in range(3)]
+        with self.assertRaisesRegex(ValueError, 'boundary frames absent'):
+            check_reviewed_behavior_frames({'reviewed_frames': [0, 2]}, poses,
+                                           context, footprint='device')
+        receipt = check_reviewed_behavior_frames(
+            {'reviewed_frames': [0, 1, 2]}, poses, context, footprint='device')
+        self.assertEqual(receipt['first_full_footprint_moving_sidewalk_frame'], 1)
+        self.assertEqual(receipt['last_full_footprint_moving_sidewalk_frame'], 1)
+
     def test_full_video_profile_requires_ffv1(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work',
                                          prefix='c230207-codec-') as directory:

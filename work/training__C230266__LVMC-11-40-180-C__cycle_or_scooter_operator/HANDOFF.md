@@ -1,3 +1,13 @@
+## 2026-12-05 original live microphone source gate
+
+The selected bicycle original delivery audit now requires `measured_values.source_kind == live_external_microphone`. The saved source meter recomputes that value from the audio metadata and compares the full measured object with the result. This rejects a native-labeled result carrying the diagnostic `synthetic_cpu` source or no source kind. The positive and missing-original selftests pass for all three selected cases; the focused source-kind negatives pass.
+
+All 106 assignment tests, 17 Native tests, pinned CPU preflight and scoped static `--complete` pass. Exact scoped strict exits 1 at `Preparation acceptance failed: partial/missing packages remain`; C230266 stays partial. Current proof: `original-live-microphone-audit-proof.json` (SHA-256 `324cf3e9b2c9a45bcff423a13b7292855d2f427ca067d7a837d1ab8ba1204a0c`). Original reviewed electric device/class sources, electric Native captures and independent physical review remain unfinished. No original physical or legal acceptance is claimed.
+
+## 2026-12-05 original microphone pulse review frame
+
+C230266's independent original delivery audit now requires the measured microphone pulse video frame in the pixel review whenever a pulse is present, in addition to the footprint overlap and full-ahead pass frames. A missing pulse frame and an out-of-range frame are rejected; a review naming the pulse and pass frames passes. Three positive and three missing-original selftests were refreshed in the active manifest. All 106 assignment tests, 17 Native tests, pinned CPU preflight and exact scoped static check pass. Exact scoped strict exits 1 because the result remains partial. Proof and current hashes: `signal-review-boundary-proof.json` (SHA-256 `45465c3ac3dfbd2648fff2272cb8ba357939f632eef6873f7680ead3abef1e0c`). Original electric asset bindings, original capture and independent physical review remain unfinished; no physical or legal acceptance is claimed.
+
 # LVMC-11-40-180-C at C230266
 
 Actor: `cycle_or_scooter_operator`. Frozen cell: `road` / `travel` / `pedestrian`.

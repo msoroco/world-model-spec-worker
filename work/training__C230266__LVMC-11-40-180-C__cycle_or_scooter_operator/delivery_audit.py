@@ -28,6 +28,8 @@ def check_result(result, case):
     if result.get('behavior_attempted') is not True or result.get('maneuver_completed') is not True:
         raise ValueError('Original sidewalk pass incomplete')
     measured = result.get('measured_values', {})
+    if measured.get('source_kind') != 'live_external_microphone':
+        raise ValueError('Original live pedestrian microphone source missing')
     if (measured.get('rider_id') is None or measured.get('pedestrian_id') is None
             or type(measured.get('minimum_lateral_footprint_gap_m')) not in (int, float)
             or not math.isfinite(measured['minimum_lateral_footprint_gap_m'])):
@@ -209,7 +211,8 @@ def selftest(case, negative):
               'diagnostic_fixture': False, 'behavior_attempted': True,
               'maneuver_completed': True, 'physical_acceptance_claimed': False,
               'legal_verdict_claimed': False,
-              'measured_values': {'minimum_lateral_footprint_gap_m': 1.0,
+              'measured_values': {'source_kind': 'live_external_microphone',
+                                  'minimum_lateral_footprint_gap_m': 1.0,
                                   'rider_id': 17, 'pedestrian_id': 19,
                                   'first_footprint_overlap_frame': 100,
                                   'first_full_ahead_frame': 200},
@@ -221,6 +224,16 @@ def selftest(case, negative):
         check_result(sample, case)
         raise AssertionError('Synthetic sidewalk source accepted')
     check_result(sample, case)
+    for source_kind in ('synthetic_cpu', None):
+        changed = {**sample, 'measured_values': {
+            **sample['measured_values'], 'source_kind': source_kind}}
+        try:
+            check_result(changed, case)
+        except ValueError as error:
+            if 'Original live pedestrian microphone source missing' not in str(error):
+                raise
+        else:
+            raise AssertionError('Diagnostic microphone source accepted')
     for key, value in (('maneuver_completed', False),
                        ('recording_evidence', []),
                        ('measured_values', {})):

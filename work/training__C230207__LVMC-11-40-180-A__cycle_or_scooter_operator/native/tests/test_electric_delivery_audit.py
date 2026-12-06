@@ -10,6 +10,7 @@ from electric_delivery_audit import (ASSIGNMENT, case_identity,
                                      check_observed_behavior,
                                      check_original_device_footprint,
                                      check_original_operator_footprint,
+                                     check_reviewed_operator_frames,
                                      check_original_sidewalk_source,
                                      check_operator_association,
                                      check_saved_motion_continuity,
@@ -20,6 +21,22 @@ from geometry import SIGN_NAME, open_drive
 
 
 class ElectricDeliveryAuditTests(unittest.TestCase):
+    def test_operator_pixel_review_names_moving_footprint_boundaries(self):
+        context = {'sidewalk_xy_m': [[0, 0], [10, 0], [10, 10], [0, 10]]}
+        poses = [{'operator_xy_m': [5, 5] if index == 1 else [0.25, 5],
+                  'operator_velocity_xy_mps': [1, 0],
+                  'operator_bbox_extent_xyz_m': [.5, .5, .9],
+                  'operator_bbox_center_xyz_m': [0, 0, .9],
+                  'operator_yaw_deg': 0} for index in range(3)]
+        for frames in ([0, 2], [0, 1], [True, 0, 1, 2]):
+            with self.subTest(frames=frames), self.assertRaisesRegex(
+                    ValueError, 'operator moving boundary frames absent'):
+                check_reviewed_operator_frames({'reviewed_frames': frames}, poses, context)
+        receipt = check_reviewed_operator_frames(
+            {'reviewed_frames': [0, 1, 2]}, poses, context)
+        self.assertEqual(receipt['first_full_footprint_moving_operator_frame'], 1)
+        self.assertEqual(receipt['last_full_footprint_moving_operator_frame'], 1)
+
     def test_standalone_original_config_keeps_exact_case_and_capture_policy(self):
         cameras = [{'name': name, 'width': width, 'height': height}
                    for name, width, height, *_ in CAMERAS]

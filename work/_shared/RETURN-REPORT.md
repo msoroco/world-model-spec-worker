@@ -1,5 +1,15 @@
 # Full-train delivery return
 
+## 2026-12-05 electric device footprint review compatibility
+
+C230207's prior original bicycle review-boundary repair exposed an electric source mismatch: its electric runner records `device_bbox_extent_xyz_m` and `device_bbox_center_xyz_m`, while the shared audit expected `rider_bbox_*`. The shared boundary check now accepts an explicit device footprint, and `native/electric_delivery_audit.py` passes that mode. A focused regression rejects a review that names rider-center boundary frames but omits the decisive full-device-footprint frame, and accepts the correct review.
+
+Both audit source files were refreshed in all 16 unselected electric primary/fallback constructions. All 16 pass current offline and missing-review rejection; 12 saved fallback diagnostics and six walking/riding comparison pairs pass. The 102 Native tests, 12 assignment tests, pinned CPU preflight and exact scoped static check pass. Exact scoped strict exits 1 because C230207 remains partial. Proof and current manifest/source hashes: `device-footprint-review-repair-proof.json` (SHA-256 `007667b2a1bcedb1eef4e7ef4eb409347dbf25e063d91e7f06d74813b1113dc0`). No original electric asset, capture, physical acceptance or legal verdict is claimed.
+
+## 2026-12-05 original microphone pulse review frame
+
+C230266's independent original delivery audit now requires the measured microphone pulse video frame in the pixel review whenever a pulse is present, in addition to the footprint overlap and full-ahead pass frames. A missing pulse frame and an out-of-range frame are rejected; a review naming the pulse and pass frames passes. Three positive and three missing-original selftests were refreshed in the active manifest. All 106 assignment tests, 17 Native tests, pinned CPU preflight and exact scoped static check pass. Exact scoped strict exits 1 because the result remains partial. Proof and current hashes: `signal-review-boundary-proof.json` (SHA-256 `45465c3ac3dfbd2648fff2272cb8ba357939f632eef6873f7680ead3abef1e0c`). Original electric asset bindings, original capture and independent physical review remain unfinished; no physical or legal acceptance is claimed.
+
 ## 2026-12-05 original full-footprint review boundary repair
 
 C230207's independent original bicycle audit now requires pixel review at the first and last moving full-bicycle-footprint sidewalk frames as well as the rider-center motion boundaries. A regression rejects review of only center boundaries when the bicycle overhangs the sidewalk at those frames; review including the decisive full-footprint frame passes. Both case selftests and their missing-source negatives were refreshed in the active manifest. The 101 Native tests, 12 assignment tests, pinned CPU preflight and exact scoped static check pass. Exact scoped strict exits 1 because the result remains partial. Proof and current hashes: `review-footprint-boundary-proof.json` (SHA-256 `0a678da963cdae387db6800e0f0c1c9f2e581ee14e0d36fb938ff5a59b6b4007`). Original electric assets, original captures and independent physical review remain unfinished; no physical or legal acceptance is claimed.
@@ -2165,3 +2175,15 @@ Original reviewed electric bicycle and scooter asset and registry bytes, indepen
 C230266's selected meter and independent electric original-delivery audit now require actual intersection of rider and pedestrian longitudinal footprints. The new already-ahead negative rejects a false frame-zero overlap. All 12 selected constructions passed fresh offline, positive compatibility, missing-microphone negative and recorded-only saved-processing diagnostics; 106 assignment tests, 17 Native tests, 18 conditional electric saved candidates, 12 electric comparisons and pinned preflight pass. Scoped static `--complete` passes. Exact scoped strict exits 1 because C230266 remains partial. Proof: `work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/selected-overlap-interval-repair-proof.json` (SHA-256 672582cf5721ec39bd680c024af90397322196838682c90a186d04533d0bf03a). Current manifest SHA-256 80d7e500e70013c53231b0301066dfa448d2b159ccf259d7e1d6c74a27a656cd.
 
 C230207 is the other partial. Original reviewed electric device and registry bytes, class/power/mount review and original Native captures/physical review remain unfinished; 251/253 report ready. The batch-wide strict gate has never run. No original physical or legal acceptance is claimed.
+
+## 2026-12-05 C230266 live microphone original-source gate
+
+C230266's selected original delivery audit now rejects diagnostic and missing microphone source kinds and binds `live_external_microphone` to saved-meter recomputation. All three positive/negative selftest pairs, 106 assignment tests, 17 Native tests, pinned preflight and scoped static complete pass. Exact scoped strict exits 1 because C230266 remains partial. Proof: `work/training__C230266__LVMC-11-40-180-C__cycle_or_scooter_operator/original-live-microphone-audit-proof.json` (SHA-256 324cf3e9b2c9a45bcff423a13b7292855d2f427ca067d7a837d1ab8ba1204a0c); active manifest SHA-256 9ef9d08d8e2ac93788a383f52acb69b366f9d6d1c9a8e8eca35bd7c3aee20d55.
+
+C230207 is the other partial; 251/253 report ready. Original electric asset/class evidence, captures and independent review remain unfinished. Batch-wide strict has never run. No physical or legal acceptance is claimed.
+
+## 2026-12-05 C230207 electric operator frame review
+
+C230207's original electric delivery audit now binds the operator's moving sidewalk and full-footprint boundary frames to independent pixel review. All 16 conditional electric constructions and missing-review negatives, 12 saved fallback diagnostics, six comparison pairs, 103 Native tests, 12 assignment tests, pinned preflight and scoped static complete pass. Exact scoped strict exits 1 because C230207 remains partial. Proof: `work/training__C230207__LVMC-11-40-180-A__cycle_or_scooter_operator/electric-operator-frame-review-proof.json` (SHA-256 606ae3cac7a3c1737141cd981701c3508d55f4426acb96e563bd4c0da3b743f9); conditional manifest SHA-256 347b12c8e700293f74140caed24303d466ee88068380b3fb9f2ae3382a44f428.
+
+C230266 is the other partial; 251/253 report ready. Original electric assets, captures and independent review remain unfinished. Batch-wide strict has never run. No physical or legal acceptance is claimed.
