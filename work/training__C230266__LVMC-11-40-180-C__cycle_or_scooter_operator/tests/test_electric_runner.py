@@ -13,7 +13,7 @@ from unittest.mock import patch
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 sys.path.insert(0, str(PACKAGE / 'native'))
-from electric_runner import (RiderPolicy, check, execute,
+from electric_runner import (ROAD, RiderPolicy, check, execute,
                              actor_extent_readback,
                              actor_bbox_center_readback,
                              mark_tick_microphone,
@@ -25,6 +25,8 @@ from electric_runner import (RiderPolicy, check, execute,
                              verify_capture_end,
                              snapshot_capture_review_sources,
                              verify_capture_review_sources, capture_source_identity,
+                             read_reviewed_road, read_capture_config,
+                             verify_capture_config,
                              camera_specs, configure_camera_blueprint,
                              verify_camera_image,
                              verify_encoded_camera,
@@ -35,6 +37,45 @@ from audio_source import LiveMicrophone, validate_source
 
 
 class ElectricRunnerChecks(unittest.TestCase):
+    def test_capture_configuration_requires_same_file_through_attempt(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            path = Path(folder) / 'config.json'
+            path.write_text('{"device_class":"electric_bicycle"}\n')
+            config, identity = read_capture_config(path)
+            self.assertEqual(config['device_class'], 'electric_bicycle')
+            verify_capture_config(path, identity)
+            replacement = path.with_name('replacement.json')
+            replacement.write_bytes(path.read_bytes())
+            replacement.replace(path)
+            with self.assertRaisesRegex(ValueError, 'configuration changed'):
+                verify_capture_config(path, identity)
+            path.write_text('{"device_class":"electric_scooter"}\n')
+            with self.assertRaisesRegex(ValueError, 'configuration changed'):
+                verify_capture_config(path, identity)
+            with self.assertRaisesRegex(ValueError, 'identity required'):
+                verify_capture_config(None, None)
+            with patch('electric_runner.check'), patch(
+                    'electric_runner.capture_review_required'), patch(
+                    'electric_runner.snapshot_capture_review_sources', return_value={}), patch(
+                    'electric_runner.verify_capture_review_sources'):
+                with self.assertRaisesRegex(ValueError, 'identity required'):
+                    execute(config, folder, 'localhost', 2000)
+
+    def test_authored_road_read_uses_pinned_file_identity(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
+            road = Path(folder) / 'authored-road.xodr'
+            road.write_text('<OpenDRIVE/>\n')
+            with patch('electric_runner.ROAD', road):
+                identity = {str(road): capture_source_identity(road)[1]}
+                self.assertEqual(read_reviewed_road(identity), '<OpenDRIVE/>\n')
+                replacement = road.with_name('replacement.xodr')
+                replacement.write_bytes(road.read_bytes())
+                replacement.replace(road)
+                with self.assertRaisesRegex(ValueError, 'road changed'):
+                    read_reviewed_road(identity)
+                with self.assertRaisesRegex(ValueError, 'road missing'):
+                    read_reviewed_road({})
+
     def test_same_byte_source_swap_before_spawn_or_frame_one_rejected(self):
         with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work') as folder:
             source = Path(folder) / 'reviewed-asset.uasset'
@@ -110,6 +151,7 @@ class ElectricRunnerChecks(unittest.TestCase):
                          for prefix in ('native_asset', 'legal_class', 'device_type',
                                         'motor_power')}}
             snapshot = snapshot_capture_review_sources(config)
+            self.assertIn(str(ROAD), snapshot)
             verify_capture_review_sources(snapshot)
             selected_type = paths['electric_bicycle']['device_type']
             original = selected_type.read_bytes()

@@ -371,6 +371,22 @@ def capture_source_identity(path):
                   'link_identity': link_after, 'file_identity': file_after}
 
 
+def read_capture_config(path):
+    data, identity = capture_source_identity(path)
+    return json.loads(data), identity
+
+
+def verify_capture_config(path, identity):
+    if path is None or identity is None:
+        raise ValueError('Original electric capture configuration identity required')
+    try:
+        current = capture_source_identity(path)[1]
+    except (OSError, ValueError) as error:
+        raise ValueError('Original electric capture configuration changed') from error
+    if current != identity:
+        raise ValueError('Original electric capture configuration changed')
+
+
 def snapshot_capture_review_sources(config):
     """Pin identities and bytes of every reviewed source for the whole capture."""
     inventory_path = Path(config['electric_source_inventory_path'])
@@ -379,7 +395,7 @@ def snapshot_capture_review_sources(config):
     review_bytes, review_identity = capture_source_identity(review_path)
     inventory = json.loads(inventory_bytes)
     review = json.loads(review_bytes)
-    paths = [inventory_path, review_path]
+    paths = [inventory_path, review_path, ROAD]
     for prefix in ('native_asset', 'legal_class', 'device_type', 'motor_power'):
         paths.append(Path(config[prefix + '_source']))
     for asset in inventory['assets']:
@@ -403,6 +419,21 @@ def verify_capture_review_sources(snapshot):
         path = Path(name)
         if not path.is_file() or capture_source_identity(path)[1] != expected:
             raise ValueError('Original electric reviewed source changed during capture: ' + name)
+
+
+def read_reviewed_road(snapshot):
+    """Use the exact authored road file pinned by capture source preflight."""
+    path = ROAD
+    expected = snapshot.get(str(path))
+    if expected is None:
+        raise ValueError('Original authored road missing from capture source snapshot')
+    data, identity = capture_source_identity(path)
+    if identity != expected:
+        raise ValueError('Original authored road changed before Native world creation')
+    try:
+        return data.decode('utf-8')
+    except UnicodeError as error:
+        raise ValueError('Original authored road is not UTF-8') from error
 
 
 def operator_mount_plan(asset, row):
@@ -619,11 +650,12 @@ def verify_native_capture_clock(native_frame, elapsed_seconds, video_frame,
     return time_s
 
 
-def execute(config, output_dir, host, port):
+def execute(config, output_dir, host, port, config_path=None, config_identity=None):
     check(config)
     mount = capture_review_required(config)
     reviewed_sources = snapshot_capture_review_sources(config)
     verify_capture_review_sources(reviewed_sources)
+    verify_capture_config(config_path, config_identity)
     import carla
     from pipeline_capture import PipelineCapture
     from worker_exchange.native_output import FrameMap, seal_capture
@@ -654,7 +686,7 @@ def execute(config, output_dir, host, port):
     encoder_exits = {}
     changed = False
     try:
-        world = client.generate_opendrive_world(ROAD.read_text(),
+        world = client.generate_opendrive_world(read_reviewed_road(reviewed_sources),
             carla.OpendriveGenerationParameters(vertex_distance=.5,
                 max_road_length=25, wall_height=0, additional_width=0,
                 smooth_junctions=False, enable_mesh_visibility=True,
@@ -737,6 +769,7 @@ def execute(config, output_dir, host, port):
         microphone=LiveMicrophone(output,microphone_device,pedestrian.id).start()
         pre_capture_source_bound_actors(library, config, bicycle, operator,
                                         pedestrian, reviewed_sources)
+        verify_capture_config(config_path, config_identity)
         policy=RiderPolicy(config)
         capture=PipelineCapture(client,bicycle,output,config['case_id'],
                                 required_observations=[])
@@ -854,6 +887,7 @@ def execute(config, output_dir, host, port):
         verify_capture_end(library, config, mount, bicycle, operator,
                            pedestrian, index + 1, reviewed_sources)
         verify_capture_review_sources(reviewed_sources)
+        verify_capture_config(config_path, config_identity)
         capture.close(confirmed=True);capture=None
         return {'frames':600,'source_cameras':list(CAMERAS),
                 'original_audio_recorded':True,
@@ -872,7 +906,7 @@ def main():
     parser.add_argument('--host',default='127.0.0.1')
     parser.add_argument('--port',type=int,default=2000)
     args = parser.parse_args()
-    config = json.loads(args.config.read_text())
+    config, config_identity = read_capture_config(args.config)
     summary = check(config)
     policy = RiderPolicy(config)
     assert len([policy.request(i) for i in range(600)]) == 600
@@ -880,7 +914,8 @@ def main():
         print(json.dumps(summary, sort_keys=True))
     else:
         if not args.output_dir:raise SystemExit('--output-dir required')
-        print(json.dumps(execute(config,args.output_dir,args.host,args.port)))
+        print(json.dumps(execute(config,args.output_dir,args.host,args.port,
+                                 args.config,config_identity)))
 
 
 if __name__ == '__main__':

@@ -11,6 +11,7 @@ from unittest.mock import patch
 from electric_runner import (CAMERAS, behavior_plan, selected_behavior_plan, selected_case_identity,
                              check, electric_config, validate_camera_plan,
                              execute,
+                             read_capture_config, verify_capture_config,
                              electric_context, mounted_operator_plan,
                              spawn_mounted_operator, verify_spawned_operator,
                              verify_spawned_device,
@@ -30,6 +31,23 @@ class Actor:
 
 
 class ElectricRunnerTests(unittest.TestCase):
+    def test_capture_config_identity_rejects_content_and_same_byte_replacement(self):
+        root = Path(__file__).resolve().parents[4] / '.runtime-work'
+        with tempfile.TemporaryDirectory(dir=root) as folder:
+            path = Path(folder) / 'config.json'
+            path.write_text('{"machine_class":"electric_bicycle"}\n')
+            config, identity = read_capture_config(path)
+            self.assertEqual(config['machine_class'], 'electric_bicycle')
+            verify_capture_config(path, identity)
+            replacement = path.with_suffix('.replacement')
+            replacement.write_bytes(path.read_bytes())
+            replacement.replace(path)
+            with self.assertRaisesRegex(RuntimeError, 'configuration changed'):
+                verify_capture_config(path, identity)
+            path.write_text('{"machine_class":"electric_scooter"}\n')
+            with self.assertRaisesRegex(RuntimeError, 'configuration changed'):
+                verify_capture_config(path, identity)
+
     def test_original_posture_uses_native_parent_readback(self):
         bicycle = Actor(17, 'vehicle.bicycle')
         operator = Actor(18, 'walker.pedestrian.0001')

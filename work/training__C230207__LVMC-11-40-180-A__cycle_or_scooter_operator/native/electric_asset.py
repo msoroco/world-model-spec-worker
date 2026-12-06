@@ -23,6 +23,9 @@ ORDINARY_BICYCLES = frozenset({
     'vehicle.bh.crossbike', 'vehicle.diamondback.century',
     'vehicle.gazelle.omafiets',
 })
+KNOWN_NON_ELECTRIC_BLUEPRINTS = ORDINARY_BICYCLES | frozenset({
+    'vehicle.vespa.zx125',
+})
 
 
 def review_digest(review: dict) -> str:
@@ -106,8 +109,8 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path,
         raise ValueError('Exact electric device class review required')
     blueprint_id = review.get('blueprint_id')
     if (not isinstance(blueprint_id, str) or not blueprint_id.startswith('vehicle.')
-            or blueprint_id in ORDINARY_BICYCLES):
-        raise ValueError('Ordinary bicycle or unspecified electric blueprint rejected')
+            or blueprint_id in KNOWN_NON_ELECTRIC_BLUEPRINTS):
+        raise ValueError('Ordinary bicycle, gasoline scooter or unspecified electric blueprint rejected')
     reviewer, author = review.get('reviewer'), review.get('asset_author')
     if (review.get('source_kind') != 'reviewed_native_asset'
             or not isinstance(reviewer, str) or not reviewer.strip()

@@ -10,7 +10,7 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 from geometry import check as geometry_check, open_drive, SIGN_NAME
-from electric_asset import _source_identities, bind_asset, spawn_asset, validate_review_sources
+from electric_asset import _read_source_identity, _source_identities, bind_asset, spawn_asset, validate_review_sources
 
 FRAMES = 600
 RATE = 20
@@ -124,6 +124,22 @@ def electric_config(config):
     if not isinstance(source_root, str) or not Path(source_root).is_absolute():
         raise ValueError('Absolute original electric asset source root or CARLA_ELECTRIC_ASSET_SOURCE_ROOT required')
     return machine_class, review, Path(source_root)
+
+
+def read_capture_config(path):
+    """Read the exact configuration whose file identity the capture will retain."""
+    data, identity = _read_source_identity(Path(path))
+    return json.loads(data), identity
+
+
+def verify_capture_config(path, identity):
+    """Reject changed or replaced configuration before recording or sealing."""
+    try:
+        _, current = _read_source_identity(Path(path))
+    except (OSError, ValueError) as error:
+        raise RuntimeError('Original capture configuration changed') from error
+    if current != identity:
+        raise RuntimeError('Original capture configuration changed')
 
 
 def mounted_operator_plan(review, binding, source_root):
@@ -395,7 +411,8 @@ def execute(output_dir, host, port, behavior):
     output = Path(output_dir).resolve()
     if not output.is_dir() or (output / 'bicycle-poses.jsonl').exists():
         raise ValueError('new materialized original Native attempt required')
-    config = json.loads((output / 'config.json').read_text())
+    config_path = output / 'config.json'
+    config, config_identity = read_capture_config(config_path)
     validate_camera_plan(config)
     plan = selected_behavior_plan(config, behavior)
     machine_class, review, source_root = electric_config(config)
@@ -492,6 +509,7 @@ def execute(output_dir, host, port, behavior):
         verify_capture_start(blueprints, machine_class, review, source_root,
                              spawned_bound, bicycle, operator, role_name, behavior,
                              plan, capture_source_identities)
+        verify_capture_config(config_path, config_identity)
         capture = PipelineCapture(client, bicycle, output, config['case_id'],
                                   required_observations=[])
         with FrameMap(output / 'video_frames.jsonl') as frame_map, \
@@ -582,6 +600,7 @@ def execute(output_dir, host, port, behavior):
         verify_capture_end(blueprints, machine_class, review, source_root,
                            spawned_bound, bicycle, operator, role_name, behavior,
                            plan, index + 1, capture_source_identities)
+        verify_capture_config(config_path, config_identity)
         capture.close(confirmed=True)
         capture = None
         (output / 'acquisition-provenance.json').write_text(json.dumps({

@@ -271,6 +271,10 @@ class ElectricAssetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Ordinary bicycle'):
             electric_asset.bind_asset(Library(wrong['blueprint_id']),
                                       'electric_bicycle', wrong, self.root)
+        gasoline = dict(self.review, blueprint_id='vehicle.vespa.zx125')
+        with self.assertRaisesRegex(ValueError, 'gasoline scooter'):
+            electric_asset.bind_asset(Library(gasoline['blueprint_id']),
+                                      'electric_bicycle', gasoline, self.root)
         with self.assertRaisesRegex(ValueError, 'Exact electric device class'):
             electric_asset.bind_asset(Library(self.review['blueprint_id']),
                                       'electric_scooter', self.review, self.root)
