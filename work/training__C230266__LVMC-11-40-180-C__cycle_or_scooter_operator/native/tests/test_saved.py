@@ -57,6 +57,30 @@ def write_fixture(root, signal_frame=80, pause_requested=True):
 
 
 class SavedSidewalkSource(unittest.TestCase):
+    def test_detached_mounted_operator_source_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            write_fixture(temp)
+            actors = Path(temp)/'sidewalk-actors.jsonl'
+            rows = actors.read_text().splitlines()
+            changed = json.loads(rows[311])
+            changed['mounted_operator_parent_actor_id'] = 19
+            rows[311] = json.dumps(changed)
+            actors.write_text('\n'.join(rows) + '\n')
+            with self.assertRaisesRegex(ValueError, 'operator attachment source'):
+                measure(temp)
+
+    def test_distant_mounted_operator_source_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            write_fixture(temp)
+            actors = Path(temp)/'sidewalk-actors.jsonl'
+            rows = actors.read_text().splitlines()
+            changed = json.loads(rows[311])
+            changed['mounted_operator_xyz_m'] = [100.0, 100.0, 0.8]
+            rows[311] = json.dumps(changed)
+            actors.write_text('\n'.join(rows) + '\n')
+            with self.assertRaisesRegex(ValueError, 'operator position differs'):
+                measure(temp)
+
     def test_joined_time_and_camera_map_corruption_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             write_fixture(temp)

@@ -19,6 +19,7 @@ verify_mounted_operator_source = SELECTED_MEASURE.verify_mounted_operator_source
 class SidewalkOffline(unittest.TestCase):
     def test_mounted_source_requires_distinct_actor_and_parent_per_frame(self):
         rows = [{'rider_id': 17, 'pedestrian_id': 19,
+                 'rider_xyz_m': [0, -5, 1],
                  'mounted_operator_id': 23,
                  'mounted_operator_blueprint': 'walker.pedestrian.0001',
                  'mounted_operator_parent_actor_id': 17,

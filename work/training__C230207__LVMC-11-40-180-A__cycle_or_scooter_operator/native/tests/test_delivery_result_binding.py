@@ -3,11 +3,30 @@ import copy
 from pathlib import Path
 import unittest
 
-from delivery_audit import check_reported_measurements
+from delivery_audit import check_observed_behavior, check_reported_measurements
 from measure import measure
 
 
 class DeliveryResultBindingTests(unittest.TestCase):
+    def test_original_behavior_requires_complete_matching_posture_source(self):
+        mounted = {'moving_sidewalk_frames': 80,
+                   'mounted_moving_sidewalk_frames': 80,
+                   'dismounted_moving_sidewalk_frames': 0,
+                   'posture_unverified_frames': 0}
+        self.assertIsNone(check_observed_behavior(mounted, 'mounted_sidewalk'))
+        walking = dict(mounted, mounted_moving_sidewalk_frames=0,
+                       dismounted_moving_sidewalk_frames=80)
+        self.assertIsNone(check_observed_behavior(walking, 'walk_cycle'))
+        with self.assertRaisesRegex(ValueError, 'mounted behavior not observed'):
+            check_observed_behavior(walking, 'mounted_sidewalk')
+        with self.assertRaisesRegex(ValueError, 'walking behavior not observed'):
+            check_observed_behavior(mounted, 'walk_cycle')
+        for changed in (dict(mounted, posture_unverified_frames=1),
+                        dict(mounted, mounted_moving_sidewalk_frames=79),
+                        dict(mounted, moving_sidewalk_frames=0)):
+            with self.assertRaisesRegex(ValueError, 'posture source incomplete'):
+                check_observed_behavior(changed, 'mounted_sidewalk')
+
     def test_reported_original_counts_match_saved_pose_and_frame_sources(self):
         root = Path(__file__).resolve().parents[2] / 'diagnostic-source/walk_cycle'
         observed = measure(root / 'bicycle-poses.jsonl',

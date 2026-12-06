@@ -121,6 +121,11 @@ def main():
                 actor['pedestrian_blueprint_id'] = 'walker.pedestrian.0001'
                 actor['pedestrian_role_name'] = 'c230266_pedestrian_reference'
                 actor['pedestrian_parent_actor_id'] = None
+                actor['mounted_operator_id'] = 23
+                actor['mounted_operator_blueprint'] = 'walker.pedestrian.0001'
+                actor['mounted_operator_parent_actor_id'] = actor['rider_id']
+                actor['mounted_operator_attachment_verified'] = True
+                actor['mounted_operator_xyz_m'] = actor['rider_xyz_m']
             actors_path.unlink()
             actors_path.write_text(''.join(json.dumps(actor, separators=(',', ':')) + '\n'
                                            for actor in actors))

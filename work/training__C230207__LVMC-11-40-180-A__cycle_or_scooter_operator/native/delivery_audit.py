@@ -43,6 +43,25 @@ def check_reported_measurements(result, observed):
             'Original bicycle reported measurements differ from saved sources')
 
 
+def check_observed_behavior(observed, behavior):
+    total = observed.get('moving_sidewalk_frames')
+    mounted = observed.get('mounted_moving_sidewalk_frames')
+    walking = observed.get('dismounted_moving_sidewalk_frames')
+    unverified = observed.get('posture_unverified_frames')
+    require(all(type(value) is int and 0 <= value <= 600
+                for value in (total, mounted, walking, unverified)) and
+            total > 0 and mounted + walking == total and unverified == 0,
+            'Original bicycle sidewalk posture source incomplete')
+    if behavior == 'mounted_sidewalk':
+        require(mounted == total and walking == 0,
+                'Original bicycle mounted behavior not observed')
+    elif behavior == 'walk_cycle':
+        require(walking == total and mounted == 0,
+                'Original bicycle walking behavior not observed')
+    else:
+        raise ValueError('Original bicycle controlled behavior differs')
+
+
 def decode(path, size):
     probe = subprocess.run(['ffprobe', '-v', 'error', '-count_frames', '-select_streams', 'v:0',
                             '-show_entries', 'stream=nb_read_frames,width,height,r_frame_rate',
@@ -89,6 +108,7 @@ def audit(root, case, diagnostic=False):
                 'diagnostic_fixture': True, 'native_executed': False,
                 'source_join_frames': 600, 'synthetic_pixel_decode': video,
                 'physical_acceptance_claimed': False, 'legal_verdict_claimed': False}
+    check_observed_behavior(observed, behavior)
     videos = {name: decode(source(root, name + '.mkv'),
                            (1920, 1080) if name == 'overview' else (1280, 720))
               for name in VIEWS}

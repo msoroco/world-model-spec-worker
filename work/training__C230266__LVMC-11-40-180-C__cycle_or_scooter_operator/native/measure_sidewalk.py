@@ -57,6 +57,9 @@ def verify_mounted_operator_source(actors):
                 row.get('mounted_operator_attachment_verified') is not True or
                 not finite_triplet(row.get('mounted_operator_xyz_m'))):
             raise ValueError('Original mounted operator attachment source missing')
+        if (not finite_triplet(row.get('rider_xyz_m')) or
+                math.dist(row['mounted_operator_xyz_m'], row['rider_xyz_m']) > 2.5):
+            raise ValueError('Original mounted operator position differs from rider')
     return operator_id
 
 
