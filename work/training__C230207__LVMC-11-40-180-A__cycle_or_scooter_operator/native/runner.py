@@ -1,5 +1,6 @@
 """Survey-gated original Native bicycle capture for Fremont sidewalk restriction."""
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -300,15 +301,18 @@ def execute(output_dir, host, port, behavior):
                 operator_transform = operator.get_transform() if operator is not None else None
                 operator_velocity = operator.get_velocity() if operator is not None else None
                 mapped = {}
+                camera_hashes = {}
                 for name in queues:
                     image = queues[name].get(timeout=30)
                     while image.frame < native_frame:
                         image = queues[name].get(timeout=30)
                     width, height = next((c[1], c[2]) for c in CAMERAS if c[0] == name)
-                    encoders[name].stdin.write(camera_bytes(image, name, native_frame,
-                                                             width, height))
+                    raw = camera_bytes(image, name, native_frame, width, height)
+                    encoders[name].stdin.write(raw)
                     mapped[name] = image.frame
-                frame_map.append(native_frame, relative_time, camera_native_frames=mapped)
+                    camera_hashes[name] = hashlib.sha256(raw).hexdigest()
+                frame_map.append(native_frame, relative_time, camera_native_frames=mapped,
+                                 camera_bgra_sha256=camera_hashes)
                 poses.write(json.dumps({'video_frame': index, 'native_frame': native_frame,
                     'time_s': relative_time, 'native_elapsed_seconds': absolute_time,
                     'rider_xy_m': [transform.location.x, transform.location.y],

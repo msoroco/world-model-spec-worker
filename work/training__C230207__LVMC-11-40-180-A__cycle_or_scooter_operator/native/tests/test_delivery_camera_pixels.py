@@ -1,0 +1,39 @@
+"""Exercise frame-by-frame source binding with a real lossless video."""
+import hashlib
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from delivery_audit import check_camera_pixels
+
+
+ROOT = Path(__file__).resolve().parents[4]
+
+
+class DeliveryCameraPixelTests(unittest.TestCase):
+    def test_decoded_pixels_match_every_acquisition_frame(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime-work',
+                                         prefix='c230207-pixels-') as directory:
+            video = Path(directory) / 'camera.mkv'
+            original = [bytes([0, 0, 255, 255]) * 4,
+                        bytes([0, 255, 0, 255]) * 4]
+            subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error',
+                            '-f', 'rawvideo', '-pix_fmt', 'bgra', '-s', '2x2',
+                            '-r', '20', '-i', '-', '-frames:v', '2', '-c:v', 'ffv1',
+                            '-level', '1', str(video)], input=b''.join(original),
+                           check=True, timeout=30)
+            rows = [{'video_frame': i, 'camera_bgra_sha256': {
+                'overview': hashlib.sha256(frame).hexdigest()}}
+                for i, frame in enumerate(original)]
+            self.assertEqual(check_camera_pixels(video, (2, 2), rows, 'overview', 2)[
+                'checked_frames'], 2)
+            changed = [dict(row) for row in rows]
+            changed[1] = {'video_frame': 1, 'camera_bgra_sha256': {
+                'overview': '0' * 64}}
+            with self.assertRaisesRegex(ValueError, 'decoded pixels differ'):
+                check_camera_pixels(video, (2, 2), changed, 'overview', 2)
+            with self.assertRaisesRegex(ValueError, 'acquisition hash missing'):
+                check_camera_pixels(video, (2, 2), rows[:1] + [{}], 'overview', 2)
+            with self.assertRaisesRegex(ValueError, 'frame count differs'):
+                check_camera_pixels(video, (2, 2), rows[:1], 'overview', 1)

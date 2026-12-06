@@ -83,6 +83,39 @@ def decode(path, size):
             'sha256': sha(path), 'first_frame_rgb_sha256': hashlib.sha256(pixels.stdout).hexdigest()}
 
 
+def check_camera_pixels(path, size, frame_rows, name, frames=600):
+    """Bind every lossless decoded BGRA frame to its acquisition-time hash."""
+    require(len(frame_rows) == frames and frames > 0,
+            'Original camera frame map length differs')
+    expected = []
+    for index, row in enumerate(frame_rows):
+        hashes = row.get('camera_bgra_sha256', {})
+        digest = hashes.get(name) if isinstance(hashes, dict) else None
+        require(row.get('video_frame') == index and isinstance(digest, str) and
+                len(digest) == 64 and all(c in '0123456789abcdef' for c in digest),
+                'Original camera acquisition hash missing')
+        expected.append(digest)
+    process = subprocess.Popen(['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error',
+                                '-i', str(path), '-f', 'rawvideo', '-pix_fmt', 'bgra', '-'],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    frame_size = size[0] * size[1] * 4
+    try:
+        for index, digest in enumerate(expected):
+            pixels = process.stdout.read(frame_size)
+            require(len(pixels) == frame_size and hashlib.sha256(pixels).hexdigest() == digest,
+                    f'Original camera decoded pixels differ: {name} frame {index}')
+        require(process.stdout.read(1) == b'', 'Original camera decoded frame count differs')
+        require(process.wait(timeout=180) == 0, 'Original camera pixel decode failed')
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+        process.stdout.close()
+        process.stderr.close()
+    return {'camera': name, 'checked_frames': frames,
+            'acquisition_hashes_sha256': hashlib.sha256(''.join(expected).encode()).hexdigest()}
+
+
 def audit(root, case, diagnostic=False):
     require(case in (AID + '__controlled_1', AID + '__controlled_2'),
             'Wrong Fremont sidewalk delivery case')
@@ -109,9 +142,13 @@ def audit(root, case, diagnostic=False):
                 'source_join_frames': 600, 'synthetic_pixel_decode': video,
                 'physical_acceptance_claimed': False, 'legal_verdict_claimed': False}
     check_observed_behavior(observed, behavior)
+    frame_rows = [json.loads(line) for line in paths['video_frames.jsonl'].read_text().splitlines()]
     videos = {name: decode(source(root, name + '.mkv'),
                            (1920, 1080) if name == 'overview' else (1280, 720))
               for name in VIEWS}
+    camera_pixels = {name: check_camera_pixels(source(root, name + '.mkv'),
+                       (1920, 1080) if name == 'overview' else (1280, 720),
+                       frame_rows, name) for name in VIEWS}
     review_path = source(root, 'fremont-original-review.json')
     review = json.loads(review_path.read_text())
     require(review.get('original_pixel_reviewed') is True and
@@ -138,9 +175,11 @@ def audit(root, case, diagnostic=False):
     return {'format': 'worker-c230207-source-audit-v1', 'case_id': case,
             'passed': True, 'native_executed': True,
             'checks': ['native_source', 'all_participants', 'time_join',
-                       'full_video_decode', 'actual_pixels', 'physical_completion'],
+                       'full_video_decode', 'actual_pixels', 'all_camera_pixels_bound_to_acquisition',
+                       'physical_completion'],
             'source_sha256': {name: sha(path) for name, path in paths.items()},
-            'video_decode': videos, 'review_sha256': sha(review_path),
+            'video_decode': videos, 'camera_pixel_binding': camera_pixels,
+            'review_sha256': sha(review_path),
             'legal_verdict_claimed': False}
 
 
