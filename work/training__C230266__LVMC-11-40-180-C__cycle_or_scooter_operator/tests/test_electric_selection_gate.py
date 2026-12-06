@@ -183,6 +183,43 @@ class ElectricSelectionGateChecks(unittest.TestCase):
             self.assertTrue(changed_during_selection['done'])
             registry_path.write_bytes(original_registry)
             check()
+            same_bytes_a = folder / 'registry-identical-a.txt'
+            same_bytes_b = folder / 'registry-identical-b.txt'
+            same_bytes_a.write_bytes(original_registry)
+            same_bytes_b.write_bytes(original_registry)
+            registry_path.unlink()
+            registry_path.symlink_to(same_bytes_a)
+            retargeted = {'done': False}
+
+            def retarget_registry_after_read(path):
+                data = original_read_bytes(path)
+                if path == registry_path and not retargeted['done']:
+                    retargeted['done'] = True
+                    path.unlink()
+                    path.symlink_to(same_bytes_b)
+                return data
+
+            try:
+                with patch.object(Path, 'read_bytes', retarget_registry_after_read):
+                    with self.assertRaisesRegex(ValueError, 'selection source changed'):
+                        validate(inventory, review_path)
+                self.assertTrue(retargeted['done'])
+            finally:
+                registry_path.unlink()
+                registry_path.write_bytes(original_registry)
+            check()
+            registry_path.unlink()
+            registry_path.symlink_to(same_bytes_a)
+            retargeted['done'] = False
+            try:
+                with patch.object(Path, 'read_bytes', retarget_registry_after_read):
+                    with self.assertRaisesRegex(ValueError, 'changed during capture preflight'):
+                        capture_review_required(reviewed_config)
+                self.assertTrue(retargeted['done'])
+            finally:
+                registry_path.unlink()
+                registry_path.write_bytes(original_registry)
+            capture_review_required(reviewed_config)
             registry_path.write_text(json.dumps({
                 **json.loads(original_registry), 'device_class': 'electric_scooter'}))
             wrong_class_row = {**rows[0], 'native_blueprint_registration': {

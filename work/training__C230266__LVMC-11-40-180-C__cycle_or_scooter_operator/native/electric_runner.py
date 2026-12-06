@@ -240,10 +240,11 @@ def capture_review_required(config):
         path = Path(config[key + '_path'])
         if not path.is_file():
             raise ValueError('Original electric source inventory/review changed: ' + key)
+        resolved = path.resolve()
         source_bytes[key] = path.read_bytes()
         if hashlib.sha256(source_bytes[key]).hexdigest() != config[key + '_sha256']:
             raise ValueError('Original electric source inventory/review changed: ' + key)
-        checked_sources.append((path, config[key + '_sha256']))
+        checked_sources.append((path, resolved, config[key + '_sha256']))
     inventory = json.loads(source_bytes['electric_source_inventory'])
     review = json.loads(source_bytes['electric_source_review'])
     if not isinstance(inventory, dict) or not isinstance(review, dict):
@@ -299,10 +300,11 @@ def capture_review_required(config):
                     not isinstance(expected, str) or refs.get(prefix) != expected):
                 raise ValueError('Original electric review source changed: ' + prefix)
             source_path = Path(source)
+            resolved = source_path.resolve()
             class_bytes[prefix] = source_path.read_bytes()
             if hashlib.sha256(class_bytes[prefix]).hexdigest() != expected:
                 raise ValueError('Original electric review source changed: ' + prefix)
-            checked_sources.append((source_path, expected))
+            checked_sources.append((source_path, resolved, expected))
         for prefix in ('legal_class', 'device_type', 'motor_power'):
             finding = findings.get(prefix)
             if (not isinstance(finding, dict) or
@@ -319,10 +321,12 @@ def capture_review_required(config):
                 not isinstance(registration.get('sha256'), str)):
             raise ValueError('Original electric Native registration source missing')
         registration_path = Path(registration['source'])
+        registration_resolved = registration_path.resolve()
         registration_bytes = registration_path.read_bytes()
         if hashlib.sha256(registration_bytes).hexdigest() != registration['sha256']:
             raise ValueError('Original electric Native registration source missing')
-        checked_sources.append((registration_path, registration['sha256']))
+        checked_sources.append((registration_path, registration_resolved,
+                                registration['sha256']))
         declaration = json.loads(registration_bytes)
         if (not isinstance(declaration, dict) or
                 declaration.get('format') != 'c230266-native-blueprint-registration-v1' or
@@ -332,12 +336,16 @@ def capture_review_required(config):
                 declaration.get('blueprint_id') != asset['blueprint_id'] or
                 declaration.get('native_asset_sha256') != asset['native_asset_sha256']):
             raise ValueError('Original electric Native registration declaration differs')
+        mount_source = Path(asset.get('rider_mount_source', ''))
+        mount_resolved = mount_source.resolve()
         mount = operator_mount_plan(asset, row)
-        checked_sources.append((Path(mount['source_path']), mount['source_sha256']))
+        checked_sources.append((Path(mount['source_path']), mount_resolved,
+                                mount['source_sha256']))
         if kind == config['device_class']:
             selected_mount = mount
-    for path, expected in checked_sources:
-        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+    for path, resolved, expected in checked_sources:
+        if (not path.is_file() or path.resolve() != resolved or
+                hashlib.sha256(path.read_bytes()).hexdigest() != expected):
             raise ValueError('Original electric source changed during capture preflight')
     return selected_mount
 

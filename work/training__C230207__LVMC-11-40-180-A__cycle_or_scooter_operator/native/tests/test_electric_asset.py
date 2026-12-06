@@ -392,6 +392,46 @@ class ElectricAssetTests(unittest.TestCase):
         self.assertFalse(report['live_blueprints_verified'])
         self.assertFalse(report['review_authenticity_verified'])
         self.assertFalse(report['physical_acceptance_claimed'])
+        bicycle_copy = self.root / 'bicycle-identical.json'
+        bicycle_copy.write_bytes(bicycle_path.read_bytes())
+        bicycle_link = self.root / 'bicycle-link.json'
+        bicycle_link.symlink_to(bicycle_path)
+        linked_paths = {**paths, 'electric_bicycle': bicycle_link}
+        self.assertTrue(preflight(linked_paths, self.root)['source_material_validated'])
+        original_validate = source_preflight.validate_review_sources
+
+        def replace_review_link(kind, review, root):
+            binding = original_validate(kind, review, root)
+            if kind == 'electric_bicycle':
+                bicycle_link.unlink()
+                bicycle_link.symlink_to(bicycle_copy)
+            return binding
+
+        with patch.object(source_preflight, 'validate_review_sources', replace_review_link):
+            with self.assertRaisesRegex(ValueError, 'review changed during both-class preflight'):
+                preflight(linked_paths, self.root)
+        source_link = self.root / 'review.txt'
+        source_bytes = source_link.read_bytes()
+        source_primary = self.root / 'review-primary.txt'
+        source_copy = self.root / 'review-identical.txt'
+        source_link.rename(source_primary)
+        source_copy.write_bytes(source_bytes)
+        source_link.symlink_to(source_primary)
+        self.assertTrue(preflight(paths, self.root)['source_material_validated'])
+        original_mount = source_preflight.mounted_operator_plan
+
+        def replace_source_link(review, binding, root):
+            mount = original_mount(review, binding, root)
+            if review['machine_class'] == 'electric_bicycle':
+                source_link.unlink()
+                source_link.symlink_to(source_copy)
+            return mount
+
+        with patch.object(source_preflight, 'mounted_operator_plan', replace_source_link):
+            with self.assertRaisesRegex(ValueError, 'source changed during both-class preflight'):
+                preflight(paths, self.root)
+        source_link.unlink()
+        source_link.write_bytes(source_bytes)
         original_read_bytes = Path.read_bytes
         changed_review = {'done': False}
 

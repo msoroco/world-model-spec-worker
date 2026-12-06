@@ -65,17 +65,26 @@ def registration_binding(path, expected_sha256, device_class, blueprint_id,
 
 def validate(inventory_path, review_path):
     inventory_path, review_path = Path(inventory_path), Path(review_path)
+    inventory_resolved = inventory_path.resolve()
     inventory_bytes = inventory_path.read_bytes()
     inventory_sha256 = hashlib.sha256(inventory_bytes).hexdigest()
     inventory = json.loads(inventory_bytes)
     preflight = audit(inventory_path)
     require(preflight['ready_for_exact_electric_cases'],
             'Two distinct source-bound electric asset entries required')
+    review_resolved = review_path.resolve()
     review_bytes = review_path.read_bytes()
     review_sha256 = hashlib.sha256(review_bytes).hexdigest()
     review = json.loads(review_bytes)
-    source_snapshot = {inventory_path: inventory_sha256,
-                       review_path: review_sha256}
+    source_snapshot = {inventory_path: (inventory_resolved, inventory_sha256),
+                       review_path: (review_resolved, review_sha256)}
+
+    def pin_source(path, expected):
+        path = Path(path)
+        identity = (path.resolve(), expected)
+        require(path not in source_snapshot or source_snapshot[path] == identity,
+                'Original electric selection source identity differs')
+        source_snapshot[path] = identity
     require(review.get('format') == 'c230266-original-electric-source-review-v1',
             'Original electric source review format missing')
     require(review.get('assignment_id') == HERE.name,
@@ -120,10 +129,11 @@ def validate(inventory_path, review_path):
             source = asset.get(prefix + '_source')
             expected = asset.get(prefix + '_sha256')
             require(isinstance(source, str) and Path(source).is_file() and
-                    isinstance(expected, str) and refs.get(prefix) == expected and
-                    sha(source) == expected,
+                    isinstance(expected, str) and refs.get(prefix) == expected,
                     'Original electric review source changed: ' + prefix)
-            source_snapshot[Path(source)] = expected
+            pin_source(source, expected)
+            require(sha(source) == expected,
+                    'Original electric review source changed: ' + prefix)
         for prefix in ('legal_class', 'device_type', 'motor_power'):
             finding = findings.get(prefix)
             require(isinstance(finding, dict) and
@@ -154,12 +164,12 @@ def validate(inventory_path, review_path):
                 isinstance(registration.get('sha256'), str) and
                 registration.get('blueprint_id') == asset['blueprint_id'],
                 'Original Native blueprint registration source missing: ' + device_class)
+        pin_source(source, registration['sha256'])
         registration_binding(source, registration['sha256'], device_class,
                              asset['blueprint_id'],
                              asset['native_asset_sha256'])
-        source_snapshot[Path(source)] = registration['sha256']
-    require(all(path.is_file() and sha(path) == expected
-                for path, expected in source_snapshot.items()),
+    require(all(path.is_file() and path.resolve() == resolved and sha(path) == expected
+                for path, (resolved, expected) in source_snapshot.items()),
             'Original electric selection source changed during validation')
     return {'format': 'c230266-electric-selection-gate-v1',
             'assignment_id': HERE.name,
