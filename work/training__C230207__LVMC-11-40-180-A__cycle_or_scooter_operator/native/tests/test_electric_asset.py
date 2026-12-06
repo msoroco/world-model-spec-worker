@@ -225,6 +225,23 @@ class ElectricAssetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'registration required'):
             electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
 
+    def test_duplicate_registry_fields_are_rejected_even_with_matching_hash(self):
+        registration_ref = self.review['native_blueprint_registration']
+        source = self.root / registration_ref['path']
+        original = source.read_text().strip()
+        for field, value in (('blueprint_id', '"vehicle.reviewed.ebike"'),
+                             ('fixture_only', 'false'),
+                             ('machine_class', '"electric_bicycle"')):
+            with self.subTest(field=field):
+                source.write_text(original[:-1] + ',"' + field + '":' + value + '}\n')
+                changed_ref = {**registration_ref,
+                               'sha256': hashlib.sha256(source.read_bytes()).hexdigest()}
+                changed = {**self.review,
+                           'source_refs': [*self.review['source_refs'][:-1], changed_ref],
+                           'native_blueprint_registration': changed_ref}
+                with self.assertRaisesRegex(ValueError, 'Duplicate Native blueprint'):
+                    electric_asset.validate_review_sources('electric_bicycle', changed, self.root)
+
     def test_power_and_geometry_findings_must_occur_in_hashed_review_source(self):
         for field in ('power_source_evidence', 'device_geometry_evidence'):
             changed = dict(self.review)

@@ -35,6 +35,15 @@ def review_digest(review: dict) -> str:
                           .encode('utf-8')).hexdigest()
 
 
+def _unique_json_object(pairs):
+    declaration = {}
+    for key, value in pairs:
+        if key in declaration:
+            raise ValueError('Duplicate Native blueprint registration field: ' + key)
+        declaration[key] = value
+    return declaration
+
+
 def _read_source_identity(path: Path):
     path = path.parent.resolve() / path.name
     before_link, before = path.lstat(), path.stat()
@@ -164,7 +173,8 @@ def validate_review_sources(machine_class: str, review: dict, source_root: Path,
             bound.get(registry_ref['path']) != registry_ref.get('sha256')):
         raise ValueError('Source-bound Native blueprint registration required')
     try:
-        registry = json.loads(source_bytes[registry_ref['path']].decode('utf-8'))
+        registry = json.loads(source_bytes[registry_ref['path']].decode('utf-8'),
+                              object_pairs_hook=_unique_json_object)
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ValueError('Native blueprint registration declaration unreadable') from error
     if (not isinstance(registry, dict) or

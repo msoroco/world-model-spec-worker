@@ -15,6 +15,15 @@ CHANNELS = 1
 BYTES_PER_SAMPLE = 2
 
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Duplicate microphone source field: ' + key)
+        result[key] = value
+    return result
+
+
 def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -37,7 +46,7 @@ def validate_source(output, expected_frames=600):
     metadata_path=output/'pedestrian-microphone.json'
     if not metadata_path.is_file() or metadata_path.is_symlink():
         raise ValueError('Original pedestrian microphone source missing')
-    metadata = json.loads(metadata_path.read_text())
+    metadata = json.loads(metadata_path.read_text(), object_pairs_hook=_unique_json_object)
     if metadata.get('source_kind') not in ('live_external_microphone','synthetic_cpu'):
         raise ValueError('Original pedestrian microphone source missing')
     if (type(metadata.get('sample_rate_hz')) is not int or
@@ -72,7 +81,8 @@ def validate_source(output, expected_frames=600):
     frames_path = output / 'pedestrian-microphone-frames.jsonl'
     if not frames_path.is_file() or frames_path.is_symlink():
         raise ValueError('Original pedestrian microphone frame map missing')
-    rows = [json.loads(line) for line in frames_path.read_text().splitlines()]
+    rows = [json.loads(line, object_pairs_hook=_unique_json_object)
+            for line in frames_path.read_text().splitlines()]
     if (type(metadata.get('start_monotonic_ns')) is not int or
             type(metadata.get('first_chunk_monotonic_ns')) is not int or
             metadata['start_monotonic_ns'] <= 0 or
