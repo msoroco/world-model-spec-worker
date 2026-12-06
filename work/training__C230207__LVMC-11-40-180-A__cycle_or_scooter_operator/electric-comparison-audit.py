@@ -70,10 +70,12 @@ def snapshot_attempt(root):
     return {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
 
 
-def verify_attempt_snapshot(snapshot):
+def verify_attempt_snapshot(snapshot, attempt_root=None):
+    attempt_root = Path(attempt_root).resolve() if attempt_root is not None else None
     for name, expected in snapshot.items():
         path = Path(name)
-        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+        if (attempt_root is not None and path.parent == attempt_root and path.is_symlink()) or \
+                not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError('Electric comparison saved source changed during audit: ' + name)
 
 
@@ -205,8 +207,8 @@ def audit(walk_attempt, ride_attempt, machine_class):
      operator_lateral_drift) = fixed_operator_approach(
         walk_attempt, ride_attempt)
     ordinary = ordinary_pre_audit()(sources(walk_attempt), sources(ride_attempt))
-    for snapshot in input_snapshots:
-        verify_attempt_snapshot(snapshot)
+    for attempt, snapshot in zip((walk_attempt, ride_attempt), input_snapshots):
+        verify_attempt_snapshot(snapshot, attempt)
     for identities in asset_identities:
         verify_asset_identities(identities)
     return {**ordinary, 'format': 'worker-electric-comparison-source-preaudit-v1',
@@ -277,8 +279,9 @@ def audit_reviewed(walk_attempt, ride_attempt, machine_class):
     if (fixed_candidate_profile(receipts[0]) != comparison['fixed_candidate_source'] or
             fixed_candidate_profile(receipts[1]) != comparison['fixed_candidate_source']):
         raise ValueError('Reviewed electric comparison fixed candidate differs')
-    for snapshot in comparison['input_source_sha256']:
-        verify_attempt_snapshot(snapshot)
+    for attempt, snapshot in zip((walk_attempt, ride_attempt),
+                                 comparison['input_source_sha256']):
+        verify_attempt_snapshot(snapshot, attempt)
     for identities in comparison.get('input_asset_source_identity', []):
         verify_asset_identities(identities)
     return {'format': 'worker-c230207-reviewed-electric-comparison-v1',

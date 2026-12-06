@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 import sys
 
-from delivery_audit import check_result, check_source_rows, check_review, source
+from delivery_audit import check_result, check_source_rows, check_review, source as delivery_source
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'native'))
 from measure_sidewalk import measure
@@ -48,15 +48,36 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def source(root, name):
+    """Require each compared saved input to be a local regular path."""
+    if (Path(root) / name).is_symlink():
+        raise ValueError('Original comparison saved source link differs: ' + name)
+    return delivery_source(root, name)
+
+
 def source_snapshot(paths):
     """Pin bytes read by the original meter and comparison audit."""
     return {str(path): sha(path) for path in paths}
+
+
+def source_identity_snapshot(paths):
+    """Pin source targets and file identities through comparison."""
+    return {str(path): {'resolved': str(Path(path).resolve()),
+                        'device': Path(path).stat().st_dev,
+                        'inode': Path(path).stat().st_ino}
+            for path in paths}
 
 
 def verify_source_snapshot(item):
     for name, expected in item.get('source_snapshot', {}).items():
         if sha(name) != expected:
             raise ValueError('Original comparison saved source changed during audit: ' + name)
+    for name, expected in item.get('source_identity_snapshot', {}).items():
+        path = Path(name)
+        if (not path.is_file() or str(path.resolve()) != expected['resolved'] or
+                path.stat().st_dev != expected['device'] or
+                path.stat().st_ino != expected['inode']):
+            raise ValueError('Original comparison saved source identity changed during audit: ' + name)
 
 
 def selected_candidate_source(config, construction_sha256=None):
@@ -317,6 +338,7 @@ def load(attempt, review_path, receipt_path, case, electric=False):
         stable_paths.extend((source(attempt, 'construction.json'),
                              source(attempt, 'capture-seal.json')))
     snapshot = source_snapshot(stable_paths)
+    identities = source_identity_snapshot(stable_paths)
     actors = rows(paths['actors'])
     check_source_rows(actors, rows(paths['cameras']), rows(paths['video_frames']),
                       rows(paths['microphone_frames']))
@@ -327,6 +349,7 @@ def load(attempt, review_path, receipt_path, case, electric=False):
             'source_result_sha256': sha(result_path),
             'delivery_receipt_sha256': sha(receipt_path),
             'source_snapshot': snapshot,
+            'source_identity_snapshot': identities,
             **({} if selected is None else {'selected_candidate_options': (selected,)})}
     verify_source_snapshot(item)
     return item

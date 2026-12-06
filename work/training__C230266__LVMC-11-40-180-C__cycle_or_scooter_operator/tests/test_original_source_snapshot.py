@@ -10,6 +10,30 @@ import original_comparison_audit as audit
 
 
 class OriginalSourceSnapshotTests(unittest.TestCase):
+    def test_same_byte_saved_source_replacement_is_rejected(self):
+        with tempfile.TemporaryDirectory(dir=audit.ROOT.parents[1] / '.runtime-work',
+                                         prefix='c230266-source-identity-') as directory:
+            source = Path(directory) / 'saved-actors.jsonl'
+            replacement = Path(directory) / 'replacement.jsonl'
+            source.write_bytes(b'same saved bytes')
+            replacement.write_bytes(source.read_bytes())
+            item = {'source_snapshot': audit.source_snapshot((source,)),
+                    'source_identity_snapshot': audit.source_identity_snapshot((source,))}
+            audit.verify_source_snapshot(item)
+            replacement.replace(source)
+            self.assertEqual(audit.sha(source), item['source_snapshot'][str(source)])
+            with self.assertRaisesRegex(ValueError, 'saved source identity changed during audit'):
+                audit.verify_source_snapshot(item)
+
+    def test_linked_saved_source_is_rejected_at_entry(self):
+        with tempfile.TemporaryDirectory(dir=audit.ROOT.parents[1] / '.runtime-work',
+                                         prefix='c230266-source-link-') as directory:
+            root = Path(directory)
+            (root / 'target.jsonl').write_text('same saved bytes\n')
+            (root / 'saved-actors.jsonl').symlink_to('target.jsonl')
+            with self.assertRaisesRegex(ValueError, 'saved source link differs'):
+                audit.source(root, 'saved-actors.jsonl')
+
     def run_pair_with_source(self, change):
         with tempfile.TemporaryDirectory(dir=audit.ROOT.parents[1] / '.runtime-work',
                                          prefix='c230266-source-snapshot-') as directory:

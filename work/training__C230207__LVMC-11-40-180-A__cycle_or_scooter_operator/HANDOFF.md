@@ -1,3 +1,9 @@
+## 2026-12-06 C230207 saved comparison attempt locality recheck
+
+The electric comparison now rechecks each saved attempt source path for a symlink after the source preaudit and after both independent delivery reviews. Initial `attempt_source` rejected saved symlinks, but the final hash-only snapshot verification could accept a later same-byte symlink swap while the old source remained unchanged. A source-shaped regression rejects the link swap directly and during reviewed delivery.
+
+All 116 Native tests, 12 owner tests, two synthetic electric class comparisons, six synthetic fallback comparison pairs, pinned CPU preflight, and scoped `--complete` passed. Exact scoped `--complete --require-delivery-ready` exited 1 at `Preparation acceptance failed: partial/missing packages remain`; status stays partial. Proof: `comparison-attempt-link-proof.json` SHA-256 `e9c4cc2848f0685f69f7bf38901ed7b282a1eb44eb95ef6dba0a5f767b6e8416`. Original independently reviewed electric bicycle and scooter assets, eligible Native captures, and independent physical reviews remain unavailable. No original capture, physical acceptance or legal verdict is claimed.
+
 ## 2026-12-06 C230207 reviewed asset identity across comparison
 
 The electric walking/riding comparison now records each reviewed asset source link target before validation and checks it after the source comparison and again after both independent delivery reviews. Previously the comparison source snapshot used the resolved file path and its hash, so a link could switch to another same-byte file while the old target remained unchanged. Source-shaped tests reject the same-byte link swap directly and when it occurs during reviewed delivery.

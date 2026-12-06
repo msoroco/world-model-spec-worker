@@ -61,7 +61,7 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                 self.assertIn(str(root / name), snapshot)
                 (root / name).write_text('{"changed": true}\n')
                 with self.assertRaisesRegex(ValueError, 'saved source changed during audit'):
-                    MODULE.verify_attempt_snapshot(snapshot)
+                    MODULE.verify_attempt_snapshot(snapshot, root)
                 (root / name).write_text('{}\n')
             for camera in MODULE.CAMERAS:
                 name = camera['name'] + '.mkv'
@@ -69,8 +69,17 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                 self.assertIn(str(video), snapshot)
                 video.write_bytes(b'changed synthetic video bytes')
                 with self.assertRaisesRegex(ValueError, 'saved source changed during audit'):
-                    MODULE.verify_attempt_snapshot(snapshot)
+                    MODULE.verify_attempt_snapshot(snapshot, root)
                 video.write_bytes(b'synthetic video bytes')
+            replacement = root / 'same-byte-contract.json'
+            replacement.write_bytes((root / 'measurement-contract.json').read_bytes())
+            contract = root / 'measurement-contract.json'
+            contract.unlink()
+            contract.symlink_to(replacement)
+            with self.assertRaisesRegex(ValueError, 'saved source changed during audit'):
+                MODULE.verify_attempt_snapshot(snapshot, root)
+            contract.unlink()
+            contract.write_bytes(replacement.read_bytes())
             (root / 'overview.mkv').unlink()
             with self.assertRaisesRegex(ValueError, 'attempt-local source missing'):
                 MODULE.snapshot_attempt(root)
@@ -121,6 +130,30 @@ class ReviewedElectricComparisonTests(unittest.TestCase):
                         ValueError, 'attempt-local source missing'):
                     MODULE.attempt_source(walk, name)
                 (walk / name).unlink()
+
+    def test_reviewed_pair_rejects_same_byte_saved_source_link_swap(self):
+        comparison, receipts = self.pair('electric_bicycle')
+        scratch = PACKAGE.parents[1] / '.runtime-work'
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            walk, ride = Path(folder) / 'walk', Path(folder) / 'ride'
+            walk.mkdir()
+            ride.mkdir()
+            contract = walk / 'measurement-contract.json'
+            replacement = walk / 'same-byte-contract.json'
+            contract.write_bytes(b'same contract bytes')
+            replacement.write_bytes(contract.read_bytes())
+            comparison['input_source_sha256'] = [
+                {str(contract): hashlib.sha256(contract.read_bytes()).hexdigest()}, {}]
+            calls = iter(receipts)
+            def swapped_during_delivery(_attempt, _case):
+                contract.unlink()
+                contract.symlink_to(replacement)
+                return next(calls)
+            with patch.object(MODULE, 'audit', return_value=comparison), patch.object(
+                    MODULE, 'electric_delivery_audit', side_effect=swapped_during_delivery):
+                with self.assertRaisesRegex(ValueError, 'saved source changed during audit'):
+                    MODULE.audit_reviewed(walk, ride, 'electric_bicycle')
 
     def pair(self, kind):
         comparison = {'diagnostic_fixture': False,

@@ -21,7 +21,7 @@ class OriginalComparisonLocalSourcesTests(unittest.TestCase):
             case = ROOT.name + '__probe_a'
             result_path = attempt / 'result.json'
             result_path.symlink_to(outside)
-            with self.assertRaisesRegex(ValueError, 'Missing original source'):
+            with self.assertRaisesRegex(ValueError, 'saved source link differs'):
                 load(attempt, 'review.json', receipt_path, case)
             result_path.unlink()
             result_path.write_text(json.dumps({'case_id': case}) + '\n')
@@ -40,7 +40,7 @@ class OriginalComparisonLocalSourcesTests(unittest.TestCase):
             with patch('original_comparison_audit.check_result'), patch(
                     'original_comparison_audit.verify_delivery_receipt_sources',
                     return_value={}):
-                with self.assertRaisesRegex(ValueError, 'Missing original source'):
+                with self.assertRaisesRegex(ValueError, 'saved source link differs'):
                     load(attempt, 'review.json', receipt_path, case)
             actor_path.unlink()
             actor_path.write_text('{}\n')

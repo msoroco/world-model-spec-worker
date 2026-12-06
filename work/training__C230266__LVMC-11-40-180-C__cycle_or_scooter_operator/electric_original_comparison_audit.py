@@ -12,6 +12,7 @@ from pathlib import Path
 
 from delivery_audit import source as attempt_source
 from original_comparison_audit import (load, sha, source_snapshot,
+                                       source_identity_snapshot,
                                        verify_source_snapshot, verify_sustained_yield_pause)
 
 ROOT = Path(__file__).resolve().parent
@@ -178,6 +179,8 @@ def bind_electric(attempt, item):
                 config[prefix + '_sha256'] for prefix in SOURCES)):
         raise ValueError('Original electric source changed during binding')
     item.setdefault('source_snapshot', {}).update(snapshot)
+    item.setdefault('source_identity_snapshot', {}).update(
+        source_identity_snapshot(electric_paths))
     return snapshot[str(path)]
 
 
